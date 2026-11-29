@@ -7,6 +7,7 @@ import {
   getAstronomyPresetsForMode,
   getBiologyPresetsForModule,
   getChemistryPresetsForMode,
+  getEarthPresetsForMode,
   getPhysicsPresetsForMode,
 } from './labScenarioPresets';
 
@@ -53,12 +54,17 @@ describe('labScenarioPresets', () => {
   });
 
   it('generates strictly ascending 5-point Auto-Sweep series across all 4 domains', () => {
-    const domains: Array<{ domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi'; id: string }> = [
+    const domains: Array<{ domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian'; id: string }> = [
       { domain: 'Fisika', id: 'newton-incline' },
       { domain: 'Kimia', id: 'acid-base-titration' },
       { domain: 'Astronomi', id: 'hubble-expansion' },
       { domain: 'Biologi', id: EXPERIMENT_CATALOG.find((m) => m.domain === 'biologi')!.id },
+      { domain: 'Kebumian', id: 'earth-seismic-waves' },
     ];
+
+    const earthPresets = getEarthPresetsForMode('earth-greenhouse-radiation');
+    assert.equal(earthPresets.length, 3);
+    assert.ok(earthPresets.some((p) => p.category === 'extreme'));
 
     for (const item of domains) {
       const series = generateAutoSweepSeries(item.domain, item.id, 5);

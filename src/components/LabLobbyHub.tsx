@@ -33,8 +33,6 @@ import {
   ScientificBadge,
   AchievementBadgesStrip,
 } from './ui/ScientificEnhancementSuite';
-import { ModuleSchematicIllustration } from './ui/ModuleSchematicIllustration';
-import { SciFormula } from './ui/ScientificNotation';
 import { useShallow } from 'zustand/react/shallow';
 import { useCollabStore } from '../stores/useCollabStore';
 import { useLabStore } from '../stores/useLabStore';
@@ -62,7 +60,6 @@ import {
   DOMAIN_ICONS,
   DOMAIN_PREVIEW_IMAGES,
   chapterMatchesJenjang,
-  formatCleanCardEquation,
 } from './lobby/lobbyFormatters';
 import { ChapterCatalogCard, ModuleCatalogCard } from './lobby/ModuleCatalogCard';
 import { ScienceDomainExplorerGrid } from './lobby/ScienceDomainExplorerGrid';
@@ -366,9 +363,6 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   );
 
   const spotlightPreviewUrl = DOMAIN_PREVIEW_IMAGES[continueTargetModule.domain];
-  const spotlightEquation = formatCleanCardEquation(
-    continueTargetModule.keyEquations[0] || ''
-  );
   const spotlightDesc =
     continueTargetModule.theorySummary.split('.')[0]?.trim() + '.' ||
     continueTargetModule.theorySummary;
@@ -519,16 +513,10 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 </span>
                 <span>{continueTargetModule.estimatedMinutes} mnt</span>
               </div>
-
-              {spotlightEquation && (
-                <div className="hidden sm:block px-2.5 py-0.5 rounded-md bg-black/45 backdrop-blur-xs border border-white/15 text-teal-200 font-mono text-2xs">
-                  <SciFormula text={spotlightEquation} />
-                </div>
-              )}
             </div>
 
-            {/* Bottom Content & Schematic Preview */}
-            <div className="relative z-10 pt-4 flex items-end justify-between gap-4">
+            {/* Bottom Content */}
+            <div className="relative z-10 pt-4">
               <div className="space-y-1.5 max-w-xl">
                 <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug text-balance">
                   {continueTargetModule.title}
@@ -536,16 +524,6 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 <p className="text-xs text-slate-200/90 line-clamp-2 leading-relaxed">
                   {spotlightDesc}
                 </p>
-              </div>
-
-              {/* Mini Floating Live Schematic Window */}
-              <div className="hidden sm:flex w-36 h-20 shrink-0 rounded-lg bg-slate-950/75 backdrop-blur-xs border border-white/15 p-1.5 items-center justify-center overflow-hidden">
-                <ModuleSchematicIllustration
-                  moduleId={continueTargetModule.id}
-                  domain={continueTargetModule.domain}
-                  title={continueTargetModule.title}
-                  subCategory={continueTargetModule.subCategory}
-                />
               </div>
             </div>
           </div>
@@ -587,7 +565,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 data-testid="open-sandbox-workbench-btn"
@@ -612,7 +590,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   }
                   openModal('ai-mission-builder');
                 }}
-                className="min-h-[38px] px-3 py-2 rounded-lg comfort-btn-secondary font-medium text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                className="min-h-[38px] px-2.5 py-2 rounded-lg border border-transparent text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Compass
                   className="w-3.5 h-3.5 text-[var(--comfort-text-muted)]"
@@ -628,7 +606,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                     labSound.playClick();
                     onOpenMysteryExam();
                   }}
-                  className="min-h-[38px] px-3 py-2 rounded-lg comfort-btn-secondary font-medium text-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] px-2.5 py-2 rounded-lg border border-transparent text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium text-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <span>Ujian Sampel →</span>
                 </button>
@@ -692,9 +670,9 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               </div>
             )}
 
-            {/* 3-Column Tabular Student Achievement Readout */}
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              <div className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)]">
+            {/* 3-Column Tabular Student Achievement Readout (Clean Typographic Strip) */}
+            <div className="grid grid-cols-3 divide-x divide-[var(--comfort-border)]/70 pt-2.5 border-t border-[var(--comfort-border)]/70">
+              <div className="pr-3">
                 <div className="font-mono text-sm sm:text-base font-bold text-[var(--comfort-text)] tabular-nums">
                   {completedModuleIds.length}/{EXPERIMENT_CATALOG.length}
                 </div>
@@ -703,7 +681,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)]">
+              <div className="px-3">
                 <div className="font-mono text-sm sm:text-base font-bold text-[var(--comfort-accent)] tabular-nums">
                   {recordsCount}
                 </div>
@@ -712,7 +690,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)]">
+              <div className="pl-3">
                 <div className="font-mono text-sm sm:text-base font-bold text-[var(--comfort-text)] tabular-nums">
                   {gamificationProfile.unlockedBadges.length}/5
                 </div>
@@ -770,7 +748,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
           className="flex flex-col lg:flex-row lg:flex-wrap 2xl:flex-nowrap items-stretch lg:items-center justify-between gap-2 px-3 py-2.5 bg-[var(--comfort-surface-subtle)]/50"
         >
           {/* Inline Quick Search Input (Shortcut '/') */}
-          <div className="relative flex items-center w-full lg:w-48 shrink-0">
+          <div className="relative flex items-center w-full lg:w-52 shrink-0">
             <Search
               className="w-3.5 h-3.5 text-[var(--comfort-text-muted)] absolute left-2.5 pointer-events-none"
               aria-hidden="true"
@@ -787,7 +765,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   inlineSearchRef.current?.blur();
                 }
               }}
-              placeholder="Cari modul, rumus, bab..."
+              placeholder="Cari modul atau bab..."
               aria-label="Cari modul praktikum di lobi"
               className="w-full min-h-[36px] pl-8 pr-8 py-1.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] focus:border-[var(--comfort-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--comfort-accent)]/25 text-xs text-[var(--comfort-text)] placeholder-[var(--comfort-text-muted)] transition-colors"
             />

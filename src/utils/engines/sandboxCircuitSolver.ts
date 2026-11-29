@@ -55,6 +55,7 @@ export interface SandboxNodeReadout {
 
 export interface SandboxSimulationResult {
   isClosedCircuit: boolean;
+  isShortCircuit: boolean;
   totalVoltageV: number;
   totalCurrentAmp: number;
   equivalentResistanceOhm: number;
@@ -171,6 +172,7 @@ export function solveSandboxTopology(
   const batteries = electricNodes.filter((n) => n.kind === 'battery' && n.enabled);
 
   let isClosedCircuit = false;
+  let isShortCircuit = false;
   let totalVoltageV = 0;
   let totalCurrentAmp = 0;
   let equivalentResistanceOhm = 0;
@@ -340,7 +342,10 @@ export function solveSandboxTopology(
         }
 
         totalPowerWatts = Number(totalPowerWatts.toFixed(3));
-        if (totalCurrentAmp > 8) {
+        isShortCircuit =
+          isClosedCircuit &&
+          (totalCurrentAmp > 8 || (equivalentResistanceOhm > 0 && equivalentResistanceOhm < 0.8));
+        if (isShortCircuit) {
           diagnostics.push('Peringatan K3: Arus hubung singkat terdeteksi (> 8 A). Tambahkan resistor beban.');
         } else if (isClosedCircuit) {
           diagnostics.push(
@@ -456,6 +461,7 @@ export function solveSandboxTopology(
 
   return {
     isClosedCircuit,
+    isShortCircuit,
     totalVoltageV: Number(totalVoltageV.toFixed(2)),
     totalCurrentAmp,
     equivalentResistanceOhm,

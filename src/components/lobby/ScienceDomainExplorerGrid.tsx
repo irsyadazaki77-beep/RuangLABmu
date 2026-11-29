@@ -61,7 +61,7 @@ export const ScienceDomainExplorerGrid: React.FC<ScienceDomainExplorerGridProps>
             }`}
           >
             {/* Top Domain Studio Visual Banner */}
-            <div className="relative h-20 w-full overflow-hidden bg-slate-900 border-b border-[var(--comfort-border)]">
+            <div className="relative h-14 w-full overflow-hidden bg-slate-900 border-b border-[var(--comfort-border)]/70">
               {!brokenImages[imageKey] ? (
                 <img
                   src={previewUrl}
@@ -75,7 +75,7 @@ export const ScienceDomainExplorerGrid: React.FC<ScienceDomainExplorerGridProps>
               ) : (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none w-full h-full bg-gradient-to-br from-slate-800 to-slate-950 lab-grid-bg"
+                  className="pointer-events-none w-full h-full bg-gradient-to-br from-slate-800 to-slate-950"
                 />
               )}
               <div
@@ -84,7 +84,7 @@ export const ScienceDomainExplorerGrid: React.FC<ScienceDomainExplorerGridProps>
               />
               <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2 text-white">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <DomainIcon className="w-4 h-4 text-teal-300 shrink-0" aria-hidden="true" />
+                  <DomainIcon className="w-3.5 h-3.5 text-teal-300 shrink-0" aria-hidden="true" />
                   <span className="text-xs font-bold tracking-tight truncate">
                     {meta.title}
                   </span>
@@ -95,27 +95,21 @@ export const ScienceDomainExplorerGrid: React.FC<ScienceDomainExplorerGridProps>
               </div>
             </div>
 
-            {/* Domain Card Body & Progress Bar */}
-            <div className="p-3 space-y-2 flex-1 flex flex-col justify-between w-full">
-              <p className="text-2xs text-[var(--comfort-text-muted)] leading-relaxed">
-                {meta.tagline}
-              </p>
-
-              <div className="space-y-1">
-                <div className="w-full h-1.5 rounded-full bg-[var(--comfort-surface-subtle)] overflow-hidden border border-[var(--comfort-border)]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
-                    style={{
-                      width: `${Math.max(dom.pct, dom.completedCount > 0 ? 10 : 0)}%`,
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-                  <span>{dom.pct}% Selesai</span>
-                  <span className="font-sans font-semibold text-[var(--comfort-accent)]">
-                    {isSelected ? 'Filter Aktif ✓' : 'Jelajahi →'}
-                  </span>
-                </div>
+            {/* Domain Card Compact Progress Footer */}
+            <div className="px-3 py-2.5 space-y-1.5 w-full">
+              <div className="w-full h-1.5 rounded-full bg-[var(--comfort-surface-subtle)] overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
+                  style={{
+                    width: `${Math.max(dom.pct, dom.completedCount > 0 ? 10 : 0)}%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
+                <span>{dom.pct}% Selesai</span>
+                <span className="font-sans font-semibold text-[var(--comfort-accent)]">
+                  {isSelected ? 'Filter Aktif ✓' : 'Jelajahi →'}
+                </span>
               </div>
             </div>
           </button>

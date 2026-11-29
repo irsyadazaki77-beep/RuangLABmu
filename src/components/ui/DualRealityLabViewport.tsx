@@ -14,7 +14,7 @@ export interface DualViewportSyncProps {
 }
 
 export interface DualRealityLabViewportProps {
-  domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi';
+  domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian';
   moduleTitle: string;
   realityASummary: string;
   realityBSummary: string;

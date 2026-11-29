@@ -43,6 +43,7 @@ export interface EarthScienceScene3DProps {
   outputs: Record<string, number>;
   onUpdateParam?: (paramKey: string, value: number) => void;
   onCaptureSnapshot?: (dataUrl: string) => void;
+  snapshotCount?: number;
   comfortTheme?: ComfortThemeMode;
   cameraSyncPose?: CameraSyncPose | null;
   onCameraSyncChange?: (pose: Omit<CameraSyncPose, 'seq'>) => void;

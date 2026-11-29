@@ -451,15 +451,15 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         <div
           data-testid="dock-mini-sparkline"
           title={`Tren Telemetri Live · ${recordsCount} dari minimal 3 titik data tercatat`}
-          className="hidden xl:flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] shrink-0"
+          className="hidden xl:flex items-center gap-1.5 px-1.5 py-0.5 shrink-0"
         >
           <svg
-            width="34"
-            height="16"
+            width="32"
+            height="14"
             viewBox="0 0 38 18"
             fill="none"
             aria-hidden="true"
-            className="shrink-0 overflow-visible"
+            className="shrink-0 overflow-visible opacity-85"
           >
             <polyline
               points={sparklinePoints}
@@ -484,7 +484,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           </div>
         </div>
 
-        <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)]/70 mx-0.5 shrink-0" aria-hidden="true" />
 
         {/* 1. Play/Pause */}
         <button
@@ -492,10 +492,10 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           onClick={handleToggleSimulation}
           title="[Space] Play/Jeda Simulasi"
           aria-label="Play atau Jeda Simulasi 3D (Shortcut Space)"
-          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             isSimulating
-              ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] border-[var(--comfort-success-border)]'
-              : 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)] border-[var(--comfort-warning-border)]'
+              ? 'bg-[var(--comfort-success-soft)]/70 text-[var(--comfort-success)]'
+              : 'bg-[var(--comfort-warning-soft)]/70 text-[var(--comfort-warning)]'
           }`}
         >
           {isSimulating ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -536,11 +536,11 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           </button>
         )}
 
-        <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)]/70 mx-0.5 shrink-0" aria-hidden="true" />
 
         {/* 3. Speed Selector */}
         <div
-          className="flex items-center gap-0.5 studio-hud-subcard p-0.5 rounded-lg border shrink-0"
+          className="flex items-center gap-0.5 bg-[var(--comfort-surface-subtle)]/70 p-0.5 rounded-lg shrink-0"
           role="group"
           aria-label={t('controls.speed')}
         >

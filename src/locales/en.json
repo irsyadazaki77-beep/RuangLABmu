@@ -41,7 +41,24 @@
     "calorimeter": "Insulated Calorimeter & Digital Thermometer",
     "microscope": "Binocular Microscope & 3D Anatomy Slides",
     "respirometer": "Ingenhousz Tube & Dissolved Oxygen Sensor",
-    "orrery": "3D Keplerian Orbital Telescope & Orrery"
+    "orrery": "3D Keplerian Orbital Telescope & Orrery",
+    "seismograph": "3D Digital Seismograph & Crustal Cutaway",
+    "greenhouse": "3D Planetary Atmosphere & Greenhouse Model"
+  },
+  "domains": {
+    "all": "All",
+    "physics": "Physics",
+    "chemistry": "Chemistry",
+    "biology": "Biology",
+    "astronomy": "Astronomy",
+    "earth": "Earth Science",
+    "sandbox": "Open Sandbox"
+  },
+  "sandbox": {
+    "title": "Free Experimentation Bench (Open Sandbox Workbench)",
+    "shortCircuitAlert": "Short-Circuit Hazard! Current exceeds safe thermal limit.",
+    "recordToRegression": "Record Point to Regression",
+    "openRegression": "Open Regression Chart & Worksheet"
   },
   "safety": {
     "sectionTitle": "Lab Safety Protocol (K3) & 3D Apparatus",

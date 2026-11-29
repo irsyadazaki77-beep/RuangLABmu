@@ -883,11 +883,132 @@ export function getBiologyPresetsForModule(
 }
 
 /**
+ * Generates authentic scenario presets for Earth & Environmental Science modules.
+ */
+export function getEarthPresetsForMode(
+  moduleId: string
+): DomainScenarioPreset<Record<string, number>>[] {
+  if (moduleId === 'earth-seismic-waves') {
+    return [
+      {
+        id: 'earth-seis-shallow',
+        label: 'Gempa Kerak Dangkal (Mw 5.8)',
+        summary: 'D = 40 km · h = 10 km · tₛ − tₚ kecil',
+        category: 'standard',
+        phenomenonNote: 'Hiposentrum dangkal menimbulkan gelombang S cepat tiba dengan PGA tinggi di dekat episentrum.',
+        patch: { epicenterDistance: 40, focalDepth: 10, magnitude: 5.8, pWaveVelocity: 6.2, sWaveVelocity: 3.5 },
+      },
+      {
+        id: 'earth-seis-megathrust',
+        label: 'Gempa Megathrust Jauh (Mw 7.8)',
+        summary: 'D = 240 km · h = 35 km · Δt panjang',
+        category: 'extreme',
+        phenomenonNote: 'Jarak episentrum 240 km memperlebar jeda waktu P dan S sehingga sistem peringatan dini memiliki jeda puluhan detik.',
+        patch: { epicenterDistance: 240, focalDepth: 35, magnitude: 7.8, pWaveVelocity: 6.8, sWaveVelocity: 3.9 },
+      },
+      {
+        id: 'earth-seis-deep',
+        label: 'Gempa Zona Benioff Dalam (h = 120 km)',
+        summary: 'D = 150 km · h = 120 km · Atenuasi kuat',
+        category: 'extreme',
+        phenomenonNote: 'Kedalaman hiposentrum 120 km memperbesar jarak hiposentral d = √(D²+h²) dan meredam guncangan permukaan.',
+        patch: { epicenterDistance: 150, focalDepth: 120, magnitude: 6.8, pWaveVelocity: 7.4, sWaveVelocity: 4.2 },
+      },
+    ];
+  }
+
+  if (moduleId === 'earth-greenhouse-radiation') {
+    return [
+      {
+        id: 'earth-ghg-preind',
+        label: 'Era Pra-Industri (280 ppm)',
+        summary: 'CO₂ = 280 ppm · Albedo = 0.30 · ~14°C',
+        category: 'standard',
+        phenomenonNote: 'Keseimbangan radiatif alami menjaga suhu rata-rata Bumi di sekitar 14°C dengan tutupan es stabil.',
+        patch: { co2Concentration: 280, surfaceAlbedo: 0.3, solarConstant: 1361 },
+      },
+      {
+        id: 'earth-ghg-high',
+        label: 'Skenario Emisi Tinggi (840 ppm)',
+        summary: 'CO₂ = 840 ppm · Pemanasan Radiatif Tinggi',
+        category: 'extreme',
+        phenomenonNote: 'Konsentrasi CO₂ tiga kali lipat pra-industri memerangkap radiasi inframerah dan menaikkan suhu permukaan.',
+        patch: { co2Concentration: 840, surfaceAlbedo: 0.24, solarConstant: 1361 },
+      },
+      {
+        id: 'earth-ghg-iceage',
+        label: 'Umpan Balik Albedo Es (α = 0.55)',
+        summary: 'CO₂ = 200 ppm · Albedo = 0.55 · Pendinginan',
+        category: 'extreme',
+        phenomenonNote: 'Es menutupi permukaan lebih luas sehingga 55% energi surya langsung dipantulkan ke luar angkasa.',
+        patch: { co2Concentration: 200, surfaceAlbedo: 0.55, solarConstant: 1361 },
+      },
+    ];
+  }
+
+  if (moduleId === 'earth-hydrology-darcy') {
+    return [
+      {
+        id: 'earth-darcy-sand',
+        label: 'Akuifer Pasir Standar',
+        summary: 'Δh = 8 m · K = 12 m/hari · L = 100 m',
+        category: 'standard',
+        phenomenonNote: 'Aliran laminer Darcy mengalir mantap dari piezometer hulu ke hilir berbanding lurus dengan gradien hidrolik.',
+        patch: { hydraulicHeadDiff: 8, hydraulicConductivity: 12, aquiferLength: 100, crossSectionArea: 25 },
+      },
+      {
+        id: 'earth-darcy-clay',
+        label: 'Akuitard Lempung Padat',
+        summary: 'Δh = 10 m · K = 1.5 m/hari · Debit Sangat Kecil',
+        category: 'standard',
+        phenomenonNote: 'Pori halus lempung menghambat perkolasi air tanah sehingga fluks Darcy q mendekati nol.',
+        patch: { hydraulicHeadDiff: 10, hydraulicConductivity: 1.5, aquiferLength: 120, crossSectionArea: 20 },
+      },
+      {
+        id: 'earth-darcy-gravel',
+        label: 'Akuifer Kerikil Permeabel Tinggi',
+        summary: 'Δh = 22 m · K = 35 m/hari · Banjir Bawah Tanah',
+        category: 'extreme',
+        phenomenonNote: 'Kombinasi konduktivitas tinggi dan gradien hidrolik curam menghasilkan debit airtanah Q yang tinggi.',
+        patch: { hydraulicHeadDiff: 22, hydraulicConductivity: 35, aquiferLength: 80, crossSectionArea: 40 },
+      },
+    ];
+  }
+
+  return [
+    {
+      id: 'earth-decay-half1',
+      label: '1 Waktu Paruh (T½ = 5.73 kyr)',
+      summary: 't = 5.73 kyr · Tersisa 50% ¹⁴C',
+      category: 'standard',
+      phenomenonNote: 'Tepat setelah 1 waktu paruh, separuh inti karbon-14 telah meluruh menjadi nitrogen-14 stabil.',
+      patch: { elapsedTime: 5.73, halfLife: 5.73, initialAtoms: 10000 },
+    },
+    {
+      id: 'earth-decay-half3',
+      label: '3 Waktu Paruh (t = 17.19 kyr)',
+      summary: 't = 17.19 kyr · Tersisa 12.5% ¹⁴C',
+      category: 'standard',
+      phenomenonNote: 'Kurva peluruhan eksponensial menyisakan (1/2)³ = 12.5% inti induk pada artefak Paleolitik Akhir.',
+      patch: { elapsedTime: 17.19, halfLife: 5.73, initialAtoms: 10000 },
+    },
+    {
+      id: 'earth-decay-ancient',
+      label: 'Fosil Purba (5 Waktu Paruh)',
+      summary: 't = 28.65 kyr · Tersisa ~3.1% ¹⁴C',
+      category: 'extreme',
+      phenomenonNote: 'Pada usia >28 ribu tahun aktivitas cacah Geiger-Müller mendekati latar belakang alamiah.',
+      patch: { elapsedTime: 28.65, halfLife: 5.73, initialAtoms: 10000 },
+    },
+  ];
+}
+
+/**
  * Generates 5 evenly spaced Auto-Sweep steps for any domain/mode so students can
  * acquire a clean 5-point regression dataset with one click in Stage 2.
  */
 export function generateAutoSweepSeries(
-  domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi',
+  domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian',
   modeOrModuleId: string,
   count: number = 5
 ): AutoSweepPoint<Record<string, number>>[] {
@@ -930,11 +1051,19 @@ export function generateAutoSweepSeries(
     'doppler-redshift-binary': { key: 'binaryInclinationDeg', label: 'Inklinasi Orbit i', unit: '°', min: 15, max: 90, dec: 0 },
   };
 
+  const earthMap: Record<string, { key: string; label: string; unit: string; min: number; max: number; dec: number }> = {
+    'earth-seismic-waves': { key: 'epicenterDistance', label: 'Jarak Episentrum D', unit: 'km', min: 50, max: 450, dec: 0 },
+    'earth-greenhouse-radiation': { key: 'co2Concentration', label: 'Konsentrasi CO₂', unit: 'ppm', min: 220, max: 940, dec: 0 },
+    'earth-hydrology-darcy': { key: 'hydraulicHeadDiff', label: 'Beda Tinggi Δh', unit: 'm', min: 4, max: 28, dec: 0 },
+    'earth-radioactive-decay': { key: 'elapsedTime', label: 'Waktu Peluruhan t', unit: 'kyr', min: 0, max: 24, dec: 1 },
+  };
+
   let spec: { key: string; label: string; unit: string; min: number; max: number; dec: number } | undefined;
 
   if (domain === 'Fisika') spec = physicsMap[modeOrModuleId];
   else if (domain === 'Kimia') spec = chemistryMap[modeOrModuleId];
   else if (domain === 'Astronomi') spec = astronomyMap[modeOrModuleId];
+  else if (domain === 'Kebumian') spec = earthMap[modeOrModuleId];
   else {
     const bioMod = getExperimentById(modeOrModuleId);
     const p0 = bioMod?.parameters[0];

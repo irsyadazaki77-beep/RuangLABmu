@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Bot,
   Check,
-  ChevronDown,
   Columns2,
   Copy,
   Cpu,
@@ -290,89 +289,87 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           )}
         </div>
 
-        {/* Desktop Direct 3T & Quality Controls */}
-        <button
-          type="button"
-          data-testid="hud-lite-mode-toggle-btn"
-          aria-pressed={liteDeviceMode}
-          onClick={() => {
-            labSound.playClick(liteDeviceMode ? 680 : 520);
-            onToggleLiteDeviceMode();
-          }}
-          title={
-            liteDeviceMode
-              ? `Mode Ringan 3T Aktif (${Math.round(fps)} FPS) — Klik untuk Kualitas Otomatis`
-              : `Kualitas ${qualityTier} — Klik untuk Mengaktifkan Mode Ringan 3T`
-          }
-          className={`hidden xl:inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-2xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
-            liteDeviceMode
-              ? 'comfort-accent-soft font-semibold'
-              : 'studio-hud-subcard hover:border-[var(--comfort-accent-border)] text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
-          }`}
-        >
-          {liteDeviceMode ? (
-            <Zap className="w-3 h-3 text-[var(--comfort-warning)] shrink-0" aria-hidden="true" />
-          ) : (
-            <Cpu className="w-3 h-3 shrink-0" aria-hidden="true" />
-          )}
-          <span data-testid="hud-fps-quality-badge">
-            {liteDeviceMode ? 'Mode Lite' : 'Standar'}
-          </span>
-        </button>
+        {/* Desktop Direct 3T & Quality Controls (Grouped Single Pill) */}
+        <div className="hidden xl:inline-flex items-center h-8 rounded-lg border studio-hud-subcard divide-x divide-[var(--comfort-border)]/70 overflow-hidden shrink-0">
+          <button
+            type="button"
+            data-testid="hud-lite-mode-toggle-btn"
+            aria-pressed={liteDeviceMode}
+            onClick={() => {
+              labSound.playClick(liteDeviceMode ? 680 : 520);
+              onToggleLiteDeviceMode();
+            }}
+            title={
+              liteDeviceMode
+                ? `Mode Ringan 3T Aktif (${Math.round(fps)} FPS) — Klik untuk Kualitas Otomatis`
+                : `Kualitas ${qualityTier} — Klik untuk Mengaktifkan Mode Ringan 3T`
+            }
+            className={`inline-flex items-center gap-1 h-full px-2 text-2xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+              liteDeviceMode
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
+            }`}
+          >
+            {liteDeviceMode ? (
+              <Zap className="w-3 h-3 text-[var(--comfort-warning)] shrink-0" aria-hidden="true" />
+            ) : (
+              <Cpu className="w-3 h-3 shrink-0" aria-hidden="true" />
+            )}
+            <span data-testid="hud-fps-quality-badge">
+              {liteDeviceMode ? 'Mode Lite' : 'Standar'}
+            </span>
+          </button>
 
-        {/* Manual Quality Tier Selector */}
-        <label className="hidden xl:inline-flex flex-nowrap items-center gap-1.5 h-8 px-2.5 rounded-lg border studio-hud-subcard text-2xs font-mono focus-within:ring-2 focus-within:ring-[var(--comfort-accent)] shrink-0 whitespace-nowrap">
-          <span className="text-[var(--comfort-hud-muted)] leading-none">Kualitas:</span>
-          <span className="relative inline-flex items-center">
-            <select
-              data-testid="hud-quality-mode-select"
-              aria-label="Pilih Kualitas Grafis 3D"
-              value={qualityMode}
-              onChange={(e) => {
-                const nextMode = e.target.value as 'auto' | '3t-saver' | 'high';
-                labSound.playClick();
-                onChangeQualityMode(nextMode);
-              }}
-              className="appearance-none bg-transparent pr-4 text-[var(--comfort-accent)] font-semibold focus:outline-none cursor-pointer whitespace-nowrap leading-none py-0 m-0"
-            >
-              <option value="auto" className="bg-[var(--comfort-surface)] text-[var(--comfort-text)]">Otomatis</option>
-              <option value="3t-saver" className="bg-[var(--comfort-surface)] text-[var(--comfort-text)]">Hemat Baterai 3T</option>
-              <option value="high" className="bg-[var(--comfort-surface)] text-[var(--comfort-text)]">Tinggi</option>
-            </select>
-            <ChevronDown
-              className="w-3 h-3 text-[var(--comfort-hud-muted)] pointer-events-none absolute right-0"
-              aria-hidden="true"
-            />
-          </span>
-        </label>
+          {/* Manual Quality Tier Selector */}
+          <label className="inline-flex flex-nowrap items-center h-8 px-2 text-2xs font-mono focus-within:ring-2 focus-within:ring-[var(--comfort-accent)] shrink-0 whitespace-nowrap hover:bg-[var(--comfort-surface-subtle)]/50 transition-colors">
+            <span className="inline-flex items-baseline gap-1">
+              <span className="text-[var(--comfort-hud-muted)] leading-none">Kualitas:</span>
+              <select
+                data-testid="hud-quality-mode-select"
+                aria-label="Pilih Kualitas Grafis 3D"
+                value={qualityMode}
+                onChange={(e) => {
+                  const nextMode = e.target.value as 'auto' | '3t-saver' | 'high';
+                  labSound.playClick();
+                  onChangeQualityMode(nextMode);
+                }}
+                className="bg-transparent text-[var(--comfort-accent)] font-semibold focus:outline-none cursor-pointer whitespace-nowrap leading-none py-0 m-0"
+              >
+                <option value="auto" className="bg-[var(--comfort-surface)] text-[var(--comfort-text)]">Otomatis</option>
+                <option value="3t-saver" className="bg-[var(--comfort-surface)] text-[var(--comfort-text)]">Hemat Baterai 3T</option>
+                <option value="high" className="bg-[var(--comfort-surface)] text-[var(--comfort-text)]">Tinggi</option>
+              </select>
+            </span>
+          </label>
 
-        {/* Manual 2D Lightweight Telemetry Fallback Toggle */}
-        <button
-          type="button"
-          data-testid="hud-2d-fallback-toggle-btn"
-          aria-pressed={prefer2DFallback}
-          aria-label={
-            prefer2DFallback
-              ? 'Kembali ke Visualisasi WebGL 3D'
-              : 'Beralih ke Mode Ringan 2D'
-          }
-          onClick={() => {
-            labSound.playClick();
-            onToggle2DFallback();
-          }}
-          title={
-            prefer2DFallback
-              ? 'Kembali ke Visualisasi WebGL 3D'
-              : 'Beralih ke Mode Ringan 2D (Hemat Baterai / Perangkat Non-WebGL)'
-          }
-          className={`hidden xl:inline-flex items-center gap-1 h-8 px-2 rounded-lg border font-mono text-2xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
-            prefer2DFallback
-              ? 'comfort-accent-soft'
-              : 'studio-hud-subcard text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
-          }`}
-        >
-          <span>{prefer2DFallback ? '3D' : '2D'}</span>
-        </button>
+          {/* Manual 2D Lightweight Telemetry Fallback Toggle */}
+          <button
+            type="button"
+            data-testid="hud-2d-fallback-toggle-btn"
+            aria-pressed={prefer2DFallback}
+            aria-label={
+              prefer2DFallback
+                ? 'Kembali ke Visualisasi WebGL 3D'
+                : 'Beralih ke Mode Ringan 2D'
+            }
+            onClick={() => {
+              labSound.playClick();
+              onToggle2DFallback();
+            }}
+            title={
+              prefer2DFallback
+                ? 'Kembali ke Visualisasi WebGL 3D'
+                : 'Beralih ke Mode Ringan 2D (Hemat Baterai / Perangkat Non-WebGL)'
+            }
+            className={`inline-flex items-center gap-1 h-full px-2 font-mono text-2xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+              prefer2DFallback
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)]'
+                : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
+            }`}
+          >
+            <span>{prefer2DFallback ? '3D' : '2D'}</span>
+          </button>
+        </div>
 
         {onToggleSonification && (
           <button
@@ -391,7 +388,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
             className={`hidden md:inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
               sonificationEnabled
                 ? 'comfort-accent-soft'
-                : 'studio-hud-subcard text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
+                : 'border-transparent text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
             }`}
           >
             {sonificationEnabled ? (
@@ -414,7 +411,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
             className={`hidden md:inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
               dualModeActive
                 ? 'bg-[var(--comfort-warning-soft)] border-[var(--comfort-warning-border)] text-[var(--comfort-warning)]'
-                : 'studio-hud-subcard text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
+                : 'border-transparent text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
             }`}
             title="Bandingkan Dua Realitas Parameter (A vs B)"
           >
@@ -423,7 +420,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           </button>
         )}
 
-        <span className="hidden lg:block w-px h-4 bg-[var(--comfort-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        <span className="hidden lg:block w-px h-4 bg-[var(--comfort-border)]/70 mx-0.5 shrink-0" aria-hidden="true" />
 
         {/* Left Drawer Toggle '[' */}
         <button
@@ -435,7 +432,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           className={`hidden lg:inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             isLeftVisible
               ? 'comfort-accent-soft'
-              : 'studio-hud-subcard text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
+              : 'border-transparent text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
           }`}
         >
           {isLeftVisible ? (
@@ -444,7 +441,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
             <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           )}
           <span>Parameter</span>
-          <kbd className="text-2xs font-mono opacity-75">[</kbd>
+          <kbd className="text-2xs font-mono opacity-60">[</kbd>
         </button>
 
         {/* Right Drawer Toggle ']' */}
@@ -456,8 +453,8 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           title="Tampilkan/Sembunyikan Telemetri & Grafik (])"
           className={`hidden lg:inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             isRightVisible
-              ? 'bg-[var(--comfort-success-soft)] border-[var(--comfort-success-border)] text-[var(--comfort-success)]'
-              : 'studio-hud-subcard text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
+              ? 'bg-[var(--comfort-success-soft)]/80 border-[var(--comfort-success-border)] text-[var(--comfort-success)]'
+              : 'border-transparent text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
           }`}
         >
           {isRightVisible ? (
@@ -466,7 +463,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
             <PanelRightOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           )}
           <span>Telemetri</span>
-          <kbd className="text-2xs font-mono opacity-75">]</kbd>
+          <kbd className="text-2xs font-mono opacity-60">]</kbd>
         </button>
 
         {/* Focus 3D Button */}
@@ -478,10 +475,10 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           data-testid="focus-3d-toggle-btn"
           aria-pressed={zenMode}
           title="Focus 3D Penuh (Sembunyikan Kedua Panel)"
-          className={`inline-flex items-center justify-center gap-1 h-8 min-w-[34px] px-2 sm:px-2.5 rounded-lg border text-2xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`inline-flex items-center justify-center gap-1 h-8 min-w-[34px] px-2 sm:px-2.5 rounded-lg border text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             zenMode
               ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)] border-[var(--comfort-warning)]'
-              : 'studio-hud-subcard text-[var(--comfort-hud-text)] hover:border-[var(--comfort-accent-border)]'
+              : 'border-transparent text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]/70'
           }`}
         >
           {zenMode ? (

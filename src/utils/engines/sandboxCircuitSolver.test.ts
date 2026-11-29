@@ -49,4 +49,21 @@ describe('Pilar 1: Open Sandbox Multi-Domain Solver (Kirchhoff MNA, Fluid, Optic
     assert.strictEqual(res.opticalOutputMw, 46);
     assert.ok(res.nodeReadouts['det-1'].statusLabel.includes('46.0 mW'));
   });
+
+  it('flags electrical short-circuit hazard when resistance collapses across DC battery', () => {
+    const res = solveSandboxTopology(
+      [
+        { id: 'bat-s', kind: 'battery', label: 'Baterai 12V', domain: 'electric', x: 100, y: 100, value: 12, enabled: true },
+        { id: 'sw-s', kind: 'switch', label: 'Sakelar', domain: 'electric', x: 250, y: 100, value: 0, enabled: true },
+      ],
+      [
+        { id: 'ws-1', fromNodeId: 'bat-s', fromPort: 'a', toNodeId: 'sw-s', toPort: 'a', domain: 'electric' },
+        { id: 'ws-2', fromNodeId: 'sw-s', fromPort: 'b', toNodeId: 'bat-s', toPort: 'b', domain: 'electric' },
+      ]
+    );
+    assert.strictEqual(res.isClosedCircuit, true);
+    assert.strictEqual(res.isShortCircuit, true);
+    assert.ok(res.totalCurrentAmp > 8);
+    assert.ok(res.diagnostics.some((d) => d.includes('hubung singkat')));
+  });
 });

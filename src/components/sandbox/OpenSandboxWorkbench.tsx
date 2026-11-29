@@ -1,13 +1,16 @@
 ﻿import React, { useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   Battery,
   Beaker,
   Droplets,
   Gauge,
   Lightbulb,
+  LineChart,
   Plus,
+  PlusCircle,
   RotateCcw,
   Sparkles,
   Sun,
@@ -103,7 +106,23 @@ function renderComponentIcon(kind: SandboxComponentKind, intensity: number, enab
   }
 }
 
-export const OpenSandboxWorkbench: React.FC = () => {
+export interface OpenSandboxWorkbenchProps {
+  onRecordSandboxTrial?: (
+    domain: 'Fisika' | 'Kimia',
+    title: string,
+    paramsSummary: string,
+    keyMetrics: Record<string, number | string>,
+    noteText: string,
+    numericCoords?: { x: number; y1: number; y2: number }
+  ) => void;
+  onProceedToRegression?: () => void;
+}
+
+export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
+  onRecordSandboxTrial,
+  onProceedToRegression,
+}) => {
+  const [recordedCount, setRecordedCount] = useState(0);
   const {
     sandboxNodes,
     sandboxWires,
@@ -361,6 +380,19 @@ export const OpenSandboxWorkbench: React.FC = () => {
             </div>
           )}
 
+          {/* Short-Circuit Thermal K3 Alert Banner */}
+          {simResult.isShortCircuit && (
+            <div
+              data-testid="sandbox-short-circuit-alert"
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-xl bg-rose-600/95 text-white text-xs font-bold shadow-lg flex items-center gap-2 border border-rose-300/60"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                Bahaya Hubung Singkat! Arus {simResult.totalCurrentAmp.toFixed(2)} A melewati batas aman ({simResult.equivalentResistanceOhm.toFixed(2)} Ω)
+              </span>
+            </div>
+          )}
+
           {/* SVG Wires Layer */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
             {sandboxWires.map((wire) => {
@@ -508,11 +540,94 @@ export const OpenSandboxWorkbench: React.FC = () => {
             {simResult.diagnostics.map((msg, i) => (
               <div
                 key={i}
-                className="text-2xs leading-relaxed p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-[var(--comfort-text)]"
+                className={`text-2xs leading-relaxed p-2 rounded-lg border ${
+                  simResult.isShortCircuit && msg.toLowerCase().includes('hubung singkat')
+                    ? 'bg-rose-500/15 border-rose-500/40 text-rose-500 font-semibold'
+                    : 'bg-sky-500/10 border-sky-500/20 text-[var(--comfort-text)]'
+                }`}
               >
                 {msg}
               </div>
             ))}
+
+            {onRecordSandboxTrial && (
+              <div className="pt-1.5 border-t border-[var(--comfort-border)] space-y-1.5">
+                <button
+                  type="button"
+                  data-testid="sandbox-record-trial-btn"
+                  onClick={() => {
+                    const hasFluid = simResult.fluidTransferredMlPerSec > 0;
+                    const hasOptic = simResult.opticalOutputMw > 0;
+                    const recDomain: 'Fisika' | 'Kimia' =
+                      hasFluid && !simResult.isClosedCircuit ? 'Kimia' : 'Fisika';
+                    const title = hasFluid && !simResult.isClosedCircuit
+                      ? 'Eksperimen Open Sandbox (Fluida)'
+                      : hasOptic && !simResult.isClosedCircuit
+                      ? 'Eksperimen Open Sandbox (Optik)'
+                      : 'Eksperimen Open Sandbox (Listrik Kirchhoff)';
+                    const firstBat = sandboxNodes.find((n) => n.kind === 'battery');
+                    const firstRes = sandboxNodes.find((n) => n.kind === 'resistor' || n.kind === 'lamp');
+                    const firstFluid = sandboxNodes.find((n) => n.kind === 'burette');
+                    const firstOpt = sandboxNodes.find((n) => n.kind === 'laser');
+                    const xCoord =
+                      recDomain === 'Kimia'
+                        ? firstFluid?.value ?? simResult.fluidTransferredMlPerSec
+                        : hasOptic && !simResult.isClosedCircuit
+                        ? firstOpt?.value ?? simResult.opticalOutputMw
+                        : selectedNode?.domain === 'electric' && selectedNode.value > 0
+                        ? selectedNode.value
+                        : firstBat?.value ?? simResult.totalVoltageV;
+                    const y1Coord =
+                      recDomain === 'Kimia'
+                        ? simResult.estimatedPh
+                        : hasOptic && !simResult.isClosedCircuit
+                        ? simResult.opticalOutputMw
+                        : simResult.totalCurrentAmp;
+                    const y2Coord =
+                      recDomain === 'Kimia'
+                        ? simResult.fluidTransferredMlPerSec
+                        : hasOptic && !simResult.isClosedCircuit
+                        ? firstOpt?.value ?? 50
+                        : simResult.totalPowerWatts;
+
+                    onRecordSandboxTrial(
+                      recDomain,
+                      title,
+                      `V=${simResult.totalVoltageV}V, Req=${simResult.equivalentResistanceOhm.toFixed(2)}Ω, R1=${firstRes?.value ?? 0}Ω`,
+                      {
+                        'Tegangan (V)': simResult.totalVoltageV,
+                        'Arus (A)': simResult.totalCurrentAmp,
+                        'Daya (W)': simResult.totalPowerWatts,
+                        ...(hasFluid ? { 'pH Estimasi': simResult.estimatedPh } : {}),
+                        ...(hasOptic ? { 'Daya Optik (mW)': simResult.opticalOutputMw } : {}),
+                      },
+                      simResult.isShortCircuit
+                        ? '[Open Sandbox · Peringatan Hubung Singkat]'
+                        : '[Open Sandbox · Eksperimen Bebas]',
+                      { x: xCoord, y1: y1Coord, y2: y2Coord }
+                    );
+                    setRecordedCount((c) => c + 1);
+                  }}
+                  className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Catat Titik ke Regresi ({recordedCount})</span>
+                </button>
+                {onProceedToRegression && recordedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick(680);
+                      onProceedToRegression();
+                    }}
+                    className="w-full py-1.5 px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-300 text-2xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <LineChart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Buka Grafik Regresi &amp; LKS →</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Selected Node Inspector */}

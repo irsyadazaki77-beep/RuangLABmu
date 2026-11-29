@@ -329,6 +329,9 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
             }
             hypothesisNote={currentModuleHypothesis?.hypothesisText}
             zenMode={effectiveStep === 2 ? zenMode : true}
+            onCapture3DSnapshot={(dataUrl, modTitle, pSum, pMetric) =>
+              handleCapture3DSnapshot('Kebumian', dataUrl, modTitle, pSum, pMetric)
+            }
           />
         )}
         </div>

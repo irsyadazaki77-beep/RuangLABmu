@@ -366,6 +366,22 @@ export function inferRecordModuleId(rec: ExperimentRecord): string | undefined {
     return undefined;
   }
 
+  if (rec.domain === 'Kebumian') {
+    if (hint.includes('seismik') || hint.includes('episentrum') || hint.includes('hiposentrum')) {
+      return 'earth-seismic-waves';
+    }
+    if (hint.includes('rumah kaca') || hint.includes('radiasi') || hint.includes('albedo') || hint.includes('co₂')) {
+      return 'earth-greenhouse-radiation';
+    }
+    if (hint.includes('hidrologi') || hint.includes('darcy') || hint.includes('akuifer')) {
+      return 'earth-hydrology-darcy';
+    }
+    if (hint.includes('peluruhan') || hint.includes('karbon-14') || hint.includes('radioaktif')) {
+      return 'earth-radioactive-decay';
+    }
+    return undefined;
+  }
+
   return undefined;
 }
 

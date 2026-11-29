@@ -116,7 +116,7 @@ const ConceptLabelSlotItem: React.FC<ConceptLabelSlotItemProps> = React.memo(
               type="button"
               onClick={handleClick}
               title="Klik untuk inspeksi konsep & rumus terkait"
-              className="pointer-events-auto cursor-pointer pl-1.5 pr-2 py-0.5 rounded-md studio-hud-surface hover:border-sky-500/70 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-sm flex items-center gap-1.5 transition-colors"
+              className="pointer-events-auto cursor-pointer pl-1.5 pr-2 py-0.5 rounded-md bg-[var(--comfort-hud-surface)]/80 backdrop-blur-md border border-[var(--comfort-border)]/70 hover:border-sky-500/70 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-xs flex items-center gap-1.5 transition-colors"
             >
               <span
                 aria-hidden="true"
@@ -126,7 +126,7 @@ const ConceptLabelSlotItem: React.FC<ConceptLabelSlotItemProps> = React.memo(
               <span data-concept-text />
             </button>
           ) : (
-            <div className="pl-1.5 pr-2 py-0.5 rounded-md studio-hud-surface text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-sm flex items-center gap-1.5">
+            <div className="pl-1.5 pr-2 py-0.5 rounded-md bg-[var(--comfort-hud-surface)]/80 backdrop-blur-md border border-[var(--comfort-border)]/70 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-xs flex items-center gap-1.5">
               <span
                 aria-hidden="true"
                 className="w-[2px] h-2.5 rounded-xs shrink-0"
@@ -136,7 +136,7 @@ const ConceptLabelSlotItem: React.FC<ConceptLabelSlotItemProps> = React.memo(
             </div>
           )}
           <div
-            className="w-px h-2.5 opacity-65"
+            className="w-px h-2 opacity-50"
             style={{ backgroundColor: slot.accentHex || '#38bdf8' }}
           />
           <span

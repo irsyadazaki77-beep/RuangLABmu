@@ -136,67 +136,80 @@ export default defineConfig(() => {
     },
     build: {
       chunkSizeWarningLimit: 500,
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks(id) {
-            const nid = id.replace(/\\/g, '/');
-            if (nid.includes('node_modules/three/examples/') || nid.includes('node_modules/three/addons/')) {
-              return 'vendor-three-addons';
-            }
-            if (nid.includes('node_modules/three/build/') || nid.includes('node_modules/three/')) {
-              return 'vendor-three';
-            }
-            if (
-              nid.includes('node_modules/react/') ||
-              nid.includes('node_modules/react-dom/') ||
-              nid.includes('node_modules/scheduler/')
-            ) {
-              return 'vendor-react';
-            }
-            if (
-              nid.includes('node_modules/i18next') ||
-              nid.includes('node_modules/react-i18next')
-            ) {
-              return 'vendor-i18n';
-            }
-            if (nid.includes('node_modules/zod')) {
-              return 'vendor-zod';
-            }
-            if (
-              nid.includes('node_modules/motion') ||
-              nid.includes('node_modules/lucide-react') ||
-              nid.includes('node_modules/zustand')
-            ) {
-              return 'vendor-ui';
-            }
-            if (nid.includes('node_modules/jspdf') || nid.includes('node_modules/jspdf-autotable')) {
-              return 'vendor-pdf';
-            }
-            if (nid.includes('node_modules/qrcode')) {
-              return 'vendor-qr';
-            }
-            if (
-              nid.includes('/src/utils/threeStudioKit') ||
-              nid.includes('/src/utils/threeStudioHost') ||
-              nid.includes('/src/utils/threeInteractionHelper')
-            ) {
-              return 'lab-three-core';
-            }
-            if (
-              nid.includes('/src/utils/threePostProcessing') ||
-              nid.includes('/src/utils/threeMeasurementTools')
-            ) {
-              return 'lab-three-fx';
-            }
-            if (nid.includes('/src/utils/engines/multiApparatusEngine')) {
-              return 'lab-sandbox-engine';
-            }
-            if (nid.includes('/src/utils/engines/') || nid.includes('/src/utils/scienceEngine')) {
-              return 'lab-engines';
-            }
-            if (nid.includes('/src/registry/')) {
-              return 'lab-curriculum';
-            }
+          codeSplitting: {
+            maxSize: 460000,
+            groups: [
+              {
+                name: 'vendor-three-addons',
+                test: /node_modules[\\/]three[\\/](examples|addons)/,
+                priority: 40,
+                maxSize: 460000,
+              },
+              {
+                name: 'vendor-three-core',
+                test: /node_modules[\\/]three[\\/]build[\\/]three\.core/,
+                priority: 38,
+                maxSize: 460000,
+              },
+              {
+                name: 'vendor-three',
+                test: /node_modules[\\/]three/,
+                priority: 35,
+                maxSize: 460000,
+              },
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-i18n',
+                test: /node_modules[\\/](i18next|react-i18next)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-zod',
+                test: /node_modules[\\/]zod[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-ui',
+                test: /node_modules[\\/](motion|lucide-react|zustand)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-pdf',
+                test: /node_modules[\\/](jspdf|jspdf-autotable)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-qr',
+                test: /node_modules[\\/]qrcode[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'lab-three-core',
+                test: /src[\\/]utils[\\/](threeStudioKit|threeStudioHost|threeInteractionHelper)/,
+                priority: 25,
+              },
+              {
+                name: 'lab-three-fx',
+                test: /src[\\/]utils[\\/](threePostProcessing|threeMeasurementTools|threeShaders)/,
+                priority: 25,
+              },
+              {
+                name: 'lab-engines',
+                test: /src[\\/]utils[\\/](engines[\\/]|scienceEngine)/,
+                priority: 20,
+              },
+              {
+                name: 'lab-curriculum',
+                test: /src[\\/]registry[\\/]/,
+                priority: 20,
+              },
+            ],
           },
         },
       },

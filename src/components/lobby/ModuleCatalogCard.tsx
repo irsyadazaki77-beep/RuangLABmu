@@ -96,13 +96,6 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
             className="relative z-10 transition-transform duration-200 group-hover:scale-[1.04]"
           />
 
-          {/* Top-left subtle subCategory label */}
-          {exp.subCategory && (
-            <span className="pointer-events-none absolute bottom-2 left-2.5 z-10 text-2xs font-mono font-medium text-[var(--comfort-text-muted)] bg-[var(--comfort-surface)]/85 backdrop-blur-xs px-2 py-0.5 rounded-md border border-[var(--comfort-border)]">
-              {exp.subCategory}
-            </span>
-          )}
-
           {onToggleBookmark && (
             <button
               type="button"
@@ -177,7 +170,7 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
         </div>
       </div>
 
-      <div className="px-4 pb-3 pt-2.5 border-t border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)]/35 flex items-center justify-between gap-2.5">
+      <div className="px-4 pb-3 pt-2.5 border-t border-[var(--comfort-border)]/60 flex items-center justify-between gap-2.5">
         {primaryEquation ? (
           <div
             className="min-w-0 flex-1 text-2xs font-mono text-[var(--comfort-text-muted)] overflow-hidden text-ellipsis whitespace-nowrap select-text"
@@ -321,10 +314,10 @@ export const ChapterCatalogCard: React.FC<ChapterCatalogCardProps> = ({
           </p>
         </div>
 
-        <div className="pt-2.5 space-y-2 border-t border-[var(--comfort-border)]">
+        <div className="pt-2.5 space-y-2 border-t border-[var(--comfort-border)]/60">
           {/* Chapter Progress Bar */}
           <div className="flex items-center justify-between gap-2 text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-            <div className="flex-1 h-1.5 rounded-full bg-[var(--comfort-surface-subtle)] overflow-hidden border border-[var(--comfort-border)]">
+            <div className="flex-1 h-1.5 rounded-full bg-[var(--comfort-surface-subtle)] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${domainMeta.barClass}`}
                 style={{ width: `${Math.max(completionPct, completedInChapter > 0 ? 12 : 0)}%` }}

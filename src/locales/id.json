@@ -41,7 +41,24 @@
     "calorimeter": "Kalorimeter Isolasi & Termometer Digital",
     "microscope": "Mikroskop Binokuler & Preparat Anatomi 3D",
     "respirometer": "Tabung Ingenhousz & Sensor Oksigen Terlarut",
-    "orrery": "Teleskop & Simulator Orbit Kepler 3D"
+    "orrery": "Teleskop & Simulator Orbit Kepler 3D",
+    "seismograph": "Seismograf Digital & Penampang Kerak Bumi 3D",
+    "greenhouse": "Model Radiasi Atmosfer & Efek Rumah Kaca 3D"
+  },
+  "domains": {
+    "all": "Semua",
+    "physics": "Fisika",
+    "chemistry": "Kimia",
+    "biology": "Biologi",
+    "astronomy": "Astronomi",
+    "earth": "Kebumian",
+    "sandbox": "Open Sandbox"
+  },
+  "sandbox": {
+    "title": "Meja Eksperimen Bebas (Open Sandbox Workbench)",
+    "shortCircuitAlert": "Bahaya Hubung Singkat! Arus melewati batas aman.",
+    "recordToRegression": "Catat Titik ke Regresi",
+    "openRegression": "Buka Grafik Regresi & LKS"
   },
   "safety": {
     "sectionTitle": "Prosedur Keselamatan Kerja (K3) & Alat 3D",

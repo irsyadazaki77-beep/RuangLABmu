@@ -287,7 +287,37 @@ export const MainLabWorkspace: React.FC = () => {
 
       <Suspense fallback={<LabLoadingSkeleton />}>
         {/* VIEW 0: Open Sandbox Workbench */}
-        {activeSandboxMode && <OpenSandboxWorkbench />}
+        {activeSandboxMode && (
+          <OpenSandboxWorkbench
+            onRecordSandboxTrial={(domain, title, paramsSummary, keyMetrics, noteText, numericCoords) => {
+              addRecord({
+                id: `SBX-${Date.now().toString().slice(-4)}`,
+                timestamp: new Date().toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                }),
+                studentName: currentProfile.name,
+                groupId: currentProfile.group,
+                domain,
+                moduleId: currentExperimentModule.id,
+                experimentTitle: title,
+                parametersSummary: paramsSummary,
+                keyMetrics,
+                numericX: numericCoords?.x,
+                numericY1: numericCoords?.y1,
+                numericY2: numericCoords?.y2,
+                notes: noteText,
+              });
+              labSound.playRecordSuccess();
+            }}
+            onProceedToRegression={() => {
+              useLabStore.getState().setActiveSandboxMode(false);
+              setIsLobbyMode(false);
+              setWorkflowStep(3);
+            }}
+          />
+        )}
 
         {/* VIEW 1: Teacher Dashboard */}
         {!activeSandboxMode && userRole === 'pengajar' && teacherViewMode === 'dashboard' && !isLobbyMode && (
