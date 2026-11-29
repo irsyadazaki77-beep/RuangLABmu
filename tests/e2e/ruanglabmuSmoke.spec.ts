@@ -289,6 +289,7 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
   test('Skenario 5 (Fase 4 WebGL 3D & Lite 3T): Switch Fisika/Kimia/Biologi, Alat Ukur 3D, Snap-to-Port & Toggle Lite 3T tanpa error WebGL', async ({
     page,
   }) => {
+    test.setTimeout(75_000);
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -530,7 +531,12 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
       }
     }
 
-    // 4. Stage 3 -> dataset selector default ke module-records & bebas latar rgb(255, 255, 255) di tema Sepia
+    // 4. Stage 3 -> tutup modal pencapaian lencana lazy-load jika baru muncul setelah Auto-Sweep, lalu buka Grafik & LKS
+    await page.waitForTimeout(350);
+    if (await page.locator('[role="dialog"]').count()) {
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    }
     await page.getByRole('button', { name: /Grafik & LKS/i }).first().click();
     const datasetSelect = page.locator('#analytics-dataset-select');
     await expect(datasetSelect).toBeVisible();

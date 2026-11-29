@@ -1,10 +1,16 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
+  createInstrumentPanelTexture,
   createStudioWorkbenchGroup,
   smoothCameraDamp,
+  updateInstrumentPanelTexture,
   type CameraSyncPose,
 } from '../utils/threeStudioKit';
+import {
+  createFresnelAtmosphereMaterial,
+  createSoftParticleSpriteTexture,
+} from '../utils/threeShaders';
 import {
   createStudioThreePointLighting,
   initThreeStudioHost,
@@ -221,6 +227,8 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
     // Per-module dynamic handles
     let pRing: THREE.Mesh | null = null;
     let sRing: THREE.Mesh | null = null;
+    let pSubDome: THREE.Mesh | null = null;
+    let sSubDome: THREE.Mesh | null = null;
     let focusSphere: THREE.Mesh | null = null;
     let focusSubsurfacePulse: THREE.Mesh | null = null;
     let focalRayBeam: THREE.Mesh | null = null;
@@ -229,6 +237,7 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
     let stationNeedle: THREE.Mesh | null = null;
     let recordingDrum: THREE.Mesh | null = null;
     let earthMesh: THREE.Mesh | null = null;
+    let polarCapMesh: THREE.Mesh | null = null;
     let atmoShell: THREE.Mesh | null = null;
     let atmoRimRing: THREE.Mesh | null = null;
     let irTrappedGroup: THREE.Group | null = null;
@@ -236,6 +245,9 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
     let waterParticles: THREE.Points | null = null;
     let sampleCore: THREE.Mesh | null = null;
     let decayParticles: THREE.Points | null = null;
+    let gmScreenTex: THREE.CanvasTexture | null = null;
+    let lastGmKey = '';
+    const extraDisposables: Array<{ dispose: () => void }> = [];
 
     if (moduleId === 'earth-seismic-waves') {
       // Geological block pushed slightly back so the front cross-section cutaway (z = +0.9..+2.0) reveals the underground hypocenter
@@ -253,14 +265,29 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
       mantle.receiveShadow = true;
       rootGroup.add(mantle);
 
+      const sedimentaryStratum = new THREE.Mesh(
+        new THREE.BoxGeometry(7.82, 0.16, 2.82),
+        new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.84 })
+      );
+      sedimentaryStratum.position.set(0, 1.06, -0.5);
+      rootGroup.add(sedimentaryStratum);
+
       const crust = new THREE.Mesh(
-        new THREE.BoxGeometry(7.8, 0.52, 2.8),
+        new THREE.BoxGeometry(7.8, 0.38, 2.8),
         new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7, metalness: 0.1 })
       );
-      crust.position.set(0, 1.26, -0.5);
+      crust.position.set(0, 1.32, -0.5);
       crust.castShadow = true;
       crust.receiveShadow = true;
       rootGroup.add(crust);
+
+      const topsoilCap = new THREE.Mesh(
+        new THREE.BoxGeometry(7.84, 0.05, 2.84),
+        new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.88 })
+      );
+      topsoilCap.position.set(0, 1.535, -0.5);
+      topsoilCap.receiveShadow = true;
+      rootGroup.add(topsoilCap);
 
       // Transparent glass geological cutaway chamber in front (+z) showing crust/mantle strata
       const frontCutawayChamber = new THREE.Mesh(
@@ -369,6 +396,29 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
       sRing.position.set(-2.3, 1.56, 0.25);
       rootGroup.add(sRing);
 
+      // Subsurface hemispherical 3D P-wave (cyan) & S-wave (amber) wavefront domes propagating inside cutaway
+      pSubDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.42,
+        })
+      );
+      pSubDome.position.copy(focusSphere.position);
+      sSubDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.48,
+        })
+      );
+      sSubDome.position.copy(focusSphere.position);
+      rootGroup.add(pSubDome, sSubDome);
+
       stationGroup = new THREE.Group();
       stationGroup.position.set(1.8, 1.52, 0.25);
       stationGroup.userData = {
@@ -395,9 +445,48 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
       stationBody.castShadow = true;
       stationGroup.add(stationBody);
 
+      // Procedural Seismogram Paper Trace Texture wrapped around the spinning recording drum
+      let drumTraceTex: THREE.CanvasTexture | null = null;
+      if (typeof document !== 'undefined') {
+        const dCanvas = document.createElement('canvas');
+        dCanvas.width = 256;
+        dCanvas.height = 128;
+        const dCtx = dCanvas.getContext('2d');
+        if (dCtx) {
+          dCtx.fillStyle = '#f8fafc';
+          dCtx.fillRect(0, 0, 256, 128);
+          dCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          dCtx.lineWidth = 1;
+          for (let gx = 0; gx < 256; gx += 16) {
+            dCtx.beginPath();
+            dCtx.moveTo(gx, 0);
+            dCtx.lineTo(gx, 128);
+            dCtx.stroke();
+          }
+          dCtx.strokeStyle = '#e11d48';
+          dCtx.lineWidth = 2.2;
+          dCtx.beginPath();
+          for (let px = 0; px < 256; px++) {
+            const pWave = px > 54 && px < 110 ? Math.sin((px - 54) * 0.8) * 10 * Math.exp(-(px - 54) * 0.025) : 0;
+            const sWave = px > 132 ? Math.sin((px - 132) * 0.55) * 32 * Math.exp(-(px - 132) * 0.018) : 0;
+            const py = 64 + pWave + sWave;
+            if (px === 0) dCtx.moveTo(px, py);
+            else dCtx.lineTo(px, py);
+          }
+          dCtx.stroke();
+        }
+        drumTraceTex = new THREE.CanvasTexture(dCanvas);
+        drumTraceTex.colorSpace = THREE.SRGBColorSpace;
+        extraDisposables.push(drumTraceTex);
+      }
+
       recordingDrum = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.18, 0.44, 20),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 })
+        new THREE.CylinderGeometry(0.18, 0.18, 0.44, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: drumTraceTex,
+          roughness: 0.42,
+        })
       );
       recordingDrum.rotation.z = Math.PI / 2;
       recordingDrum.position.set(0, 0.58, -0.06);
@@ -462,24 +551,23 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
       earthMesh.add(patch2);
 
       // Polar ice cap highlight reacting visually to albedo
-      const polarCap = new THREE.Mesh(
+      polarCapMesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.65, 20, 14),
-        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 })
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 })
       );
-      polarCap.scale.set(1.15, 0.32, 1.15);
-      polarCap.position.set(0, 1.42, 0);
-      earthMesh.add(polarCap);
+      polarCapMesh.scale.set(1.15, 0.32, 1.15);
+      polarCapMesh.position.set(0, 1.42, 0);
+      earthMesh.add(polarCapMesh);
 
-      atmoShell = new THREE.Mesh(
-        new THREE.SphereGeometry(1.94, 32, 32),
-        new THREE.MeshPhysicalMaterial({
-          color: 0x0284c7,
-          transparent: true,
-          opacity: 0.3,
-          roughness: 0.15,
-          depthWrite: false,
-        })
-      );
+      const fresnelAtmoMat = createFresnelAtmosphereMaterial({
+        colorHex: 0x0284c7,
+        power: 2.15,
+        intensity: 0.92,
+        baseOpacity: 0.16,
+        additive: false,
+      });
+      extraDisposables.push(fresnelAtmoMat);
+      atmoShell = new THREE.Mesh(new THREE.SphereGeometry(1.94, 36, 36), fresnelAtmoMat);
       atmoShell.position.y = 2.25;
       rootGroup.add(atmoShell);
 
@@ -544,22 +632,48 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
         new THREE.MeshPhysicalMaterial({
           color: 0xcbd5e1,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.22,
           roughness: 0.08,
-          transmission: 0.45,
-          ior: 1.47,
+          depthWrite: false,
         })
       );
-      tankGroup.add(tank);
+      const tankEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(6.82, 2.32, 2.62)),
+        new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.65 })
+      );
+      tankGroup.add(tank, tankEdges);
 
+      // Stratified geological core pushed back (-z) exposing a front transparent Darcy dye-tracer channel (+z)
       const soil = new THREE.Mesh(
-        new THREE.BoxGeometry(6.6, 1.25, 2.42),
+        new THREE.BoxGeometry(6.6, 0.85, 1.66),
         new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.92 })
       );
-      soil.position.y = -0.48;
+      soil.position.set(0, -0.36, -0.36);
       soil.castShadow = true;
       soil.receiveShadow = true;
-      tankGroup.add(soil);
+      const gravelBed = new THREE.Mesh(
+        new THREE.BoxGeometry(6.6, 0.34, 1.66),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 })
+      );
+      gravelBed.position.set(0, -0.95, -0.36);
+      const sandCap = new THREE.Mesh(
+        new THREE.BoxGeometry(6.6, 0.16, 1.66),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 })
+      );
+      sandCap.position.set(0, 0.14, -0.36);
+
+      // Translucent saturated groundwater cutaway channel in front (+z = 0.5..1.2)
+      const waterTableZone = new THREE.Mesh(
+        new THREE.BoxGeometry(6.6, 1.35, 0.72),
+        new THREE.MeshBasicMaterial({
+          color: 0x0284c7,
+          transparent: true,
+          opacity: 0.18,
+          depthWrite: false,
+        })
+      );
+      waterTableZone.position.set(0, -0.45, 0.84);
+      tankGroup.add(soil, gravelBed, sandCap, waterTableZone);
 
       // Piezometer glass tubes + interactive hydraulic head column
       const pipeMat = new THREE.MeshPhysicalMaterial({
@@ -598,19 +712,30 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
       hilirWater.position.set(2.3, 0.9, 0);
       tankGroup.add(hilirWater);
 
-      const count = 135;
+      const count = 160;
       const positions = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
         positions[i * 3] = (Math.random() - 0.5) * 6.2;
-        positions[i * 3 + 1] = -0.95 + Math.random() * 1.0;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 2.1;
+        positions[i * 3 + 1] = -1.04 + Math.random() * 1.18;
+        // Spawn directly inside the front clear observation channel (+z = 0.52..1.16) so droplets are never occluded
+        positions[i * 3 + 2] = 0.52 + Math.random() * 0.64;
       }
+      const waterSprite = createSoftParticleSpriteTexture(48, { ringHighlight: true });
+      extraDisposables.push(waterSprite);
       const geom = new THREE.BufferGeometry();
       geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       waterParticles = new THREE.Points(
         geom,
-        new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.13 })
+        new THREE.PointsMaterial({
+          color: 0x22d3ee,
+          map: waterSprite,
+          size: 0.26,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        })
       );
+      waterParticles.renderOrder = 3;
       tankGroup.add(waterParticles);
       rootGroup.add(tankGroup);
 
@@ -651,11 +776,26 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
       rootGroup.add(sampleCore);
 
       const gmMount = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.7, 0.85),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.45 })
+        new THREE.BoxGeometry(1.18, 0.72, 0.88),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.4 })
       );
-      gmMount.position.set(1.9, 0.35, 0);
+      gmMount.position.set(1.9, 0.36, 0);
       gmMount.castShadow = true;
+      gmScreenTex = createInstrumentPanelTexture({
+        title: 'GEIGER-MÜLLER COUNTER',
+        primaryText: '100.0% ¹⁴C',
+        secondaryText: 'T½ = 5.73 kyr · AKTIF',
+        accentHex: '#4ade80',
+      });
+      if (gmScreenTex) {
+        extraDisposables.push(gmScreenTex);
+        const gmScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.02, 0.48),
+          new THREE.MeshBasicMaterial({ map: gmScreenTex })
+        );
+        gmScreen.position.set(1.9, 0.38, 0.45);
+        rootGroup.add(gmScreen);
+      }
       rootGroup.add(gmMount);
 
       const gmTube = new THREE.Mesh(
@@ -674,11 +814,21 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
         positions[i * 3 + 1] = 0.55 + Math.random() * 1.65;
         positions[i * 3 + 2] = (Math.random() - 0.5) * 1.8;
       }
+      const betaSprite = createSoftParticleSpriteTexture(48);
+      extraDisposables.push(betaSprite);
       const geom = new THREE.BufferGeometry();
       geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       decayParticles = new THREE.Points(
         geom,
-        new THREE.PointsMaterial({ color: 0x4ade80, size: 0.12 })
+        new THREE.PointsMaterial({
+          color: 0x4ade80,
+          map: betaSprite,
+          size: 0.22,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
       );
       rootGroup.add(decayParticles);
 
@@ -788,6 +938,12 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
           const shaftLen = Math.max(0.18, 1.54 - focusY);
           focalRayBeam.scale.y = shaftLen / 0.9;
           focalRayBeam.position.y = focusY + shaftLen / 2;
+          if (pSubDome && sSubDome) {
+            pSubDome.position.y = focusY;
+            sSubDome.position.y = focusY;
+            pSubDome.scale.setScalar(1 + ((simClock * 2.6) % 5.2));
+            sSubDome.scale.setScalar(1 + ((simClock * 1.45) % 5.2));
+          }
         }
         if (stationGroup) {
           const distRatio = Math.max(
@@ -812,10 +968,22 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
         if (earthMesh && atmoShell) {
           earthMesh.rotation.y += dt * 0.25;
           const co2 = latestRef.current.params.co2Concentration ?? 420;
+          const albedo = latestRef.current.params.surfaceAlbedo ?? 0.3;
           const heatRatio = Math.max(0, Math.min(1, (co2 - 200) / 800));
-          const mat = atmoShell.material as THREE.MeshPhysicalMaterial;
-          mat.color.setRGB(0.08 + heatRatio * 0.86, 0.56 - heatRatio * 0.34, 0.82 - heatRatio * 0.65);
-          mat.opacity = 0.26 + heatRatio * 0.38;
+          const mat = atmoShell.material as THREE.ShaderMaterial;
+          if (mat.uniforms?.uColor) {
+            mat.uniforms.uColor.value.setRGB(
+              0.08 + heatRatio * 0.86,
+              0.56 - heatRatio * 0.34,
+              0.82 - heatRatio * 0.65
+            );
+            mat.uniforms.uBaseOpacity.value = 0.1 + heatRatio * 0.22;
+            mat.uniforms.uIntensity.value = 0.78 + heatRatio * 0.32;
+          }
+          if (polarCapMesh) {
+            const iceScale = 0.68 + Math.max(0.05, Math.min(0.85, albedo)) * 0.92;
+            polarCapMesh.scale.set(iceScale, 0.28 + albedo * 0.18, iceScale);
+          }
           if (atmoRimRing) {
             const rimMat = atmoRimRing.material as THREE.MeshBasicMaterial;
             rimMat.color.setRGB(0.15 + heatRatio * 0.82, 0.55 - heatRatio * 0.25, 0.78 - heatRatio * 0.65);
@@ -844,10 +1012,22 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
           posAttr.needsUpdate = true;
         }
         if (sampleCore && decayParticles) {
-          const frac = Math.max(0.08, (latestRef.current.outputs.remainingPercent ?? 50) / 100);
+          const remPct = latestRef.current.outputs.remainingPercent ?? 50;
+          const frac = Math.max(0.08, remPct / 100);
           sampleCore.rotation.y += dt * 0.45;
           const mat = sampleCore.material as THREE.MeshStandardMaterial;
           mat.emissiveIntensity = 0.2 + frac * 0.85;
+
+          const gmKey = `${remPct.toFixed(1)}_${(latestRef.current.params.elapsedTime ?? 5.73).toFixed(1)}`;
+          if (gmScreenTex && gmKey !== lastGmKey) {
+            lastGmKey = gmKey;
+            updateInstrumentPanelTexture(gmScreenTex, {
+              title: 'GEIGER-MÜLLER COUNTER',
+              primaryText: `${remPct.toFixed(1)}% ¹⁴C`,
+              secondaryText: `t = ${(latestRef.current.params.elapsedTime ?? 5.73).toFixed(1)} kyr · CPM ${Math.round(frac * 480)}`,
+              accentHex: remPct > 25 ? '#4ade80' : '#f59e0b',
+            });
+          }
 
           const posAttr = decayParticles.geometry.getAttribute('position') as THREE.BufferAttribute;
           for (let i = 0; i < posAttr.count; i++) {
@@ -871,6 +1051,7 @@ export const EarthScienceScene3D: React.FC<EarthScienceScene3DProps> = ({
     return () => {
       loopHandle.stop();
       interactionManager.dispose();
+      extraDisposables.forEach((d) => d.dispose());
       workbench.dispose();
       host.dispose();
     };

@@ -640,6 +640,31 @@ export function createStudioThreePointLighting(
       hemiLight.color.setHex(colors.ambientSkyHex);
       hemiLight.groundColor.setHex(colors.ambientGroundHex);
       hemiLight.intensity = Math.min(0.68, colors.ambientIntensity * 1.15);
+
+      // Dynamically sculpt key, fill, and rim color temperatures for Light / Sepia / Dark studio themes
+      const isWarmSepia = !isDarkScene && bgCol.r - bgCol.b > 0.04;
+      if (isDarkScene) {
+        keyLight.color.setHex(0xf8fafc);
+        keyLight.intensity = 1.42;
+        fillLight.color.setHex(0x93c5fd);
+        fillLight.intensity = 0.42;
+        rimLight.color.setHex(0x38bdf8);
+        rimLight.intensity = 0.88;
+      } else if (isWarmSepia) {
+        keyLight.color.setHex(0xffedd5);
+        keyLight.intensity = 1.34;
+        fillLight.color.setHex(0xfef3c7);
+        fillLight.intensity = 0.38;
+        rimLight.color.setHex(0xfbbf24);
+        rimLight.intensity = 0.58;
+      } else {
+        keyLight.color.setHex(0xfff5e4);
+        keyLight.intensity = 1.35;
+        fillLight.color.setHex(0xdbeafe);
+        fillLight.intensity = 0.38;
+        rimLight.color.setHex(0x7dd3fc);
+        rimLight.intensity = 0.68;
+      }
     },
   };
 }

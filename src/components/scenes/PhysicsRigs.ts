@@ -638,12 +638,25 @@ export function buildPhysicsSpecialRigs(
   youngSlitGroup.add(laserMountPost, laserRiderClamp);
 
   const laserBeamLine = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.035, 0.035, 2.65, 12),
+    new THREE.CylinderGeometry(0.026, 0.026, 2.65, 12),
     new THREE.MeshBasicMaterial({ color: 0x10b981 })
   );
   laserBeamLine.rotation.z = Math.PI / 2;
   laserBeamLine.position.set(-2.5, 1.2, 0);
-  youngSlitGroup.add(laserBeamLine);
+  const laserBeamHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const laserBeamHalo = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.085, 2.65, 14),
+    laserBeamHaloMat
+  );
+  laserBeamHalo.rotation.z = Math.PI / 2;
+  laserBeamHalo.position.set(-2.5, 1.2, 0);
+  youngSlitGroup.add(laserBeamLine, laserBeamHalo);
 
   // Coherent diffracted fan cone between slit plate (-1.2) and projection screen (+3.8)
   const diffractionConeMat = new THREE.MeshBasicMaterial({
@@ -1929,6 +1942,7 @@ export function buildPhysicsSpecialRigs(
       const screenLM = p.screenDistance ?? 1.5;
       const beamColor = wavelengthNmToHex(wl);
       (laserBeamLine.material as THREE.MeshBasicMaterial).color.setHex(beamColor);
+      laserBeamHaloMat.color.setHex(beamColor);
       slitLineMat.color.setHex(beamColor);
       diffractionConeMat.color.setHex(beamColor);
 
@@ -1952,13 +1966,27 @@ export function buildPhysicsSpecialRigs(
           ctx2d.fillStyle = '#050811';
           ctx2d.fillRect(0, 0, fringeCanvas.width, fringeCanvas.height);
           const rgbHex = beamColor.toString(16).padStart(6, '0');
+          const plotH = fringeCanvas.height - 26;
+          const midY = plotH * 0.5;
           const pxPerMm = 230 / 20; // matches ruler below: ±20mm spans ±230px around center x=256
           for (let x = 0; x < fringeCanvas.width; x++) {
             const yMm = (x - 256) / pxPerMm;
             const { intensity } = computeYoungFringeIntensity(yMm, wl, dMm, screenLM);
-            ctx2d.fillStyle = `#${rgbHex}`;
-            ctx2d.globalAlpha = intensity;
-            ctx2d.fillRect(x, 0, 1, fringeCanvas.height - 26);
+            if (intensity <= 0.004) continue;
+            const vGrad = ctx2d.createLinearGradient(0, 8, 0, plotH - 8);
+            vGrad.addColorStop(0, `rgba(0,0,0,0)`);
+            vGrad.addColorStop(0.28, `#${rgbHex}`);
+            vGrad.addColorStop(0.5, intensity > 0.72 ? '#ffffff' : `#${rgbHex}`);
+            vGrad.addColorStop(0.72, `#${rgbHex}`);
+            vGrad.addColorStop(1, `rgba(0,0,0,0)`);
+            ctx2d.fillStyle = vGrad;
+            ctx2d.globalAlpha = Math.min(1, intensity * 1.12);
+            ctx2d.fillRect(x, 0, 1, plotH);
+            if (intensity > 0.65) {
+              ctx2d.fillStyle = '#ffffff';
+              ctx2d.globalAlpha = (intensity - 0.65) * 0.85;
+              ctx2d.fillRect(x, midY - 22, 1, 44);
+            }
           }
           // Calibrated mm scale bar along bottom of projection screen
           ctx2d.globalAlpha = 1.0;

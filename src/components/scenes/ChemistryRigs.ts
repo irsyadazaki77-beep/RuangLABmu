@@ -17,6 +17,7 @@ import {
   computeGasPistonVisualState,
 } from '../../utils/chemistryVisualHelpers';
 import { labSound } from '../../utils/soundEngine';
+import { createVolumetricFlameShaderMaterial } from '../../utils/threeShaders';
 
 export interface ChemistryRigsMaterials {
   sharedBeakerGeo: THREE.LatheGeometry;
@@ -763,6 +764,32 @@ export function buildChemistrySpecialRigs(
   stirBar.position.set(0, 1.25, 0);
   kineticsGroup.add(stirBar);
 
+  // Volumetric thermal convection shimmer mantle + molecular collision particle pool inside Arrhenius flask
+  const kThermalFlameMat = createVolumetricFlameShaderMaterial();
+  kThermalFlameMat.uniforms.uInnerColor.value.setHex(0xfb923c);
+  kThermalFlameMat.uniforms.uOuterColor.value.setHex(0xef4444);
+  const kThermalShimmer = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.12, 1.28, 0.52, 24, 1, true),
+    kThermalFlameMat
+  );
+  kThermalShimmer.position.set(0, 1.38, 0);
+  kineticsGroup.add(kThermalShimmer);
+
+  const KIN_PARTICLES_MAX = 42;
+  const kinPartGeo = new THREE.SphereGeometry(0.046, 10, 10);
+  const kinPartMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xfef08a,
+    emissiveIntensity: 0.65,
+    roughness: 0.2,
+  });
+  const kinCollisionPool = createInstancedParticlePool(
+    KIN_PARTICLES_MAX,
+    kinPartGeo,
+    kinPartMat,
+    kineticsGroup
+  );
+
   // =========================================================
   // 6. SPECTROPHOTOMETRY UV-VIS (BEER'S LAW) 3D GROUP
   // =========================================================
@@ -1458,6 +1485,9 @@ export function buildChemistrySpecialRigs(
       stirBar.rotation.y += kinState.stirAngularStep;
       vortexRing.rotation.z -= kinState.stirAngularStep * 0.85;
       vortexMat.opacity = kinState.vortexOpacity;
+      if (kLiquidMat.uniforms.uVortexDepth) {
+        kLiquidMat.uniforms.uVortexDepth.value = Math.min(0.11, (rpmVal / 600) * 0.095);
+      }
 
       // First-order conversion [A](t) = [A]0 * exp(-k*t) drives turbidity & sulfur-colloid amber color
       kLiquidMat.uniforms.uOpacity.value = kinState.turbidityOpacity;
@@ -1468,6 +1498,29 @@ export function buildChemistrySpecialRigs(
       hotplateCeramicTopMat.emissiveIntensity = Math.min(0.68, 0.12 + eaFraction * 0.56);
       heaterRingMat.emissiveIntensity = Math.min(0.75, 0.2 + eaFraction * 0.55);
       heaterLight.intensity = Math.min(1.1, 0.25 + kinState.heaterIntensity * 0.65);
+
+      kThermalFlameMat.uniforms.uTime.value = t;
+      kThermalFlameMat.uniforms.uIntensity.value = isLite ? 0 : Math.max(0, (tempC - 35) / 55) * 0.52;
+      kThermalShimmer.visible = !isLite && tempC > 36;
+
+      // Animate effective molecular collisions inside solution (hotter T -> faster & brighter Ea flashes)
+      const activeKinParts = Math.max(10, Math.round(KIN_PARTICLES_MAX * (isLite ? 0.45 : particleScale)));
+      const swirlOmega = (1.2 + (rpmVal / 600) * 3.8) * (0.7 + eaFraction * 0.9);
+      for (let i = 0; i < activeKinParts; i++) {
+        const ang = i * 2.399 + t * swirlOmega * (0.65 + (i % 5) * 0.12);
+        const rad = 0.16 + ((i * 0.19) % 0.66);
+        const py = 1.32 + ((i * 0.13 + Math.sin(t * 2.6 + i) * 0.14 + 1) % 0.72);
+        const isActivatedFlash = Math.sin(t * (5.5 + eaFraction * 8.0) + i * 3.7) > 0.9 - eaFraction * 0.35;
+        kinCollisionPool.setTransform(
+          i,
+          Math.cos(ang) * rad,
+          py,
+          Math.sin(ang) * rad,
+          isActivatedFlash ? 1.35 : 0.85
+        );
+        kinCollisionPool.setColor(i, isActivatedFlash ? 0xf97316 : 0xfef08a);
+      }
+      kinCollisionPool.commit(activeKinParts);
       if (isSimTimeAdvancing && tempC >= 60) {
         labSound.playThermalBubbling((tempC - 55) / 45);
       }

@@ -1161,8 +1161,15 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
 
       // Postsynaptic Membrane Spine & Voltage/Ligand-Gated Ion Channels across synaptic cleft
       const postsynapse = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.36, 0.75, 10, 20),
-        new THREE.MeshPhysicalMaterial({ color: 0x334155, roughness: 0.4, clearcoat: 0.3 })
+        new THREE.CapsuleGeometry(0.36, 0.75, 12, 24),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x9f1239,
+          emissive: 0x4c0519,
+          emissiveIntensity: 0.25,
+          roughness: 0.34,
+          clearcoat: 0.55,
+          clearcoatRoughness: 0.18,
+        })
       );
       postsynapse.position.set(3.45, 0, 0);
       rootGroup.add(postsynapse);
@@ -1187,6 +1194,17 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
         new THREE.MeshBasicMaterial({ color: 0x22d3ee })
       );
       pulseRing.rotation.y = Math.PI / 2;
+      const pulseHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.34, 0.12, 14, 32),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.36,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      pulseRing.add(pulseHalo);
       innerGroup.add(pulseRing);
 
       const ntCount = 60;

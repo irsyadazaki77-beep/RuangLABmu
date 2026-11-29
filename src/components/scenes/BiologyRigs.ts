@@ -6,10 +6,13 @@ import {
   createGraduatedScaleTexture,
   createInstancedParticlePool,
   createInstrumentPanelTexture,
+  createVectorArrowGroup,
+  orientAndScaleVectorArrow,
   type InstancedParticlePool,
   updateInstrumentPanelTexture,
   wavelengthNmToHex,
 } from '../../utils/threeStudioKit';
+import { createFresnelAtmosphereMaterial } from '../../utils/threeShaders';
 import {
   computeCatalaseFormulaVisualState,
   computeDnaPcrVisualState,
@@ -451,25 +454,27 @@ export function buildPhotosynthesisRig(ctx: BiologyRigSharedContext): BiologyRig
   lightSpot.target = plantGroup;
   scene.add(lightSpot);
 
-  const photonArrow = new THREE.ArrowHelper(
-    new THREE.Vector3(1, -0.45, 0).normalize(),
+  const photonArrow = createVectorArrowGroup(0xfacc15);
+  orientAndScaleVectorArrow(
+    photonArrow,
     new THREE.Vector3(-2.6, 2.25, 0),
-    1.45,
-    0xfacc15,
-    0.28,
-    0.14
+    new THREE.Vector3(1, -0.45, 0).normalize(),
+    1.45
   );
   apparatusGroup.add(photonArrow);
 
   const BUBBLE_COUNT = 44;
-  const particleGeo = new THREE.SphereGeometry(0.045, 8, 8);
-  const particleMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+  const particleGeo = new THREE.SphereGeometry(0.048, 12, 12);
+  const particleMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf0f9ff,
     emissive: 0x38bdf8,
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.42,
     transparent: true,
-    opacity: 0.85,
-    roughness: 0.1,
+    opacity: 0.86,
+    roughness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.45,
   });
   disposableItems.push(particleGeo, particleMat);
   const instancedPool: InstancedParticlePool = createInstancedParticlePool(
@@ -1370,6 +1375,18 @@ export function buildOsmosisRig(ctx: BiologyRigSharedContext): BiologyRigHandle 
   const organellesGroup = createCellularOrganellesGroup(0.92);
   protoplastMesh.add(organellesGroup);
 
+  // Bioluminescent Fresnel lipid-bilayer rim shell hugging the plasma membrane
+  const protoFresnelGeo = new THREE.BoxGeometry(2.14, 1.5, 1.34);
+  const protoFresnelMat = createFresnelAtmosphereMaterial({
+    colorHex: 0x4ade80,
+    power: 2.3,
+    intensity: 0.78,
+    baseOpacity: 0.04,
+  });
+  disposableItems.push(protoFresnelGeo, protoFresnelMat);
+  const protoFresnelRim = new THREE.Mesh(protoFresnelGeo, protoFresnelMat);
+  protoplastMesh.add(protoFresnelRim);
+
   // Solute (amber) & Water (cyan) InstancedPool
   const OSMOSIS_DOTS = 56;
   const particleGeo = new THREE.SphereGeometry(0.045, 8, 8);
@@ -2014,6 +2031,33 @@ export function buildDnaPcrRig(ctx: BiologyRigSharedContext): BiologyRigHandle {
   sampleBand.name = 'Pita DNA Target PCR (UV Fluoresen)';
   sampleBand.userData = gelSlab.userData;
   apparatusGroup.add(sampleBand);
+
+  // Soft SYBR-Safe / Ethidium UV transilluminator glow sheet beneath agarose gel & band halo
+  const sybrGlowGeo = new THREE.PlaneGeometry(2.48, 1.68);
+  const sybrGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x6d28d9,
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sybrGlowSheet = new THREE.Mesh(sybrGlowGeo, sybrGlowMat);
+  sybrGlowSheet.rotation.x = -Math.PI / 2;
+  sybrGlowSheet.position.set(1.25, 0.36, 0.08);
+  const bandHaloGeo = new THREE.PlaneGeometry(0.28, 0.62);
+  const bandHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x4ade80,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sampleBandHalo = new THREE.Mesh(bandHaloGeo, bandHaloMat);
+  sampleBandHalo.rotation.x = -Math.PI / 2;
+  sampleBandHalo.position.set(0, -0.02, 0);
+  sampleBand.add(sampleBandHalo);
+  disposableItems.push(sybrGlowGeo, sybrGlowMat, bandHaloGeo, bandHaloMat);
+  apparatusGroup.add(sybrGlowSheet);
 
   // DC Electrophoresis Power Supply elevated cleanly behind gel box (x = 1.25, z = -1.65)
   const psuGeo = new THREE.BoxGeometry(2.35, 1.15, 0.68);

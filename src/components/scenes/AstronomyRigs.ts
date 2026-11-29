@@ -25,6 +25,10 @@ import {
   orientAndScaleVectorArrow,
   wavelengthNmToHex,
 } from '../../utils/threeStudioKit';
+import {
+  createSolarPhotosphereShaderMaterial,
+  updateSolarPhotosphereMaterial,
+} from '../../utils/threeShaders';
 
 export interface AstronomyConceptAnchors {
   c1?: { pos: THREE.Vector3; text: string };
@@ -440,16 +444,8 @@ export function buildSolarKeplerRig(): AstronomyRigHandle {
   });
   const ringTex = createPlanetaryRingTexture();
 
-  const sunStdMat = new THREE.MeshStandardMaterial({
-    color: 0xfef08a,
-    map: sunPhotosphereTex,
-    roughness: 0.35,
-    metalness: 0.05,
-    emissive: new THREE.Color(0xf59e0b),
-    emissiveMap: sunPhotosphereTex,
-    emissiveIntensity: 2.15,
-  });
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.76, 44, 44), sunStdMat);
+  const sunStdMat = createSolarPhotosphereShaderMaterial({ tempK: 5778 });
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.76, 48, 48), sunStdMat);
   sunMesh.name = 'Bintang Induk (Matahari)';
   solarGroup.add(sunMesh);
 
@@ -748,7 +744,8 @@ export function buildSolarKeplerRig(): AstronomyRigHandle {
         Math.round(ASTEROID_COUNT * (isLite ? Math.min(0.5, particleScale) : particleScale))
       );
       sunMesh.rotation.y = t * 0.14;
-      sunStdMat.emissiveIntensity = 2.0 + Math.sin(t * 3.2) * 0.35;
+      const keplerStarTemp = Math.round(5778 * Math.pow(Math.max(0.2, p.centralStarMassSolar || 1), 0.52));
+      updateSolarPhotosphereMaterial(sunStdMat, t, keplerStarTemp);
       sunChromosphereMat.uniforms.uTime.value = t * 1.15;
       sunCoronaMat.uniforms.uTime.value = t;
       planetAtmoMat.uniforms.uTime.value = t;
@@ -1173,16 +1170,9 @@ export function buildExoplanetTransitRig(): AstronomyRigHandle {
     style: 'gas-giant',
   });
 
-  // Limb-darkened Host Star
-  const hostStarMat = new THREE.MeshStandardMaterial({
-    color: 0xfef08a,
-    map: hostStarTex,
-    emissive: 0xf59e0b,
-    emissiveMap: hostStarTex,
-    emissiveIntensity: 2.0,
-    roughness: 0.3,
-  });
-  const hostStarMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55, 40, 40), hostStarMat);
+  // Limb-darkened Host Star with 3D Animated Convective Photosphere
+  const hostStarMat = createSolarPhotosphereShaderMaterial({ tempK: 5778 });
+  const hostStarMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55, 44, 44), hostStarMat);
   hostStarMesh.position.set(0, 0.85, 0);
   hostStarMesh.name = 'Bintang Induk Transit';
   transitGroup.add(hostStarMesh);
@@ -1338,8 +1328,7 @@ export function buildExoplanetTransitRig(): AstronomyRigHandle {
       const starR = p.starRadiusSolar || 1.0;
       const starVisualScale = Math.min(1.65, Math.max(0.65, 0.92 * Math.pow(starR, 0.35)));
       hostStarMesh.scale.setScalar(starVisualScale);
-      hostStarMat.color.setStyle(m.starColorHex);
-      hostStarMat.emissive.setStyle(m.starColorHex);
+      updateSolarPhotosphereMaterial(hostStarMat, t, p.starEffectiveTempK ?? 5778);
       hostCoronaMat.uniforms.uTime.value = t;
       hostCoronaMat.uniforms.uCoreColor.value.setStyle(m.starColorHex);
       hostCoronaMat.uniforms.uRimColor.value.setStyle(m.starColorHex);
@@ -1462,15 +1451,8 @@ export function buildWienSpectrumRig(initialLite: boolean): AstronomyRigHandle {
   const wienGroup = new THREE.Group();
   const wienPhotosphereTex = createSolarPhotosphereTexture();
 
-  const wienStarMat = new THREE.MeshStandardMaterial({
-    color: 0xfacc15,
-    map: wienPhotosphereTex,
-    emissive: 0xfacc15,
-    emissiveMap: wienPhotosphereTex,
-    emissiveIntensity: 1.8,
-    roughness: 0.34,
-  });
-  const wienStar = new THREE.Mesh(new THREE.SphereGeometry(1.75, 32, 32), wienStarMat);
+  const wienStarMat = createSolarPhotosphereShaderMaterial({ tempK: 5800 });
+  const wienStar = new THREE.Mesh(new THREE.SphereGeometry(1.75, 40, 40), wienStarMat);
   wienStar.position.set(-4.5, 0, 0);
   wienStar.name = 'Fotosfer Bintang Wien';
   wienStar.userData = {
@@ -1589,8 +1571,7 @@ export function buildWienSpectrumRig(initialLite: boolean): AstronomyRigHandle {
       applyBorosilicateLiteMode(prismMat, isLite);
     },
     update: ({ params: p, metrics: m, t }) => {
-      wienStarMat.color.setStyle(m.starColorHex);
-      wienStarMat.emissive.setStyle(m.starColorHex);
+      updateSolarPhotosphereMaterial(wienStarMat, t, Math.max(2500, p.starEffectiveTempK || 5800));
       starlightBeamMat.color.setStyle(m.starColorHex);
       wienCoronaMat.uniforms.uTime.value = t;
       wienCoronaMat.uniforms.uCoreColor.value.setStyle(m.starColorHex);

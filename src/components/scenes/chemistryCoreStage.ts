@@ -42,11 +42,13 @@ export function createLiquidWobbleMaterial(initialHex: number, initialOpacity = 
       uRimColor: { value: new THREE.Color(0xffffff) },
       uOpacity: { value: initialOpacity },
       uMeniscusStrength: { value: 0.016 },
+      uVortexDepth: { value: 0.0 },
     },
     vertexShader: `
       uniform float uTime;
       uniform float uWobbleAmp;
       uniform float uMeniscusStrength;
+      uniform float uVortexDepth;
       varying vec3 vNormal;
       varying vec3 vViewPos;
       varying vec2 vUv;
@@ -63,9 +65,10 @@ export function createLiquidWobbleMaterial(initialHex: number, initialOpacity = 
         float wave2 = sin(radialDist * 3.8 - uTime * 2.6) * 0.35;
         float ripple = (wave1 + wave2) * uWobbleAmp * topFactor;
         float meniscus = pow(radialDist, 2.2) * uMeniscusStrength * topFactor;
+        float vortexFunnel = -exp(-radialDist * radialDist * 6.5) * uVortexDepth * topFactor;
 
-        pos.y += ripple + meniscus;
-        vWaveHeight = ripple + meniscus;
+        pos.y += ripple + meniscus + vortexFunnel;
+        vWaveHeight = ripple + meniscus + vortexFunnel;
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         vViewPos = -mvPosition.xyz;
@@ -1154,6 +1157,7 @@ export function buildChemistryCoreStage(
 
       // Rotate PTFE stir bar using live RPM & visibly open/close stopcock valve when dripping
       titrationStirBar.rotation.y += titState.stirAngularStep * (reacting || wobbleBoost > 0.01 ? 1.45 : 0.75);
+      analyteLiquidMat.uniforms.uVortexDepth.value = Math.min(0.11, (rpm / 600) * 0.095);
       stopcockWing.rotation.x = THREE.MathUtils.lerp(
         stopcockWing.rotation.x,
         dropRate > 0 && vb < 100 ? 0 : Math.PI / 2,

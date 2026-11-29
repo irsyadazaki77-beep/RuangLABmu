@@ -21,6 +21,7 @@ import {
 } from '../../utils/physicsVisualHelpers';
 import { labSound } from '../../utils/soundEngine';
 import { buildPhysicsSpecialRigs } from './PhysicsRigs';
+import { createSoftParticleSpriteTexture } from '../../utils/threeShaders';
 import type {
   ConceptLabelDomRef,
   ConceptLabelProjectionEntry,
@@ -57,11 +58,13 @@ export function createMotionTrailSystem(maxPoints: number, baseHex: number): Mot
   });
   const ribbonLine = new THREE.Line(geo, lineMat);
 
+  const trailDotSprite = createSoftParticleSpriteTexture(48);
   const pointsMat = new THREE.PointsMaterial({
-    size: 0.14,
+    size: 0.2,
+    map: trailDotSprite,
     vertexColors: true,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.95,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -643,11 +646,25 @@ export function buildPhysicsCoreStage(
   trajLine.computeLineDistances();
   projectileGroup.add(trajLine);
 
-  const targetRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.4, 0.65, 32),
+  const targetRing = new THREE.Group();
+  const targetPadDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.72, 0.76, 0.03, 32),
+    rubberBumperMat
+  );
+  targetPadDisc.position.y = 0.015;
+  const targetOuterRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.46, 0.66, 36),
     new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide })
   );
-  targetRing.rotation.x = -Math.PI / 2;
+  targetOuterRing.rotation.x = -Math.PI / 2;
+  targetOuterRing.position.y = 0.034;
+  const targetBullseye = new THREE.Mesh(
+    new THREE.RingGeometry(0.12, 0.26, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  targetBullseye.rotation.x = -Math.PI / 2;
+  targetBullseye.position.y = 0.035;
+  targetRing.add(targetPadDisc, targetOuterRing, targetBullseye);
   projectileGroup.add(targetRing);
 
   // Real-time instantaneous velocity decomposition vectors (vx cyan, vy amber) + Apex marker ring
@@ -702,7 +719,19 @@ export function buildPhysicsCoreStage(
     new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
   );
   eqMarker.position.set(0.5, 0.22, 0);
-  springGroup.add(wallAnchorPlate, eqMarker);
+  // Optical equilibrium photogate arch over x = 0 reference line
+  const gatePillarGeo = new RoundedBoxGeometry(0.12, 1.85, 0.14, 2, 0.02);
+  const gateLeft = new THREE.Mesh(gatePillarGeo, darkFrameMat);
+  gateLeft.position.set(0.5, 1.12, 0.96);
+  const gateRight = new THREE.Mesh(gatePillarGeo, darkFrameMat);
+  gateRight.position.set(0.5, 1.12, -0.96);
+  const gateCrossBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 1.88, 10),
+    new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.72 })
+  );
+  gateCrossBeam.rotation.x = Math.PI / 2;
+  gateCrossBeam.position.set(0.5, 0.92, 0);
+  springGroup.add(wallAnchorPlate, eqMarker, gateLeft, gateRight, gateCrossBeam);
 
   // Continuous 3D Helical Steel Coil built via zero-allocation InstancedMesh segments
   const HELIX_SEGMENTS = 108;

@@ -143,7 +143,7 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
               className={`px-2.5 py-2 rounded-lg text-left border transition-colors cursor-pointer ${
                 m.id === activeMod.id
                   ? 'bg-emerald-600/15 border-emerald-500/60 text-emerald-600 dark:text-emerald-300 font-bold'
-                  : 'bg-[var(--comfort-bg)] border-[var(--comfort-border)] hover:border-emerald-500/40'
+                  : 'bg-[var(--comfort-surface-subtle)] border-[var(--comfort-border)] hover:border-emerald-500/40'
               }`}
             >
               <div className="truncate">{m.title}</div>

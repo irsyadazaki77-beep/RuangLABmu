@@ -1343,6 +1343,34 @@ export function createStudioWorkbenchGroup(
     group.add(bolt);
   });
 
+  // Engraved anodized metric ruler inlay plate mounted along the front bullnose rail
+  const inlayPlateGeo = new RoundedBoxGeometry(width * 0.58, 0.048, 0.014, 2, 0.006);
+  const inlayPlateMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    metalness: 0.78,
+    roughness: 0.28,
+    envMapIntensity: 0.95,
+  });
+  const inlayPlate = new THREE.Mesh(inlayPlateGeo, inlayPlateMat);
+  inlayPlate.position.set(0, benchY - thickness * 0.24, frontBoltZ - 0.004);
+  group.add(inlayPlate);
+
+  // Subtle engraved centimeter tick bars across the front rail inlay
+  const tickGeo = new THREE.BoxGeometry(0.008, 0.024, 0.006);
+  const tickMajorGeo = new THREE.BoxGeometry(0.012, 0.036, 0.008);
+  const tickMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.75 });
+  const spanW = width * 0.54;
+  for (let ti = -12; ti <= 12; ti++) {
+    const isMaj = ti % 4 === 0;
+    const tick = new THREE.Mesh(isMaj ? tickMajorGeo : tickGeo, tickMat);
+    tick.position.set(
+      (ti / 12) * (spanW * 0.5),
+      benchY - thickness * 0.24 + (isMaj ? 0 : -0.004),
+      frontBoltZ + 0.004
+    );
+    group.add(tick);
+  }
+
   // Rear phenolic laboratory backsplash curb & brushed aluminum instrument cap rail
   const curbGeo = new RoundedBoxGeometry(width - 0.06, 0.26, 0.16, 3, 0.025);
   const curbMesh = new THREE.Mesh(curbGeo, benchTopMat);
