@@ -247,6 +247,33 @@ const ASTRONOMY_CAMERAS: ModeCameraMap = {
   },
 };
 
+const EARTH_CAMERAS: ModeCameraMap = {
+  'earth-seismic': {
+    isometric: { pos: [5.4, 5.4, 10.6], target: [0, 1.15, 0] },
+    front: { pos: [0.0, 2.5, 11.4], target: [0, 1.15, 0] },
+    top: { pos: [0.0, 13.4, 0.5], target: [0, 0.8, 0] },
+    focus: { pos: [2.4, 2.6, 5.8], target: [1.4, 1.2, 0] },
+  },
+  'earth-greenhouse': {
+    isometric: { pos: [4.8, 4.6, 10.2], target: [0, 2.2, 0] },
+    front: { pos: [0.0, 2.4, 11.0], target: [0, 2.2, 0] },
+    top: { pos: [0.0, 13.2, 0.5], target: [0, 1.9, 0] },
+    focus: { pos: [2.1, 2.6, 5.8], target: [0, 2.2, 0] },
+  },
+  'earth-hydrology': {
+    isometric: { pos: [5.2, 4.8, 10.2], target: [0, 1.45, 0] },
+    front: { pos: [0.0, 2.3, 11.0], target: [0, 1.45, 0] },
+    top: { pos: [0.0, 12.8, 0.5], target: [0, 1.2, 0] },
+    focus: { pos: [2.4, 2.4, 5.8], target: [-1.4, 1.5, 0] },
+  },
+  'earth-decay': {
+    isometric: { pos: [4.8, 4.4, 9.6], target: [0.2, 1.45, 0] },
+    front: { pos: [0.2, 2.2, 10.4], target: [0.2, 1.45, 0] },
+    top: { pos: [0.2, 12.2, 0.5], target: [0.2, 1.2, 0] },
+    focus: { pos: [2.0, 2.2, 5.4], target: [-1.2, 1.4, 0] },
+  },
+};
+
 export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): string {
   const m = (rawMode || '').toLowerCase();
   if (domain === 'physics') {
@@ -315,6 +342,8 @@ export function getAdaptiveCameraPose(
       ? CHEMISTRY_CAMERAS
       : domain === 'biology'
       ? BIOLOGY_CAMERAS
+      : domain === 'earth'
+      ? EARTH_CAMERAS
       : ASTRONOMY_CAMERAS;
 
   const modeEntry = map[canonicalMode] || Object.values(map)[0];

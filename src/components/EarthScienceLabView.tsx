@@ -10,6 +10,8 @@ import {
 import { EarthScienceScene3D } from './EarthScienceScene3D';
 import { labSound } from '../utils/soundEngine';
 import { useLabSonification } from '../hooks/useLabSonification';
+import { WebGLErrorBoundary } from './three/WebGLErrorBoundary';
+import { PrecisionSlider } from './controls/PrecisionSlider';
 
 export interface EarthScienceLabViewProps {
   records: ExperimentRecord[];
@@ -155,25 +157,20 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
         {activeMod.parameters.map((p) => {
           const val = params[p.key] ?? p.defaultValue;
           return (
-            <div key={p.key} className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold truncate">{p.label}</span>
-                <span className="font-mono font-bold text-sky-500 tabular-nums shrink-0">
-                  {val} {p.unit}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={p.min}
-                max={p.max}
-                step={p.step}
-                value={val}
-                onChange={(e) =>
-                  setParams((prev) => ({ ...prev, [p.key]: Number(e.target.value) }))
-                }
-                className="w-full accent-emerald-500 cursor-pointer"
-              />
-            </div>
+            <PrecisionSlider
+              key={p.key}
+              label={p.label}
+              value={val}
+              min={p.min}
+              max={p.max}
+              step={p.step}
+              unit={p.unit}
+              defaultValue={p.defaultValue}
+              accentColor="emerald"
+              onChange={(nextVal) =>
+                setParams((prev) => ({ ...prev, [p.key]: nextVal }))
+              }
+            />
           );
         })}
       </div>
@@ -216,11 +213,16 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
       telemetryMetrics={telemetryMetrics}
       zenMode={zenMode}
       canvas={
-        <EarthScienceScene3D
-          moduleId={activeMod.id}
-          params={params}
-          outputs={outputs}
-        />
+        <WebGLErrorBoundary domain="Kebumian">
+          <EarthScienceScene3D
+            moduleId={activeMod.id}
+            params={params}
+            outputs={outputs}
+            onUpdateParam={(key, val) =>
+              setParams((prev) => ({ ...prev, [key]: val }))
+            }
+          />
+        </WebGLErrorBoundary>
       }
       sidebar={sidebar}
     />

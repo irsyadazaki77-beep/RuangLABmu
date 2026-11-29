@@ -32,28 +32,33 @@ export const AstronomyParameterPanel: React.FC<AstronomyParameterPanelProps> = (
             Pilih Benda Langit:
           </span>
           <div className="grid grid-cols-3 gap-1">
-            {SOLAR_PLANET_PRESETS.map((planet: SolarPlanetPreset) => (
-              <button
-                key={planet.id}
-                type="button"
-                onClick={() => {
-                  labSound.playClick();
-                  onParamPatch({
-                    selectedPlanetId: planet.id,
-                    customSemiMajorAxisAu: planet.semiMajorAxisAu,
-                    customEccentricity: planet.eccentricity,
-                  });
-                  onFocusPlanet(planet.name);
-                }}
-                className={`py-1.5 px-2 rounded-lg text-2xs font-semibold border transition-colors cursor-pointer ${
-                  params.selectedPlanetId === planet.id
-                    ? 'bg-sky-600 text-white border-sky-600'
-                    : 'bg-[var(--comfort-surface)] text-[var(--comfort-text)] border-[var(--comfort-border)] hover:bg-[var(--comfort-surface-subtle)]'
-                }`}
-              >
-                {planet.name}
-              </button>
-            ))}
+            {SOLAR_PLANET_PRESETS.map((planet: SolarPlanetPreset) => {
+              const compactLabel = planet.name.replace(/\s*\([^)]*\)/g, '');
+              return (
+                <button
+                  key={planet.id}
+                  type="button"
+                  title={planet.name}
+                  aria-label={planet.name}
+                  onClick={() => {
+                    labSound.playClick();
+                    onParamPatch({
+                      selectedPlanetId: planet.id,
+                      customSemiMajorAxisAu: planet.semiMajorAxisAu,
+                      customEccentricity: planet.eccentricity,
+                    });
+                    onFocusPlanet(planet.name);
+                  }}
+                  className={`py-1.5 px-1.5 rounded-lg text-2xs font-semibold border transition-colors cursor-pointer truncate leading-tight ${
+                    params.selectedPlanetId === planet.id
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : 'bg-[var(--comfort-surface)] text-[var(--comfort-text)] border-[var(--comfort-border)] hover:bg-[var(--comfort-surface-subtle)]'
+                  }`}
+                >
+                  {compactLabel}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

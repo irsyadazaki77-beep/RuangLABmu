@@ -211,11 +211,11 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
     let animId = 0;
     let lastStamp = performance.now();
     const loop = (stamp: number) => {
-      const dt = Math.min((stamp - lastStamp) / 1000, 0.1);
+      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
       lastStamp = stamp;
       if (isPlaying && !isTimeTraveling) {
         setSimTime((prev) => {
-          const next = prev + dt * playbackSpeed;
+          const next = Math.max(0, prev + dt * playbackSpeed);
           simTimeRef.current = next;
           return next;
         });
@@ -324,6 +324,7 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
         const p0 = currentModule.parameters[0];
         const primaryVal = currentOutputs[out0?.key || 'o2BubbleRate'] ?? 0;
         const secondaryVal = paramsState[p0?.key || 'lightIntensityLux'] ?? 0;
+        const formattedPrimary = Number(primaryVal.toFixed(out0?.precision ?? 2));
         return {
           primaryLabel: out0?.label || 'Laju O₂',
           primaryValue: primaryVal,
@@ -331,7 +332,7 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
           secondaryLabel: p0?.label || 'Input',
           secondaryValue: secondaryVal,
           secondaryUnit: p0?.unit || '',
-          microscopicStateLabel: `${currentModule.title}: ${out0?.label || 'Respons'} = ${primaryVal} ${out0?.unit || ''}`.trim(),
+          microscopicStateLabel: `${currentModule.title}: ${out0?.label || 'Respons'} = ${formattedPrimary} ${out0?.unit || ''}`.trim(),
           microscopicDetail: `Mengamati pengaruh ${p0?.label || 'variabel kontrol'} terhadap ${out0?.label || 'sistem biologis'}.`,
           accentColor: '#10b981',
         };

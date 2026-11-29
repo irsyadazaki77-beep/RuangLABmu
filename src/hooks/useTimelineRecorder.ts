@@ -82,7 +82,8 @@ export function useTimelineRecorder<TParams, TState>({
     lastPushMsRef.current = nowMs;
 
     const buf = getDomainTimelineBuffer<TParams, TState>(domain);
-    buf.push(simTime, params, stateSnapshot);
+    const safeSimTime = Math.max(0, Number.isFinite(simTime) ? simTime : 0);
+    buf.push(safeSimTime, params, stateSnapshot);
 
     if (nowMs - lastUiSyncMsRef.current >= 100 || buf.getCount() <= 2) {
       lastUiSyncMsRef.current = nowMs;
@@ -90,9 +91,9 @@ export function useTimelineRecorder<TParams, TState>({
       storeState.setTimelineStatus({
         timelineCount: range.count,
         timelineCursor: Math.max(0, range.count - 1),
-        timelineMinTime: range.minTime,
-        timelineMaxTime: range.maxTime,
-        timelineCurrentTime: simTime,
+        timelineMinTime: Math.max(0, range.minTime),
+        timelineMaxTime: Math.max(0, range.maxTime),
+        timelineCurrentTime: safeSimTime,
       });
       syncDecimatedTelemetry(buf);
     }

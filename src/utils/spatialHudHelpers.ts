@@ -274,7 +274,7 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/\\infty/g, '∞')
     .replace(/\\qquad/g, '  ')
     .replace(/\\quad/g, ' ')
-    .replace(/\\!/g, '')
+    .replace(/\\(?:;|,|:|!|thinspace|medspace|thickspace|enspace)/g, '')
     .replace(/_\\(max|min)\b/g, '_$1')
     .replace(/\\(arcsin|arccos|arctan|sin|cos|tan|log|ln|max|min|exp)\b/g, ' $1')
     .replace(/e\^-/g, 'e⁻')

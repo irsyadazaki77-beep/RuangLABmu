@@ -767,10 +767,10 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
         {/* Flat Compact Filter & Inline Search Bar */}
         <div
           data-testid="lobby-compact-filter-bar"
-          className="flex flex-col lg:flex-row lg:flex-wrap xl:flex-nowrap items-stretch lg:items-center justify-between gap-2 px-3 py-2.5 bg-[var(--comfort-surface-subtle)]/50"
+          className="flex flex-col lg:flex-row lg:flex-wrap 2xl:flex-nowrap items-stretch lg:items-center justify-between gap-2 px-3 py-2.5 bg-[var(--comfort-surface-subtle)]/50"
         >
           {/* Inline Quick Search Input (Shortcut '/') */}
-          <div className="relative flex items-center w-full lg:w-48 xl:w-52 shrink-0">
+          <div className="relative flex items-center w-full lg:w-48 shrink-0">
             <Search
               className="w-3.5 h-3.5 text-[var(--comfort-text-muted)] absolute left-2.5 pointer-events-none"
               aria-hidden="true"
@@ -863,6 +863,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               { id: 'kimia', label: 'Kimia' },
               { id: 'biologi', label: 'Biologi' },
               { id: 'astronomi', label: 'Astronomi' },
+              { id: 'kebumian', label: 'Kebumian' },
             ].map((tab) => {
               const isSelected = lobbySelectedDomain === tab.id;
               return (
@@ -873,7 +874,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                     labSound.playClick();
                     setLobbySelectedDomain(tab.id as ScienceDomain | 'all');
                   }}
-                  className={`relative px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`relative px-2 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
                       ? 'text-[var(--comfort-accent)]'
                       : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'

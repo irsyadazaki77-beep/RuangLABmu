@@ -33,14 +33,13 @@ export const ConceptLabelToggleButton: React.FC<ConceptLabelToggleButtonProps> =
           ? 'Sembunyikan Label & Panah Konsep 3D'
           : 'Tampilkan Label & Panah Konsep 3D'
       }
-      className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+      className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
         showConceptLabels
           ? accentClass
           : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-sky-500/10 font-medium'
       }`}
     >
       <Tag className="w-3 h-3 shrink-0" aria-hidden="true" />
-      <span className="hidden sm:inline 2xl:hidden">Label</span>
       <span className="hidden 2xl:inline">Label Konsep</span>
     </button>
   );

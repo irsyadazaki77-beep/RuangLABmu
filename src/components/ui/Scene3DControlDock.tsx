@@ -328,7 +328,7 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 <circle cx="4" cy="17" r="2" fill="#0ea5e9" />
                 <circle cx="12" cy="12" r="2" fill="currentColor" />
               </svg>
-              <span className="font-mono text-2xs font-bold text-[var(--comfort-hud-text)] uppercase hidden md:inline">
+              <span className="font-mono text-2xs font-bold text-[var(--comfort-hud-text)] uppercase hidden 2xl:inline">
                 {activePreset === 'top'
                   ? 'Y-Atas'
                   : activePreset === 'front' || activePreset === 'ecliptic'
@@ -354,12 +354,12 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 onClick={tool.onClick}
                 aria-pressed={tool.active}
                 title={tool.title || tool.label}
-                className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${
+                className={`px-1 xl:px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${
                   tool.active ? tool.activeClass || activeBtnClass : idleBtnClass
                 }`}
               >
                 {tool.icon}
-                <span className="hidden sm:inline">{tool.label}</span>
+                <span className="hidden 2xl:inline">{tool.label}</span>
               </button>
             ))}
 
@@ -397,7 +397,6 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 }`}
               >
                 <Info className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="hidden md:inline 2xl:hidden">Info</span>
                 <span className="hidden 2xl:inline">Info Alat</span>
               </button>
             )}

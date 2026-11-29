@@ -235,11 +235,11 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
     let animId = 0;
     let lastStamp = performance.now();
     const loop = (stamp: number) => {
-      const dt = Math.min((stamp - lastStamp) / 1000, 0.1);
+      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
       lastStamp = stamp;
       if (isPlaying && !isTimeTraveling) {
         setSimTime((prev) => {
-          const next = prev + dt * playbackSpeed;
+          const next = Math.max(0, prev + dt * playbackSpeed);
           simTimeRef.current = next;
           return next;
         });

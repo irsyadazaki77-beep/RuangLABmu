@@ -33,11 +33,11 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
       ],
     },
     theorySummary:
-      'Gelombang gempa bumi merambat melalui kerak bumi sebagai gelombang longitudinal primer (P) yang lebih cepat dan gelombang transversal sekunder (S) yang lebih lambat. Selisih waktu kedatangan (t_s - t_p) berbanding lurus dengan jarak hiposentrum d.',
+      'Gelombang gempa bumi merambat melalui kerak bumi sebagai gelombang longitudinal primer (P) yang lebih cepat dan gelombang transversal sekunder (S) yang lebih lambat. Selisih waktu kedatangan (tₛ − tₚ) berbanding lurus dengan jarak hiposentrum d.',
     keyEquations: [
       'd = √(D² + h²)',
-      'Δt = t_s - t_p = d · (1/v_s - 1/v_p)',
-      'v_p > v_s (Kerak Benua: v_p ≈ 6.5 km/s, v_s ≈ 3.7 km/s)',
+      'Δt = tₛ − tₚ = d · (1/vₛ − 1/vₚ)',
+      'vₚ > vₛ (Kerak Benua: vₚ ≈ 6.5 km/s, vₛ ≈ 3.7 km/s)',
     ],
     apparatusList: [
       'Seismograf Digital 3-Komponen',
@@ -83,7 +83,7 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
       },
       {
         key: 'pWaveVelocity',
-        label: 'Kecepatan Gelombang P (v_p)',
+        label: 'Kecepatan Gelombang P (vₚ)',
         unit: 'km/s',
         min: 5.0,
         max: 8.0,
@@ -93,7 +93,7 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
       },
       {
         key: 'sWaveVelocity',
-        label: 'Kecepatan Gelombang S (v_s)',
+        label: 'Kecepatan Gelombang S (vₛ)',
         unit: 'km/s',
         min: 2.8,
         max: 4.5,
@@ -103,7 +103,7 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
       },
     ],
     outputs: [
-      { key: 'spLagSec', label: 'Selisih Waktu (t_s - t_p)', unit: 's', formulaLatex: '\\Delta t = d(1/v_s - 1/v_p)', precision: 2 },
+      { key: 'spLagSec', label: 'Selisih Waktu (tₛ − tₚ)', unit: 's', formulaLatex: '\\Delta t = d(1/v_s - 1/v_p)', precision: 2 },
       { key: 'pArrivalSec', label: 'Waktu Tiba Gelombang P', unit: 's', formulaLatex: 't_p = d / v_p', precision: 2 },
       { key: 'sArrivalSec', label: 'Waktu Tiba Gelombang S', unit: 's', formulaLatex: 't_s = d / v_s', precision: 2 },
       { key: 'peakGroundAccelG', label: 'Percepatan Tanah Puncak (PGA)', unit: 'g', formulaLatex: 'a_{max}', precision: 4 },
@@ -165,9 +165,9 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
     theorySummary:
       'Keseimbangan termal Bumi ditentukan oleh radiasi surya yang diserap (1 - α)S₀/4 dan radiasi inframerah yang dipancarkan kembali. Atmosfer yang mengandung gas rumah kaca menyerap sebagian radiasi inframerah sehingga menaikkan suhu permukaan di atas suhu efektif benda hitam.',
     keyEquations: [
-      'T_eff = [S₀(1 - α) / (4σ)]^(1/4)',
+      'Tₑff = [S₀(1 − α) / (4σ)]^(1/4)',
       'ΔF = 5.35 · ln(CO₂ / 280)',
-      'T_surf = T_eff / (1 - ε/2)^(1/4)',
+      'Tₛᵤᵣf = Tₑff / (1 − ε/2)^(1/4)',
     ],
     apparatusList: [
       'Pyranometer Radiasi Surya',

@@ -52,7 +52,7 @@ export class SimulationTimelineBuffer<
     parameters: TParams,
     stateSnapshot: TState
   ): TimelineFrame<TParams, TState> {
-    const safeTime = Number.isFinite(simTime) ? simTime : 0;
+    const safeTime = Math.max(0, Number.isFinite(simTime) ? simTime : 0);
     const frame: TimelineFrame<TParams, TState> = {
       seq: this.nextSeq++,
       simTime: safeTime,

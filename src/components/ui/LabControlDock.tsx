@@ -385,10 +385,10 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
             className="flex-1 min-w-[88px] sm:min-w-[140px] h-1 accent-[var(--comfort-accent)] cursor-ew-resize"
           />
           <span className="tabular-nums font-bold shrink-0 text-[var(--comfort-hud-text)]">
-            t={timelineCurrentTime.toFixed(2)}s
+            t={Math.max(0, timelineCurrentTime).toFixed(2)}s
             <span className="opacity-65 hidden xl:inline">
               {' '}
-              ({timelineMinTime.toFixed(1)}–{timelineMaxTime.toFixed(1)}s)
+              ({Math.max(0, timelineMinTime).toFixed(1)}–{Math.max(0, timelineMaxTime).toFixed(1)}s)
             </span>
           </span>
           <button
@@ -532,7 +532,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
             }`}
           >
             <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden xl:inline tabular-nums">{timelineCurrentTime.toFixed(1)}s</span>
+            <span className="hidden xl:inline tabular-nums">{Math.max(0, timelineCurrentTime).toFixed(1)}s</span>
           </button>
         )}
 
