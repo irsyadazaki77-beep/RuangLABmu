@@ -28,9 +28,9 @@
     "speed": "Kecepatan Simulasi",
     "mute": "Bisukan Suara Lab",
     "unmute": "Nyalakan Suara Lab",
-    "openSimulation": "Buka Meja Simulasi 3D",
+    "openSimulation": "Masuk Ruang Simulasi 3D",
     "changeModule": "← Ganti Modul",
-    "readyOpen3D": "Saya Siap, Buka Meja Simulasi 3D"
+    "readyOpen3D": "Mulai Simulasi 3D"
   },
   "apparatus": {
     "header": "Daftar Instrumen & Bahan Meja 3D",
@@ -55,7 +55,7 @@
     "sandbox": "Open Sandbox"
   },
   "sandbox": {
-    "title": "Meja Eksperimen Bebas (Open Sandbox Workbench)",
+    "title": "Laboratorium Eksperimen Bebas (Open Sandbox)",
     "shortCircuitAlert": "Bahaya Hubung Singkat! Arus melewati batas aman.",
     "recordToRegression": "Catat Titik ke Regresi",
     "openRegression": "Buka Grafik Regresi & LKS"
@@ -64,27 +64,27 @@
     "sectionTitle": "Prosedur Keselamatan Kerja (K3) & Alat 3D",
     "listenNarration": "Dengarkan Pengarahan K3",
     "stopNarration": "Hentikan Narasi Suara",
-    "complyButton": "Saya Memahami & Mematuhi Aturan K3 (+100 XP)",
-    "compliedBadge": "K3 Dipatuhi (+100 XP · K3 Guardian)",
+    "complyButton": "Konfirmasi Kepatuhan K3 (+100 XP)",
+    "compliedBadge": "K3 Terverifikasi (+100 XP)",
     "generalWarning": "Pastikan seluruh alat pelindung diri (jas lab, kacamata pelindung, dan sarung tangan) dikenakan serta kalibrasi instrumen berada pada batas aman sebelum memulai percobaan."
   },
   "lks": {
-    "title": "Lembar Kerja Siswa (LKS) & Pertanyaan Analisis",
+    "title": "Lembar Kerja & Analisis Praktikum",
     "studentLabel": "Praktikan",
     "filterAll": "Semua",
     "submitReport": "Kirim Laporan Praktikum",
     "submitting": "Mengirim...",
     "printPdf": "Cetak Laporan PDF",
     "initialHypothesis": "Hipotesis Awal Praktikum:",
-    "hypothesisPlaceholder": "Tuliskan dugaan ilmiah Anda sebelum pengamatan...",
+    "hypothesisPlaceholder": "Tuliskan dugaan hubungan antarvariabel sebelum praktikum...",
     "finalConclusion": "Kesimpulan & Refleksi Ilmiah:",
-    "conclusionPlaceholder": "Tuliskan kesimpulan komprehensif berdasarkan data...",
+    "conclusionPlaceholder": "Rangkum temuan utama berdasarkan data percobaan...",
     "checkGrade": "Periksa & Beri Nilai LKS",
-    "lockedNotice": "Formulir LKS Terkunci — Laporan telah dikirimkan dan tidak dapat dimodifikasi kembali.",
+    "lockedNotice": "Laporan telah dikumpulkan dan terkunci.",
     "hint": "Petunjuk",
     "weight": "Bobot",
     "points": "Poin",
-    "answerPlaceholder": "Ketikkan nilai numerik atau jawaban..."
+    "answerPlaceholder": "Masukkan nilai numerik atau jawaban singkat..."
   },
   "exam": {
     "bannerTitle": "MODE UJIAN PRAKTIKUM TERKONTROL",
@@ -96,8 +96,8 @@
     "autoSubmitted": "Waktu ujian habis! Laporan praktikum Anda telah dikumpulkan secara otomatis."
   },
   "gradebook": {
-    "title": "Buku Nilai & Rekap Laporan Guru",
-    "exportClassroom": "Ekspor Format Rekap LMS / Google Classroom",
+    "title": "Buku Nilai & Evaluasi Praktikum",
+    "exportClassroom": "Ekspor Rekap Nilai (CSV / LMS)",
     "watchReplay": "Lihat Replay Praktikum"
   }
 }

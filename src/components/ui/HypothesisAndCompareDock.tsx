@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { ExperimentRecord, ScienceDomain } from '../../utils/scienceEngine';
 import { labSound } from '../../utils/soundEngine';
+import { formatCleanEquation } from '../../utils/spatialHudHelpers';
+import { SciFormula } from './ScientificNotation';
 export { ExperimentTrialComparePanel } from './TrialComparePanel';
 
 export interface HypothesisNote {
@@ -106,7 +108,7 @@ export const ContextualMicroGuideHUD: React.FC<ContextualMicroGuideHUDProps> = (
         className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl studio-hud-surface text-xs font-bold shadow-md hover:opacity-95 transition-all cursor-pointer"
         title="Buka Panduan Praktikum 3D"
       >
-        <Compass className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+        <Compass className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" />
         <span>Panduan ({completedCount}/3)</span>
       </button>
     );
@@ -119,10 +121,10 @@ export const ContextualMicroGuideHUD: React.FC<ContextualMicroGuideHUDProps> = (
         style={{ borderColor: 'var(--comfort-hud-border)' }}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <Compass className="w-4 h-4 text-sky-500 shrink-0" />
+          <Compass className="w-4 h-4 text-[var(--comfort-accent)] shrink-0" />
           <div className="truncate">
             <span className="font-bold">Panduan Praktikum 3D</span>
-            <span className="ml-1.5 font-mono text-2xs text-emerald-500 tabular-nums">
+            <span className="ml-1.5 font-mono text-2xs text-[var(--comfort-success)] tabular-nums">
               ({completedCount}/3 Selesai)
             </span>
           </div>
@@ -154,8 +156,8 @@ export const ContextualMicroGuideHUD: React.FC<ContextualMicroGuideHUDProps> = (
             </div>
 
             {keyEquation && (
-              <div className="px-2.5 py-1.5 rounded-lg studio-hud-subcard font-mono text-2xs text-sky-500 truncate">
-                {keyEquation}
+              <div className="px-2.5 py-1.5 rounded-lg studio-hud-subcard font-mono text-2xs text-[var(--comfort-accent)] truncate">
+                <SciFormula text={formatCleanEquation(keyEquation)} wrap />
               </div>
             )}
 

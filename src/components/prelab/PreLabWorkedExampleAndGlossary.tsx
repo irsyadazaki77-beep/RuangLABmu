@@ -10,6 +10,7 @@ import {
 import type { ExperimentModule } from '../../registry/experimentRegistry';
 import { labSound } from '../../utils/soundEngine';
 import { Accordion } from '../ui/Accordion';
+import { SciFormula } from '../ui/ScientificNotation';
 
 interface PreLabWorkedExampleAndGlossaryProps {
   experiment: ExperimentModule;
@@ -81,7 +82,7 @@ export const PreLabWorkedExampleAndGlossary: React.FC<PreLabWorkedExampleAndGlos
                   return (
                     <tr key={idx} className="align-top">
                       <td className="py-2.5 pr-3 font-mono font-bold text-[var(--comfort-accent)] whitespace-nowrap">
-                        {item.symbol}
+                        <SciFormula text={item.symbol} />
                       </td>
                       <td className="py-2.5 pr-3">
                         <div className="font-semibold text-[var(--comfort-text)]">{item.name}</div>
@@ -90,7 +91,7 @@ export const PreLabWorkedExampleAndGlossary: React.FC<PreLabWorkedExampleAndGlos
                         </div>
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-[var(--comfort-text-muted)] whitespace-nowrap">
-                        {item.unit}
+                        <SciFormula text={item.unit} />
                       </td>
                       <td className="py-2.5 text-[var(--comfort-text-muted)] leading-relaxed">
                         {item.explanation}
@@ -123,7 +124,7 @@ export const PreLabWorkedExampleAndGlossary: React.FC<PreLabWorkedExampleAndGlos
               {experiment.workedExample.given.map((g, i) => (
                 <span key={i}>
                   {i > 0 && <span className="mr-3 opacity-50" aria-hidden="true">·</span>}
-                  {g}
+                  <SciFormula text={g} wrap />
                 </span>
               ))}
             </div>
@@ -166,7 +167,7 @@ export const PreLabWorkedExampleAndGlossary: React.FC<PreLabWorkedExampleAndGlos
 
                 <div className="pt-2.5 border-t border-[var(--comfort-border)] space-y-1 text-xs">
                   <div className="font-mono font-bold text-[var(--comfort-success)] tabular-nums">
-                    Jawaban Akhir: {experiment.workedExample.answer}
+                    Jawaban Akhir: <SciFormula text={experiment.workedExample.answer} wrap />
                   </div>
                   <p className="text-[var(--comfort-text-muted)] leading-relaxed comfort-prose">
                     <strong className="text-[var(--comfort-text)]">Makna Fisis: </strong>

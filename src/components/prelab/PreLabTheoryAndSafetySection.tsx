@@ -91,7 +91,7 @@ export const PreLabTheoryPanel: React.FC<PreLabTheoryPanelProps> = ({
 
             {/* Primary Equation */}
             {primaryEquation && (
-              <div className="px-3.5 py-2.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] flex flex-wrap items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 rounded-lg bg-[var(--comfort-surface-subtle)]/65 border border-[var(--comfort-border)]/70 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-2xs font-semibold text-[var(--comfort-text-muted)]">
                   Persamaan Utama
                 </span>
@@ -164,7 +164,7 @@ export const PreLabTheoryPanel: React.FC<PreLabTheoryPanelProps> = ({
                   {secondaryEquations.map((eq, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono text-xs text-[var(--comfort-accent)] font-semibold leading-relaxed"
+                      className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)]/65 border border-[var(--comfort-border)]/70 font-mono text-xs text-[var(--comfort-accent)] font-semibold leading-relaxed"
                     >
                       <SciFormula text={formatCleanEquation(eq)} wrap />
                     </div>

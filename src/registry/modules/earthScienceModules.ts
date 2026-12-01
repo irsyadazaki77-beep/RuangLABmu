@@ -35,9 +35,9 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
     theorySummary:
       'Gelombang gempa bumi merambat melalui kerak bumi sebagai gelombang longitudinal primer (P) yang lebih cepat dan gelombang transversal sekunder (S) yang lebih lambat. Selisih waktu kedatangan (tₛ − tₚ) berbanding lurus dengan jarak hiposentrum d.',
     keyEquations: [
-      'd = √(D² + h²)',
-      'Δt = tₛ − tₚ = d · (1/vₛ − 1/vₚ)',
-      'vₚ > vₛ (Kerak Benua: vₚ ≈ 6.5 km/s, vₛ ≈ 3.7 km/s)',
+      'd = \\sqrt{D^2 + h^2}',
+      '\\Delta t = t_s - t_p = d \\cdot \\left(\\frac{1}{v_s} - \\frac{1}{v_p}\\right)',
+      'v_p > v_s \\quad (\\text{Kerak Benua: } v_p \\approx 6.5\\text{ km/s},\\; v_s \\approx 3.7\\text{ km/s})',
     ],
     apparatusList: [
       'Seismograf Digital 3-Komponen',
@@ -165,9 +165,9 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
     theorySummary:
       'Keseimbangan termal Bumi ditentukan oleh radiasi surya yang diserap (1 - α)S₀/4 dan radiasi inframerah yang dipancarkan kembali. Atmosfer yang mengandung gas rumah kaca menyerap sebagian radiasi inframerah sehingga menaikkan suhu permukaan di atas suhu efektif benda hitam.',
     keyEquations: [
-      'Tₑff = [S₀(1 − α) / (4σ)]^(1/4)',
-      'ΔF = 5.35 · ln(CO₂ / 280)',
-      'Tₛᵤᵣf = Tₑff / (1 − ε/2)^(1/4)',
+      'T_{\\text{eff}} = \\left[\\frac{S_0(1 - \\alpha)}{4\\sigma}\\right]^{1/4}',
+      '\\Delta F = 5.35 \\cdot \\ln\\left(\\frac{\\text{CO}_2}{280}\\right)',
+      'T_{\\text{surf}} = \\frac{T_{\\text{eff}}}{(1 - \\varepsilon / 2)^{1/4}}',
     ],
     apparatusList: [
       'Pyranometer Radiasi Surya',
@@ -264,7 +264,11 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
     },
     theorySummary:
       'Hukum Darcy menggambarkan aliran fluida laminer melalui media berpori seperti pasir, kerikil, atau akuifer batuan. Debit aliran Q berbanding lurus dengan konduktivitas hidrolik K, luas penampang A, dan gradien hidrolik Δh/L.',
-    keyEquations: ['Q = K · A · (Δh / L)', 'q = K · i', 'i = Δh / L'],
+    keyEquations: [
+      'Q = K \\cdot A \\cdot \\frac{\\Delta h}{L}',
+      'q = K \\cdot i',
+      'i = \\frac{\\Delta h}{L}',
+    ],
     apparatusList: ['Tabung Permeameter Darcy', 'Piezometer Tekanan Hidrolik', 'Gelas Ukur Debit'],
     safetyNotes: ['Pastikan selang piezometer bebas dari gelembung udara agar pembacaan beda tinggi Δh akurat.'],
     parameters: [
@@ -364,7 +368,11 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
     },
     theorySummary:
       'Peluruhan radioaktif mengikuti kinetika orde pertama eksponensial. Setiap satu waktu paruh T₁/₂, setengah dari jumlah inti induk radioaktif meluruh menjadi inti anak yang stabil, memungkinkan penentuan umur geologis batuan dan fosil.',
-    keyEquations: ['N(t) = N₀ · (1/2)^(t / T₁/₂)', 'λ = ln(2) / T₁/₂', 'A(t) = λ · N(t)'],
+    keyEquations: [
+      'N(t) = N_0 \\cdot \\left(\\frac{1}{2}\\right)^{t / T_{1/2}}',
+      '\\lambda = \\frac{\\ln(2)}{T_{1/2}}',
+      'A(t) = \\lambda \\cdot N(t)',
+    ],
     apparatusList: ['Pencacah Geiger-Müller Digital', 'Sampel Isotop C-14 / U-238 (Virtual)', 'Perisai Timbal K3 Radiasi'],
     safetyNotes: ['Simulasi radiasi virtual: dalam laboratorium nyata selalu terapkan prinsip ALARA (Jarak, Waktu, Perisai).'],
     parameters: [

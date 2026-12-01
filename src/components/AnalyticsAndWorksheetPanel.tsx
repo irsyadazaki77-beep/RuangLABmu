@@ -403,7 +403,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
             Analisis Regresi, LKS &amp; Laporan Praktikum
           </h1>
           <p className="text-2xs text-[var(--comfort-text-muted)]">
-            Urutan kerja: ① Periksa grafik data → ② Isi LKS, kesimpulan &amp; kuis → ③ Kirim ke guru atau lanjut ke Tahap 4.
+            Periksa kurva regresi, lengkapi analisis LKS, lalu ekspor atau kirim laporan praktikum.
           </p>
         </div>
 
@@ -425,13 +425,14 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
           {onProceedToReport && (
             <button
               type="button"
+              aria-label="Tahap 4: Kolaborasi & Ekspor"
               onClick={() => {
                 labSound.playClick();
                 onProceedToReport();
               }}
               className="comfort-btn-primary px-4 py-2 min-h-[38px] text-xs font-bold rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>Tahap 4: Kolaborasi &amp; Ekspor</span>
+              <span>Tahap 4 · Laporan &amp; Kolaborasi</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
           )}

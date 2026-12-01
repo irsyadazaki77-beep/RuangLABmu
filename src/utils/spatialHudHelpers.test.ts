@@ -185,4 +185,31 @@ describe('spatialHudHelpers', () => {
       ['EXP-2']
     );
   });
+
+  it('formats every keyEquation across all 40 modules cleanly without leaked LaTeX or unbalanced parens', () => {
+    assert.equal(EXPERIMENT_CATALOG.length, 40);
+    const leakedPattern =
+      /\\|\b(frac|rightleftharpoons|xrightarrow|rightarrow|left|right|text|mathrm|ll|gg|chi|tau|Pi)\b/;
+
+    for (const mod of EXPERIMENT_CATALOG) {
+      assert.ok(mod.keyEquations.length > 0, `${mod.id} missing keyEquations`);
+      for (const rawEq of mod.keyEquations) {
+        const formatted = formatCleanEquation(rawEq);
+        assert.ok(formatted.length > 0, `${mod.id} empty formatted equation`);
+        assert.equal(
+          leakedPattern.test(formatted),
+          false,
+          `${mod.id} leaked LaTeX token in "${formatted}" (from "${rawEq}")`
+        );
+
+        let depth = 0;
+        for (const ch of formatted) {
+          if (ch === '(') depth += 1;
+          if (ch === ')') depth -= 1;
+          assert.ok(depth >= 0, `${mod.id} unmatched closing ')' in "${formatted}"`);
+        }
+        assert.equal(depth, 0, `${mod.id} unbalanced parens in "${formatted}"`);
+      }
+    }
+  });
 });

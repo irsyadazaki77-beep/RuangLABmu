@@ -58,6 +58,9 @@ export function getFormulaPrimerModel(moduleId: string, domain?: string): Formul
   if (d.includes('astronomi') || d.includes('astronomy')) {
     return FORMULA_PRIMER_MODELS['solar-kepler'];
   }
+  if (d.includes('kebumian') || d.includes('earth')) {
+    return FORMULA_PRIMER_MODELS['earth-seismic-waves'];
+  }
   return FORMULA_PRIMER_MODELS['newton-incline'];
 }
 

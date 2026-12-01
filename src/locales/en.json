@@ -28,9 +28,9 @@
     "speed": "Simulation Speed",
     "mute": "Mute Lab Audio",
     "unmute": "Unmute Lab Audio",
-    "openSimulation": "Open 3D Simulation Bench",
+    "openSimulation": "Enter 3D Simulation Lab",
     "changeModule": "← Switch Module",
-    "readyOpen3D": "I'm Ready, Launch 3D Simulation"
+    "readyOpen3D": "Launch 3D Simulation"
   },
   "apparatus": {
     "header": "3D Bench Instruments & Apparatus List",
@@ -55,7 +55,7 @@
     "sandbox": "Open Sandbox"
   },
   "sandbox": {
-    "title": "Free Experimentation Bench (Open Sandbox Workbench)",
+    "title": "Open Experimentation Lab (Sandbox Workbench)",
     "shortCircuitAlert": "Short-Circuit Hazard! Current exceeds safe thermal limit.",
     "recordToRegression": "Record Point to Regression",
     "openRegression": "Open Regression Chart & Worksheet"
@@ -64,27 +64,27 @@
     "sectionTitle": "Lab Safety Protocol (K3) & 3D Apparatus",
     "listenNarration": "Listen to Safety Briefing",
     "stopNarration": "Stop Voice Narration",
-    "complyButton": "I Understand & Comply with Lab Safety (+100 XP)",
-    "compliedBadge": "Safety Verified (+100 XP · K3 Guardian)",
+    "complyButton": "Confirm Lab Safety Compliance (+100 XP)",
+    "compliedBadge": "Safety Verified (+100 XP)",
     "generalWarning": "Ensure all personal protective equipment (lab coat, safety goggles, and gloves) is worn and instrument calibration remains within safe limits before starting the experiment."
   },
   "lks": {
-    "title": "Student Worksheet (LKS) & Analytical Questions",
+    "title": "Lab Worksheet & Analytical Questions",
     "studentLabel": "Practitioner",
     "filterAll": "All",
     "submitReport": "Submit Lab Report",
     "submitting": "Submitting...",
     "printPdf": "Print PDF Report",
     "initialHypothesis": "Initial Lab Hypothesis:",
-    "hypothesisPlaceholder": "Write your scientific hypothesis before observation...",
+    "hypothesisPlaceholder": "State the expected relationship between variables before testing...",
     "finalConclusion": "Scientific Conclusion & Reflection:",
-    "conclusionPlaceholder": "Write a comprehensive conclusion based on your data...",
+    "conclusionPlaceholder": "Summarize your main findings based on recorded data...",
     "checkGrade": "Check & Grade Worksheet",
-    "lockedNotice": "Worksheet Locked — Your report has been submitted and can no longer be modified.",
+    "lockedNotice": "Report submitted and locked.",
     "hint": "Hint",
     "weight": "Weight",
     "points": "Pts",
-    "answerPlaceholder": "Type numerical value or answer..."
+    "answerPlaceholder": "Enter numerical value or short answer..."
   },
   "exam": {
     "bannerTitle": "CONTROLLED LAB EXAM MODE",
@@ -96,8 +96,8 @@
     "autoSubmitted": "Exam time is up! Your lab report has been automatically submitted."
   },
   "gradebook": {
-    "title": "Teacher Gradebook & Lab Submissions",
-    "exportClassroom": "Export LMS / Google Classroom Roster CSV",
+    "title": "Teacher Gradebook & Lab Evaluation",
+    "exportClassroom": "Export Grade Roster (CSV / LMS)",
     "watchReplay": "Watch Lab Session Replay"
   }
 }

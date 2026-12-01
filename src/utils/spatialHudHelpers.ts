@@ -171,14 +171,58 @@ export function computeExpDampingAlpha(dtSec: number, lambda = 10): number {
   return Math.min(1, Math.max(0, 1 - Math.exp(-safeLambda * safeDt)));
 }
 
+function hasTopLevelPlusMinus(expr: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < expr.length; i += 1) {
+    const ch = expr[i];
+    if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (ch === '+' || ch === '-')) return true;
+  }
+  return false;
+}
+
+function wrapFractionOperand(expr: string): string {
+  const clean = expr.trim();
+  return hasTopLevelPlusMinus(clean) ? `(${clean})` : clean;
+}
+
+function readBalancedBraces(str: string, openIdx: number): { content: string; endIdx: number } | null {
+  if (str[openIdx] !== '{') return null;
+  let depth = 0;
+  for (let i = openIdx; i < str.length; i += 1) {
+    if (str[i] === '{') depth += 1;
+    else if (str[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return { content: str.slice(openIdx + 1, i), endIdx: i };
+      }
+    }
+  }
+  return null;
+}
+
+function replaceLatexFractions(input: string): string {
+  let current = input;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const idx = current.indexOf('\\frac{');
+    if (idx === -1) break;
+    const numGroup = readBalancedBraces(current, idx + 5);
+    if (!numGroup) break;
+    let denStart = numGroup.endIdx + 1;
+    while (denStart < current.length && current[denStart] === ' ') denStart += 1;
+    const denGroup = readBalancedBraces(current, denStart);
+    if (!denGroup) break;
+    const replacement = `${wrapFractionOperand(numGroup.content)} / ${wrapFractionOperand(denGroup.content)}`;
+    current = `${current.slice(0, idx)}${replacement}${current.slice(denGroup.endIdx + 1)}`;
+  }
+  return current;
+}
+
 export function formatCleanEquation(rawEquation: string): string {
   if (!rawEquation) return '';
 
   let eq = rawEquation.replace(/\\quad\s*\(\\text\{[^}]+\}\)/g, '');
-  const eqSegments = eq.split('=');
-  if (eqSegments.length > 3) {
-    eq = `${eqSegments[0]}=${eqSegments[1]}=${eqSegments[2]}`;
-  }
 
   // Unwrap \text{...}, \mathrm{...}, _{...}, ^{...} before fraction matching so nested braces resolve cleanly
   eq = eq
@@ -198,32 +242,25 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/\\bar\{([A-Za-z])\}/g, '$1\u0304')
     .replace(/\\vec\{([A-Za-z])\}/g, '$1\u20D7')
     .replace(/\\sqrt\{\\frac\{([^{}]+)\}\{([^{}]+)\}\}/g, (_m, num: string, den: string) => {
-      const cleanNum = num.trim();
-      const cleanDen = den.trim();
-      const fmtNum = /[+-]/.test(cleanNum) ? `(${cleanNum})` : cleanNum;
-      const fmtDen = /[+-]/.test(cleanDen) ? `(${cleanDen})` : cleanDen;
-      return `√(${fmtNum} / ${fmtDen})`;
-    })
-    .replace(/\\left\(\s*\\frac\{([^{}]+)\}\{([^{}]+)\}\s*\\right\)/g, '($1 / $2)');
+      return `√(${wrapFractionOperand(num)} / ${wrapFractionOperand(den)})`;
+    });
 
-  // Iteratively resolve \frac{num}{den} (handles nested braces up to 4 levels)
-  for (let pass = 0; pass < 4; pass += 1) {
-    const next = eq.replace(
-      /\\frac\{([^{}]+)\}\{([^{}]+)\}/g,
-      (_match, num: string, den: string) => {
-        const cleanNum = num.trim();
-        const cleanDen = den.trim();
-        const fmtNum = /[+-]/.test(cleanNum) ? `(${cleanNum})` : cleanNum;
-        const fmtDen = /[+-]/.test(cleanDen) ? `(${cleanDen})` : cleanDen;
-        return `${fmtNum} / ${fmtDen}`;
-      }
-    );
+  // Resolve simple \sqrt{...} BEFORE \frac so \frac{1}{\sqrt{r}} and \frac{\sqrt{...}}{a} resolve cleanly
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = eq.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
     if (next === eq) break;
     eq = next;
   }
 
+  eq = eq.replace(/\\left\(\s*\\frac\{([^{}]+)\}\{([^{}]+)\}\s*\\right\)/g, (_m, num: string, den: string) => {
+    return `(${wrapFractionOperand(num)} / ${wrapFractionOperand(den)})`;
+  });
+
+  eq = replaceLatexFractions(eq);
+
   return eq
     .replace(/\\xrightarrow\{[^}]*\}/g, ' → ')
+    .replace(/\\rightleftharpoons/g, ' ⇌ ')
     .replace(/\\rightarrow/g, ' → ')
     .replace(/\\implies/g, ' ⟹ ')
     .replace(/\\Leftrightarrow/g, ' ⇔ ')
@@ -232,6 +269,8 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/\\%/g, '%')
     .replace(/\\sum(?![A-Za-z])/g, '∑')
     .replace(/\\in(?![A-Za-z])/g, ' ∈ ')
+    .replace(/\\ll(?![A-Za-z])/g, ' ≪ ')
+    .replace(/\\gg(?![A-Za-z])/g, ' ≫ ')
     .replace(/\\\{/g, '{')
     .replace(/\\\}/g, '}')
     .replace(/_\{([^}]+)\}/g, '_$1')
@@ -245,6 +284,7 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/\\Delta/g, 'Δ')
     .replace(/\\Phi/g, 'Φ')
     .replace(/\\Psi/g, 'Ψ')
+    .replace(/\\Pi/g, 'Π')
     .replace(/\\lambda/g, 'λ')
     .replace(/\\theta/g, 'θ')
     .replace(/\\mu/g, 'μ')
@@ -260,6 +300,8 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/\\delta/g, 'δ')
     .replace(/\\omega/g, 'ω')
     .replace(/\\sigma/g, 'σ')
+    .replace(/\\tau/g, 'τ')
+    .replace(/\\chi/g, 'χ')
     .replace(/\\odot/g, '☉')
     .replace(/\\oplus/g, '⊕')
     .replace(/\^\\circ/g, '°')
@@ -275,9 +317,10 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/\\qquad/g, '  ')
     .replace(/\\quad/g, ' ')
     .replace(/\\(?:;|,|:|!|thinspace|medspace|thickspace|enspace)/g, '')
+    .replace(/,\\(max|min)\b/g, ',$1')
     .replace(/_\\(max|min)\b/g, '_$1')
     .replace(/\\(arcsin|arccos|arctan|sin|cos|tan|log|ln|max|min|exp)\b/g, ' $1')
-    .replace(/e\^-/g, 'e⁻')
+    .replace(/e\^-(?![A-Za-z0-9_{([\\])/g, 'e⁻')
     .replace(/_\s+/g, '_')
     .replace(/_\*/g, '_*')
     .replace(/\\/g, '')

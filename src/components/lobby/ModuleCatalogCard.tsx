@@ -81,7 +81,7 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
       className="relative bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.992] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] rounded-xl overflow-hidden transition-[border-color,box-shadow,transform] duration-150 flex flex-col justify-between group cursor-pointer"
     >
       <div>
-        <div className="relative h-[122px] w-full overflow-hidden border-b border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] lab-grid-bg flex items-center justify-center px-3">
+        <div className="relative h-[122px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/70 flex items-center justify-center px-3">
           {/* Subtle domain ambient glow */}
           <div
             aria-hidden="true"
@@ -251,7 +251,7 @@ export const ChapterCatalogCard: React.FC<ChapterCatalogCardProps> = ({
       className="relative rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text)] overflow-hidden flex flex-col justify-between hover:border-[var(--comfort-accent-border)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.992] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] transition-[border-color,box-shadow,transform] duration-150 cursor-pointer group"
     >
       {/* Visual Schematic Header Banner for Chapter */}
-      <div className="relative h-[96px] w-full overflow-hidden border-b border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] lab-grid-bg flex items-center justify-center px-3">
+      <div className="relative h-[96px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/70 flex items-center justify-center px-3">
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${headerWash} opacity-90 group-hover:opacity-100 transition-opacity duration-200`}
