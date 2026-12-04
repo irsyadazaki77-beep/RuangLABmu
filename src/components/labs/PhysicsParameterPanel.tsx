@@ -509,6 +509,85 @@ export const PhysicsParameterPanel: React.FC<PhysicsParameterPanelProps> = ({
                 onChange={(v) => onParamUpdate({ loadResistanceOhm: v })}
               />
             </>
+          ) : params.mode === 'archimedes-buoyancy' ? (
+            <>
+              <div className="space-y-1.5 pb-1">
+                <span className="text-2xs font-bold text-[var(--comfort-text-muted)] uppercase tracking-wider block">
+                  Fluida Uji Cepat:
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: 'Minyak', rho: 800 },
+                    { label: 'Air Tawar', rho: 1000 },
+                    { label: 'Gliserin', rho: 1260 },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        labSound.playClick();
+                        onParamUpdate({ fluidDensity: item.rho });
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-2xs font-semibold border transition-all cursor-pointer truncate ${
+                        Math.abs((params.fluidDensity ?? 1000) - item.rho) < 20
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                          : 'bg-[var(--comfort-surface)] text-[var(--comfort-text)] border-[var(--comfort-border)] hover:border-sky-500/50'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <TactileParameterControl
+                paramKey="objectDensity"
+                label="Massa Jenis Benda (ρb)"
+                unit="kg/m³"
+                value={params.objectDensity ?? 1800}
+                min={250}
+                max={4000}
+                step={50}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) => getPhysicsParameterFeedback(params.mode, 'objectDensity', v, lvl)}
+                onChange={(v) => onParamUpdate({ objectDensity: v })}
+              />
+              <TactileParameterControl
+                paramKey="fluidDensity"
+                label="Massa Jenis Fluida (ρf)"
+                unit="kg/m³"
+                value={params.fluidDensity ?? 1000}
+                min={600}
+                max={2000}
+                step={25}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) => getPhysicsParameterFeedback(params.mode, 'fluidDensity', v, lvl)}
+                onChange={(v) => onParamUpdate({ fluidDensity: v })}
+              />
+              <TactileParameterControl
+                paramKey="objectVolumeL"
+                label="Volume Benda (V)"
+                unit="L"
+                value={params.objectVolumeL ?? 1.5}
+                min={0.2}
+                max={5.0}
+                step={0.1}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) => getPhysicsParameterFeedback(params.mode, 'objectVolumeL', v, lvl)}
+                onChange={(v) => onParamUpdate({ objectVolumeL: v })}
+              />
+              <TactileParameterControl
+                paramKey="immersionDepthM"
+                label="Kedalaman Sensor Tekanan (h)"
+                unit="m"
+                value={params.immersionDepthM ?? 0.8}
+                min={0.1}
+                max={3.0}
+                step={0.1}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) => getPhysicsParameterFeedback(params.mode, 'immersionDepthM', v, lvl)}
+                onChange={(v) => onParamUpdate({ immersionDepthM: v })}
+              />
+            </>
           ) : (
             <>
               <TactileParameterControl

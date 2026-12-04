@@ -28,9 +28,15 @@ function emitScopedActivity(
   services.broadcastAll(payload);
 }
 
-function isWsIdentifiedOrInRoom(ws?: ExtWebSocket): boolean {
+function isWsIdentifiedOrInRoom(
+  ws: ExtWebSocket | undefined,
+  services: WsHandlerServices
+): boolean {
   if (!ws) return true;
-  return Boolean(ws.sessionClaims || ws.roomId || ws.userId);
+  const isJoinedRoomMember = Boolean(
+    ws.roomId && services.state.activeLabRooms.get(ws.roomId)?.clients[ws.socketId]
+  );
+  return Boolean(ws.sessionClaims || isJoinedRoomMember);
 }
 
 export function handleRecordCreate(
@@ -38,7 +44,7 @@ export function handleRecordCreate(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
   if (!scoped.experimentRecords.some((r) => r.id === rec.id)) {
@@ -89,7 +95,7 @@ export function handleTaskToggle(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
   const taskId = payload.id;
@@ -112,7 +118,7 @@ export function handleTaskCreate(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
   const title = payload.title;
@@ -145,11 +151,18 @@ export function handleNoteCreate(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
   const text = payload.text;
   if (!text) return;
+  const effectiveRole: 'Pengajar' | 'Siswa' = ws
+    ? ws.role === 'Pengajar'
+      ? 'Pengajar'
+      : 'Siswa'
+    : payload.role === 'Pengajar'
+      ? 'Pengajar'
+      : 'Siswa';
   const note: CollabNote = {
     id: typeof payload.id === 'string' && payload.id ? payload.id : `note-${Date.now()}`,
     groupId:
@@ -160,7 +173,7 @@ export function handleNoteCreate(
       typeof payload.author === 'string' && payload.author
         ? payload.author
         : 'Alya Pratama',
-    role: payload.role === 'Pengajar' ? 'Pengajar' : 'Siswa',
+    role: effectiveRole,
     text,
     timestamp: new Date().toLocaleTimeString('id-ID', {
       hour: '2-digit',
@@ -182,7 +195,7 @@ export function handleQuizSubmit(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
   const studentName = String(payload.studentName || 'Siswa');
@@ -222,15 +235,23 @@ export function handleNotificationPush(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
-  if (!scoped.notifications.some((n) => n.id === notif.id)) {
-    scoped.notifications.unshift(notif);
+  const sanitizedNotif: ServerNotification =
+    ws && ws.role !== 'Pengajar' && notif.domain === 'Pengajar'
+      ? {
+          ...notif,
+          domain: 'Kolaborasi',
+          severity: 'nominal',
+        }
+      : notif;
+  if (!scoped.notifications.some((n) => n.id === sanitizedNotif.id)) {
+    scoped.notifications.unshift(sanitizedNotif);
     state.persistServerState();
     emitScopedActivity(services, ws, {
       type: 'notification:pushed',
-      payload: { notification: notif },
+      payload: { notification: sanitizedNotif },
     });
   }
 }
@@ -255,9 +276,12 @@ export function handleTeacherFeedback(
       ? payload.author
       : 'Dr. Hendra Kusuma';
 
+  const isDefaultSchool = !ws.schoolId || ws.schoolId === DEFAULT_SCHOOL_ID;
   const targetStu =
     scoped.studentRoster.find((s) => s.id === targetStudentId) ||
-    state.studentRoster.find((s) => s.id === targetStudentId);
+    (isDefaultSchool
+      ? state.studentRoster.find((s) => s.id === targetStudentId)
+      : undefined);
   const notif: ServerNotification = {
     id: `notif-tf-${Date.now()}`,
     timestamp: new Date().toLocaleTimeString('id-ID', {
@@ -298,7 +322,11 @@ export function handleTeacherFeedback(
         notification: notif,
         note,
         students:
-          scoped.studentRoster.length > 0 ? scoped.studentRoster : state.studentRoster,
+          scoped.studentRoster.length > 0
+            ? scoped.studentRoster
+            : isDefaultSchool
+              ? state.studentRoster
+              : [],
       },
     },
     effectiveRoomId || undefined
@@ -357,7 +385,7 @@ export function handleMysterySubmit(
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
-  if (!isWsIdentifiedOrInRoom(ws)) return;
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
   const { state } = services;
   const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
   const studentName = String(payload.studentName || 'Siswa');
@@ -366,9 +394,12 @@ export function handleMysterySubmit(
   const score = Number(result.score || 0);
   const passed = Boolean(result.passed);
 
+  const isDefaultSchool = !ws?.schoolId || ws.schoolId === DEFAULT_SCHOOL_ID;
   const stu =
     scoped.studentRoster.find((s) => s.name === studentName) ||
-    state.studentRoster.find((s) => s.name === studentName);
+    (isDefaultSchool
+      ? state.studentRoster.find((s) => s.name === studentName)
+      : undefined);
   if (stu) {
     stu.completionPct = Math.min(100, Math.max(stu.completionPct, score));
     stu.currentActivity = `Ujian Sampel Misteri: ${score}/100 (${passed ? 'LULUS' : 'REMEDIAL'})`;
@@ -398,7 +429,11 @@ export function handleMysterySubmit(
       studentName,
       result,
       students:
-        scoped.studentRoster.length > 0 ? scoped.studentRoster : state.studentRoster,
+        scoped.studentRoster.length > 0
+          ? scoped.studentRoster
+          : isDefaultSchool
+            ? state.studentRoster
+            : [],
       notification: notif,
     },
   });

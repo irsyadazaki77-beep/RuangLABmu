@@ -56,7 +56,12 @@ export interface StudentWorksheetFormProps {
   activeTier?: EducationTier;
   hypothesisNote?: HypothesisNote;
   onChangeHypothesisNote?: (note: HypothesisNote) => void;
-  onSubmitQuizScore?: (score: number, correctCount: number) => void;
+  onSubmitQuizScore?: (
+    score: number,
+    correctCount: number,
+    totalCount?: number,
+    diagnosticItems?: Array<{ title: string; badge: string; feedback: string }>
+  ) => void;
   onPrintPDFReport?: (conclusionText: string) => void;
   onRotateGroup?: (nextStudentName: string, nextGroupId: string) => void;
   onAskDrLabMu?: (prompt: string) => void;
@@ -110,8 +115,10 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
   };
 
   const [hintLevelByQuestion, setHintLevelByQuestion] = useState<Record<string, number>>({});
-  const [lksDomainFilter, setLksDomainFilter] = useState<'Semua' | 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi'>('Semua');
-  const [conclusionText, setConclusionText] = useState<string>('');
+  const [lksDomainFilter, setLksDomainFilter] = useState<'Semua' | 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian'>('Semua');
+  const [conclusionText, setConclusionText] = useState<string>(
+    () => hypothesisNote?.reflectionText || ''
+  );
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [submissionSuccessTicket, setSubmissionSuccessTicket] = useState<string | null>(null);
   const [gradedResult, setGradedResult] = useState<ReturnType<typeof gradeWorksheetAnswers> | null>(null);
@@ -153,10 +160,54 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
     setNextGroupInput(np.group);
   }, [activeGroupId, activeStudentName, currentIdx]);
 
+  useEffect(() => {
+    const incoming = hypothesisNote?.reflectionText ?? '';
+    setConclusionText((prev) => (prev === incoming ? prev : incoming));
+  }, [hypothesisNote?.reflectionText, moduleId]);
+
+  const updateConclusionText = (nextVal: string) => {
+    setConclusionText(nextVal);
+    if (onChangeHypothesisNote) {
+      onChangeHypothesisNote({
+        independentVar: hypothesisNote?.independentVar || '',
+        dependentVar: hypothesisNote?.dependentVar || '',
+        hypothesisText: hypothesisNote?.hypothesisText || '',
+        predictedTrend: hypothesisNote?.predictedTrend,
+        predictedX: hypothesisNote?.predictedX,
+        predictedY: hypothesisNote?.predictedY,
+        reflectionText: nextVal,
+        updatedAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      });
+    }
+  };
+
+  const handleGenerateAutoConclusionDraft = () => {
+    if (isSubmissionLocked) return;
+    labSound.playClick(720);
+    const regSummary = computeRecordsRegressionSummary(observationRecords);
+    const titleLabel = activeMod?.title || moduleId;
+    const hypClause = hypothesisNote?.hypothesisText?.trim()
+      ? `Hasil pengamatan ini dikonfirmasi terhadap hipotesis awal ("${hypothesisNote.hypothesisText.trim().slice(0, 140)}"). `
+      : '';
+    const regClause = regSummary.hasRegression
+      ? `Analisis regresi OLS menghasilkan persamaan ${regSummary.equation} dengan koefisien determinasi R² = ${regSummary.rSquared.toFixed(4)} (${regSummary.rSquared >= 0.95 ? 'kesesuaian sangat kuat' : regSummary.rSquared >= 0.85 ? 'kesesuaian baik' : 'perlu evaluasi sumber galat'}). `
+      : `Tercatat ${observationRecords.length} data observasi pada modul ${titleLabel}. `;
+    const draft = `Berdasarkan praktikum ${titleLabel}, ${patternTranslation.summaryText} ${regClause}${hypClause}Dengan demikian, hubungan antarvariabel eksperimen selaras dengan prinsip teoretis yang diuji.`;
+    updateConclusionText(draft);
+  };
+
   const handlePrintBlankLks = () => {
     labSound.playClick();
     const modConfig = getExperimentById(moduleId);
-    printBlankStudentWorksheet(modConfig, activeTier);
+    const filename = printBlankStudentWorksheet(modConfig, activeTier);
+    setOfflinePacketNotice(
+      `LKS kosong siap cetak (${filename}) telah diunduh. Buka berkas HTML tersebut untuk langsung mencetak (Ctrl+P).`
+    );
+    if (offlineNoticeTimerRef.current) clearTimeout(offlineNoticeTimerRef.current);
+    offlineNoticeTimerRef.current = setTimeout(() => {
+      setOfflinePacketNotice(null);
+      offlineNoticeTimerRef.current = null;
+    }, 6500);
   };
 
   const handleReviewDraftWithDrLabMu = () => {
@@ -329,6 +380,18 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
     });
   };
 
+  const buildDiagnosticItems = (
+    result: ReturnType<typeof gradeWorksheetAnswers>
+  ) =>
+    filteredQuestions.map((q, idx) => {
+      const detail = result.results[q.id];
+      return {
+        title: `Soal ${idx + 1}: ${q.questionText.slice(0, 72)}${q.questionText.length > 72 ? '…' : ''}`,
+        badge: detail?.diagnosticBadge || (detail?.isCorrect ? 'Tepat' : 'Perlu Evaluasi'),
+        feedback: detail?.diagnosticFeedback || q.explanation,
+      };
+    });
+
   const handleGradeForm = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmissionLocked) return;
@@ -337,7 +400,12 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
     setGradedResult(result);
     recordPerfectLksQuiz(result.totalScore, domain, moduleId);
     if (onSubmitQuizScore) {
-      onSubmitQuizScore(result.totalScore, result.correctCount);
+      onSubmitQuizScore(
+        result.totalScore,
+        result.correctCount,
+        result.totalQuestions,
+        buildDiagnosticItems(result)
+      );
     }
   };
 
@@ -346,6 +414,14 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
     labSound.playClick();
     const finalGrade = gradedResult ?? gradeWorksheetAnswers(answers, filteredQuestions);
     setGradedResult(finalGrade);
+    if (onSubmitQuizScore) {
+      onSubmitQuizScore(
+        finalGrade.totalScore,
+        finalGrade.correctCount,
+        finalGrade.totalQuestions,
+        buildDiagnosticItems(finalGrade)
+      );
+    }
     setIsSubmittingReport(true);
     const activeRoomId = useCollabStore.getState().activeRoomId || 'LAB-ALPHA';
     const regSummary = computeRecordsRegressionSummary(observationRecords);
@@ -696,7 +772,7 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
           {questionMode === 'bank' && (
             <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] text-xs">
               <Filter className="w-3.5 h-3.5 text-[var(--comfort-text-muted)] ml-1.5" />
-              {(['Semua', 'Fisika', 'Kimia', 'Biologi', 'Astronomi'] as const).map((dom) => (
+              {(['Semua', 'Fisika', 'Kimia', 'Biologi', 'Astronomi', 'Kebumian'] as const).map((dom) => (
                 <button
                   key={dom}
                   type="button"
@@ -836,17 +912,29 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
             <span className="block text-2xs font-bold uppercase tracking-wider text-[var(--comfort-accent)]">
               {t('lks.finalConclusion')}
             </span>
-            {onAskDrLabMu && (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                data-testid="review-lks-draft-ai-btn"
-                onClick={handleReviewDraftWithDrLabMu}
-                className="comfort-accent-soft px-2.5 py-1 rounded-lg border text-2xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap hover:opacity-90 transition-opacity"
+                data-testid="lks-auto-draft-conclusion-btn"
+                disabled={isSubmissionLocked}
+                onClick={handleGenerateAutoConclusionDraft}
+                className="comfort-btn-secondary px-2.5 py-1 rounded-lg text-2xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
-                <Sparkles className="w-3 h-3" />
-                <span>Tinjau Draf dengan Dr. LabMu</span>
+                <Sparkles className="w-3 h-3 text-[var(--comfort-accent)]" />
+                <span>Susun Draf Otomatis</span>
               </button>
-            )}
+              {onAskDrLabMu && (
+                <button
+                  type="button"
+                  data-testid="review-lks-draft-ai-btn"
+                  onClick={handleReviewDraftWithDrLabMu}
+                  className="comfort-accent-soft px-2.5 py-1 rounded-lg border text-2xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap hover:opacity-90 transition-opacity"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Tinjau Draf dengan Dr. LabMu</span>
+                </button>
+              )}
+            </div>
           </div>
           <textarea
             rows={3}
@@ -854,11 +942,14 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
             data-testid="lks-conclusion-textarea"
             value={conclusionText}
             onChange={(e) => {
-              if (!isSubmissionLocked) setConclusionText(e.target.value);
+              if (!isSubmissionLocked) updateConclusionText(e.target.value);
             }}
             placeholder="Tuliskan kesimpulan ilmiah Anda berdasarkan tren grafik, nilai R², gradien kurva, dan kesesuaian terhadap hipotesis awal..."
             className="w-full text-[0.8125rem] leading-relaxed p-2.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text)] focus:outline-none focus:border-[var(--comfort-accent)] disabled:opacity-60"
           />
+          <p className="text-2xs text-[var(--comfort-text-muted)]">
+            Tersinkronisasi otomatis ke Tahap 4 (Laporan Praktikum &amp; Ekspor PDF).
+          </p>
         </div>
       </div>
 

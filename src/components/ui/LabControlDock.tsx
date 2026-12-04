@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Volume2,
   VolumeX,
@@ -15,6 +16,10 @@ import {
   Check,
   Keyboard,
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Ruler,
+  Glasses,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useLabStore } from '../../stores/useLabStore';
@@ -23,6 +28,12 @@ import { labSound } from '../../utils/soundEngine';
 import { LAB_EVENTS, emitLabEvent } from '../../utils/labEventBus';
 import { useTranslation } from 'react-i18next';
 import { aiVoiceAssistant, VoiceAssistantState } from '../../services/aiVoiceAssistant';
+import {
+  ACCORDION_BODY_VARIANTS,
+  BANNER_SLIDE_VARIANTS,
+  MODAL_POPOVER_VARIANTS,
+  SPRING_TACTILE,
+} from '../../styles/motionPresets';
 
 export interface LabControlDockProps {
   notificationsCount?: number;
@@ -38,6 +49,8 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [
   { keys: 'Spasi', label: 'Jalankan / jeda simulasi 3D' },
   { keys: 'R', label: 'Reset percobaan ke kondisi awal' },
   { keys: 'S', label: 'Tangkap snapshot kanvas 3D' },
+  { keys: 'I', label: 'Ganti Instrumen Ukur 3D (Mistar / Busur / Probe)' },
+  { keys: 'V', label: 'Mode Stereoskopik VR / Cardboard' },
   { keys: '1–4', label: 'Pindah sudut preset kamera 3D' },
   { keys: '[ / ]', label: 'Buka/tutup panel Parameter / Telemetri' },
   { keys: 'H', label: 'Sembunyikan / tampilkan dok kontrol 3D' },
@@ -71,7 +84,6 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
     timelineMaxTime,
     timelineCurrentTime,
     seekTimelineCursor,
-    liveTelemetrySeries,
   } = useLabStore(
     useShallow((s) => ({
       soundEnabled: s.soundEnabled,
@@ -93,17 +105,39 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
       timelineMaxTime: s.timelineMaxTime,
       timelineCurrentTime: s.timelineCurrentTime,
       seekTimelineCursor: s.seekTimelineCursor,
-      liveTelemetrySeries: s.liveTelemetrySeries,
     }))
   );
 
-  const mobileTab = useUIStore((s) => s.mobileTab);
+  const {
+    mobileTab,
+    activeMetrologyTool,
+    cycleMetrologyTool,
+    vrStereoscopicMode,
+    toggleVrStereoscopicMode,
+  } = useUIStore(
+    useShallow((s) => ({
+      mobileTab: s.mobileTab,
+      activeMetrologyTool: s.activeMetrologyTool,
+      cycleMetrologyTool: s.cycleMetrologyTool,
+      vrStereoscopicMode: s.vrStereoscopicMode,
+      toggleVrStereoscopicMode: s.toggleVrStereoscopicMode,
+    }))
+  );
 
   const [snapshotPulse, setSnapshotPulse] = useState<boolean>(false);
   const [recordPulse, setRecordPulse] = useState<boolean>(false);
   const [recordToastLabel, setRecordToastLabel] = useState<string | null>(null);
   const [isScrubberOpen, setIsScrubberOpen] = useState<boolean>(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isDockCollapsed, setIsDockCollapsed] = useState<boolean>(false);
+  const [gestureHintDismissed, setGestureHintDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ruanglab:gesture_hint_dismissed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [hasRecordedInSession, setHasRecordedInSession] = useState<boolean>(false);
   const [voiceState, setVoiceState] = useState<VoiceAssistantState>(() =>
     aiVoiceAssistant.getState()
   );
@@ -119,6 +153,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
 
   useEffect(() => {
     if (recordsCount > prevRecordsCountRef.current) {
+      setHasRecordedInSession(true);
       setRecordPulse(true);
       setRecordToastLabel(`Data #${recordsCount} tercatat`);
       if (recordPulseTimerRef.current) clearTimeout(recordPulseTimerRef.current);
@@ -247,6 +282,18 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         e.preventDefault();
         labSound.playClick();
         useLabStore.getState().toggleSimulation();
+      } else if (key === 'h' && is3DStageActive) {
+        e.preventDefault();
+        labSound.playClick(540);
+        setIsDockCollapsed((prev) => !prev);
+      } else if (key === 'i' && is3DStageActive) {
+        e.preventDefault();
+        labSound.playClick(620);
+        useUIStore.getState().cycleMetrologyTool();
+      } else if (key === 'v' && is3DStageActive) {
+        e.preventDefault();
+        labSound.playClick(660);
+        useUIStore.getState().toggleVrStereoscopicMode();
       } else if (
         is3DStageActive &&
         (key === '1' || key === '2' || key === '3' || key === '4')
@@ -272,136 +319,210 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
   const isMobileSheetOpen = mobileTab === 'variables' || mobileTab === 'telemetry';
   const showScrubberRow = timelineCount > 1 && (isScrubberOpen || isTimeTraveling);
 
-  // Compute inline mini-sparkline points from recent liveTelemetrySeries
-  const sparklineSample = liveTelemetrySeries.slice(-16);
-  const sparklinePoints = (() => {
-    if (sparklineSample.length < 2) return '0,10 18,8 36,10';
-    const vals = sparklineSample.map((pt) => (Number.isFinite(pt.primary) ? pt.primary : 0));
-    const minV = Math.min(...vals);
-    const maxV = Math.max(...vals);
-    const span = Math.max(1e-4, maxV - minV);
-    return vals
-      .map((v, i) => {
-        const x = ((i / (vals.length - 1)) * 36).toFixed(1);
-        const y = (16 - ((v - minV) / span) * 12).toFixed(1);
-        return `${x},${y}`;
-      })
-      .join(' ');
-  })();
+  if (isDockCollapsed) {
+    return (
+      <div
+        data-testid="lab-control-dock-collapsed"
+        className={`${
+          isMobileSheetOpen ? 'hidden lg:flex' : 'flex'
+        } fixed bottom-[60px] lg:bottom-3 inset-x-0 mx-auto w-fit z-20 lg:z-40 items-center gap-1.5 px-2.5 py-1.5 rounded-full lab-dock-shell select-none`}
+      >
+        <button
+          type="button"
+          data-testid="dock-record-trial-btn"
+          onClick={() => handleRecordTrial('dock')}
+          title="[D] Catat Data Pengamatan 3D Saat Ini"
+          aria-label="+ Catat Data Pengamatan 3D (Shortcut D)"
+          className="px-2.5 py-1 rounded-full comfort-btn-primary text-2xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+        >
+          <PlusCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="tabular-nums">Catat ({isReadyForAnalysis ? `${recordsCount}✓` : `${recordsCount}/3`})</span>
+        </button>
+        <button
+          type="button"
+          data-testid="dock-collapse-toggle-btn"
+          onClick={() => {
+            labSound.playClick(600);
+            setIsDockCollapsed(false);
+          }}
+          aria-expanded={false}
+          title="[H] Tampilkan dok kontrol 3D lengkap"
+          className="px-2.5 py-1 rounded-full text-2xs font-semibold text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+        >
+          <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Kontrol</span>
+          <kbd className="hidden sm:inline-block font-mono text-2xs opacity-65">H</kbd>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
       role="toolbar"
+      data-testid="lab-control-dock"
       aria-label="Dock Kontrol Cepat RuangLABmu"
       className={`${
         isMobileSheetOpen ? 'hidden lg:flex' : 'flex'
-      } fixed bottom-[60px] lg:bottom-2.5 inset-x-0 mx-auto w-fit z-20 lg:z-40 max-w-[calc(100vw-16px)] lg:max-w-[calc(100vw-24px)] flex-col items-stretch gap-1 px-2 py-1 rounded-xl studio-hud-surface shadow-lg border border-[var(--comfort-border)] transition-all duration-200 select-none`}
+      } fixed bottom-[60px] lg:bottom-3 inset-x-0 mx-auto w-fit z-20 lg:z-40 max-w-[calc(100vw-16px)] lg:max-w-[calc(100vw-24px)] flex-col items-stretch gap-1 px-2.5 py-1.5 rounded-2xl lab-dock-shell transition-all duration-200 select-none`}
     >
       {/* Floating Instant Confirmation Toast above Dock */}
-      {recordToastLabel && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="dock-record-confirmation"
-          className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg bg-[var(--comfort-success)] text-white text-2xs font-bold shadow-md flex items-center gap-1.5 whitespace-nowrap animate-fade-in"
-        >
-          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="tabular-nums">{recordToastLabel}</span>
-          {isReadyForAnalysis && (
-            <span className="opacity-90 font-normal">· Siap Analisis</span>
-          )}
-        </div>
-      )}
-
-      {/* Keyboard Shortcuts Popover (rendered outside overflow-x-auto container so it never clips) */}
-      {isShortcutsOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setIsShortcutsOpen(false)} />
-          <div
-            data-testid="lab-shortcuts-popover"
-            className="absolute bottom-12 right-0 w-72 rounded-xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] shadow-2xl p-3.5 z-50 text-xs space-y-2 animate-fade-in"
+      <AnimatePresence>
+        {recordToastLabel && (
+          <motion.div
+            key="dock-record-confirmation"
+            role="status"
+            aria-live="polite"
+            data-testid="dock-record-confirmation"
+            variants={BANNER_SLIDE_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg bg-[var(--comfort-success)] text-white text-2xs font-bold shadow-md flex items-center gap-1.5 whitespace-nowrap"
           >
-            <div className="flex items-center justify-between border-b border-[var(--comfort-border)] pb-2">
-              <div className="flex items-center gap-1.5 font-bold text-[var(--comfort-text)]">
-                <Keyboard className="w-4 h-4 text-[var(--comfort-accent)]" aria-hidden="true" />
-                <span>Pintasan Keyboard</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsShortcutsOpen(false)}
-                aria-label="Tutup daftar pintasan"
-                className="p-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-            <ul className="space-y-1.5">
-              {KEYBOARD_SHORTCUTS.map((item) => (
-                <li
-                  key={item.keys}
-                  className="flex items-center justify-between gap-2 text-2xs"
-                >
-                  <span className="text-[var(--comfort-text-muted)]">{item.label}</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono font-bold text-[var(--comfort-text)] shrink-0">
-                    {item.keys}
-                  </kbd>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
-      )}
+            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="tabular-nums">{recordToastLabel}</span>
+            {isReadyForAnalysis && (
+              <span className="opacity-90 font-normal">· Siap ke Hasil &amp; LKS</span>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* On-Demand Time-Travel Scrubber Strip */}
-      {showScrubberRow && (
+      {/* Gentle First-Time Interaction Cue (auto-hides once user records a trial or dismisses) */}
+      {!recordToastLabel && !gestureHintDismissed && !hasRecordedInSession && !showScrubberRow && (
         <div
-          data-testid="time-travel-scrubber-bar"
-          className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded-md text-2xs font-mono transition-colors ${
-            isTimeTraveling
-              ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)]'
-              : 'text-[var(--comfort-hud-muted)]'
-          }`}
+          data-testid="dock-beginner-gesture-hint"
+          className="hidden sm:flex items-center justify-between gap-2 px-2 pb-1 text-2xs text-[var(--comfort-hud-muted)] border-b border-[var(--comfort-border)]/50"
         >
-          <span className="flex items-center gap-1 font-bold shrink-0">
-            <History
-              className={`w-3 h-3 ${
-                isTimeTraveling ? 'text-[var(--comfort-warning)]' : 'text-[var(--comfort-accent)]'
-              }`}
-              aria-hidden="true"
-            />
-            <span className="hidden md:inline">{isTimeTraveling ? 'Time-Travel' : 'Linimasa'}</span>
-          </span>
-          <input
-            type="range"
-            data-testid="time-travel-scrubber"
-            aria-label="Time-Travel Scrubber Simulasi 3D"
-            min={0}
-            max={safeTimelineMaxIdx}
-            step={1}
-            value={safeTimelineVal}
-            onChange={(e) => {
-              seekTimelineCursor(Number(e.target.value));
-            }}
-            className="flex-1 min-w-[88px] sm:min-w-[140px] h-1 accent-[var(--comfort-accent)] cursor-ew-resize"
-          />
-          <span className="tabular-nums font-bold shrink-0 text-[var(--comfort-hud-text)]">
-            t={Math.max(0, timelineCurrentTime).toFixed(2)}s
-            <span className="opacity-65 hidden xl:inline">
-              {' '}
-              ({Math.max(0, timelineMinTime).toFixed(1)}–{Math.max(0, timelineMaxTime).toFixed(1)}s)
-            </span>
+          <span className="truncate">
+            Seret untuk memutar · Gulir untuk zoom · Tekan <kbd className="font-mono font-bold text-[var(--comfort-hud-text)]">D</kbd> untuk catat data
           </span>
           <button
             type="button"
-            onClick={() => setIsScrubberOpen(false)}
-            title="Sembunyikan scrubber linimasa"
-            aria-label="Sembunyikan scrubber linimasa"
-            className="p-0.5 rounded hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] cursor-pointer"
+            onClick={() => {
+              setGestureHintDismissed(true);
+              try {
+                window.localStorage.setItem('ruanglab:gesture_hint_dismissed', 'true');
+              } catch {
+                // ignore storage errors
+              }
+            }}
+            aria-label="Tutup petunjuk singkat"
+            className="p-0.5 rounded hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] cursor-pointer shrink-0"
           >
             <X className="w-3 h-3" aria-hidden="true" />
           </button>
         </div>
       )}
+
+      {/* Keyboard Shortcuts Popover (rendered outside overflow-x-auto container so it never clips) */}
+      <AnimatePresence>
+        {isShortcutsOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setIsShortcutsOpen(false)} />
+            <motion.div
+              key="lab-shortcuts-popover"
+              data-testid="lab-shortcuts-popover"
+              variants={MODAL_POPOVER_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="absolute bottom-12 right-0 w-72 rounded-xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] shadow-xl p-3.5 z-50 text-xs space-y-2"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--comfort-border)] pb-2">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--comfort-text)]">
+                  <Keyboard className="w-4 h-4 text-[var(--comfort-accent)]" aria-hidden="true" />
+                  <span>Pintasan Keyboard</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsShortcutsOpen(false)}
+                  aria-label="Tutup daftar pintasan"
+                  className="p-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <ul className="space-y-1.5">
+                {KEYBOARD_SHORTCUTS.map((item) => (
+                  <li
+                    key={item.keys}
+                    className="flex items-center justify-between gap-2 text-2xs"
+                  >
+                    <span className="text-[var(--comfort-text-muted)]">{item.label}</span>
+                    <kbd className="px-1.5 py-0.5 rounded bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono font-semibold text-[var(--comfort-text)] shrink-0">
+                      {item.keys}
+                    </kbd>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* On-Demand Time-Travel Scrubber Strip */}
+      <AnimatePresence initial={false}>
+        {showScrubberRow && (
+          <motion.div
+            key="time-travel-scrubber-bar"
+            data-testid="time-travel-scrubber-bar"
+            variants={ACCORDION_BODY_VARIANTS}
+            initial="collapsed"
+            animate="expanded"
+            exit="collapsed"
+            className="overflow-hidden"
+          >
+            <div
+              className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded-md text-2xs font-mono transition-colors ${
+                isTimeTraveling
+                  ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)]'
+                  : 'text-[var(--comfort-hud-muted)]'
+              }`}
+            >
+              <span className="flex items-center gap-1 font-bold shrink-0">
+                <History
+                  className={`w-3 h-3 ${
+                    isTimeTraveling ? 'text-[var(--comfort-warning)]' : 'text-[var(--comfort-accent)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="hidden md:inline">{isTimeTraveling ? 'Time-Travel' : 'Linimasa'}</span>
+              </span>
+              <input
+                type="range"
+                data-testid="time-travel-scrubber"
+                aria-label="Time-Travel Scrubber Simulasi 3D"
+                min={0}
+                max={safeTimelineMaxIdx}
+                step={1}
+                value={safeTimelineVal}
+                onChange={(e) => {
+                  seekTimelineCursor(Number(e.target.value));
+                }}
+                className="flex-1 min-w-[88px] sm:min-w-[140px] h-1 accent-[var(--comfort-accent)] cursor-ew-resize"
+              />
+              <span className="tabular-nums font-bold shrink-0 text-[var(--comfort-hud-text)]">
+                t={Math.max(0, timelineCurrentTime).toFixed(2)}s
+                <span className="opacity-65 hidden xl:inline">
+                  {' '}
+                  ({Math.max(0, timelineMinTime).toFixed(1)}–{Math.max(0, timelineMaxTime).toFixed(1)}s)
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsScrubberOpen(false)}
+                title="Sembunyikan scrubber linimasa"
+                aria-label="Sembunyikan scrubber linimasa"
+                className="p-0.5 rounded hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] cursor-pointer"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex flex-nowrap items-center justify-start gap-1 overflow-x-auto no-scrollbar">
         {/* 0. Quick Record Data CTA ([D]) — Priority #1 */}
@@ -411,10 +532,10 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           onClick={() => handleRecordTrial('dock')}
           title="[D] Catat Data Pengamatan 3D Saat Ini"
           aria-label="+ Catat Data Pengamatan 3D (Shortcut D)"
-          className={`min-h-[32px] px-2 sm:px-2.5 py-1 rounded-lg text-2xs sm:text-xs font-bold flex items-center gap-1 sm:gap-1.5 transition-transform active:scale-[0.96] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`min-h-[34px] px-3 py-1 rounded-xl text-2xs sm:text-xs font-semibold flex items-center gap-1.5 transition-transform active:scale-[0.96] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             recordPulse
-              ? 'bg-[var(--comfort-success)] text-white shadow-sm'
-              : 'comfort-btn-primary shadow-2xs'
+              ? 'bg-[var(--comfort-success)] text-white'
+              : 'comfort-btn-primary'
           }`}
         >
           {recordPulse ? (
@@ -424,13 +545,15 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           )}
           <span>Catat</span>
           <span className="hidden sm:inline">Data</span>
-          <span className="font-mono text-2xs px-1 py-0 rounded bg-white/18 tabular-nums">
+          <span className="font-mono text-2xs px-1.5 py-0.5 rounded-md bg-white/15 tabular-nums leading-none">
             {isReadyForAnalysis ? `${recordsCount}✓` : `${recordsCount}/3`}
           </span>
-          <kbd className="hidden 2xl:inline font-mono text-2xs opacity-80">D</kbd>
+          <kbd className="hidden xl:inline-block font-mono text-2xs px-1 py-0.5 rounded bg-black/15 text-white/85 leading-none">
+            D
+          </kbd>
         </button>
 
-        {/* 0.25. Proceed to Analysis CTA once >= 3 records are captured (on mobile <sm, Data/LKS tab is directly below in BottomNavigationBar) */}
+        {/* 0.25. Proceed to Analysis CTA once >= 3 records are captured (visible on mobile & desktop) */}
         {isReadyForAnalysis && userRole === 'siswa' && (
           <button
             type="button"
@@ -439,50 +562,13 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
               labSound.playSuccessChime();
               setWorkflowStep(3);
             }}
-            title="Data minimal terpenuhi — lanjut ke Grafik Regresi & LKS"
-            className="hidden sm:flex min-h-[32px] px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-2xs font-bold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            title="Data minimal terpenuhi — lanjut ke Hasil & LKS"
+            className="flex min-h-[32px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-2xs font-semibold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>Analisis</span>
+            <span>Hasil &amp; LKS</span>
             <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
           </button>
         )}
-
-        {/* 0.5. Inline Live Mini-Sparkline & Trial Step Indicator */}
-        <div
-          data-testid="dock-mini-sparkline"
-          title={`Tren Telemetri Live · ${recordsCount} dari minimal 3 titik data tercatat`}
-          className="hidden xl:flex items-center gap-1.5 px-1.5 py-0.5 shrink-0"
-        >
-          <svg
-            width="32"
-            height="14"
-            viewBox="0 0 38 18"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0 overflow-visible opacity-85"
-          >
-            <polyline
-              points={sparklinePoints}
-              fill="none"
-              stroke="var(--comfort-accent)"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <div className="flex items-center gap-0.5" aria-hidden="true">
-            {[0, 1, 2].map((dotIdx) => (
-              <span
-                key={dotIdx}
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                  recordsCount > dotIdx
-                    ? 'bg-[var(--comfort-success)]'
-                    : 'bg-[var(--comfort-border)]'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
 
         <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)]/70 mx-0.5 shrink-0" aria-hidden="true" />
 
@@ -490,15 +576,15 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         <button
           type="button"
           onClick={handleToggleSimulation}
-          title="[Space] Play/Jeda Simulasi"
-          aria-label="Play atau Jeda Simulasi 3D (Shortcut Space)"
-          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
-            isSimulating
-              ? 'bg-[var(--comfort-success-soft)]/70 text-[var(--comfort-success)]'
-              : 'bg-[var(--comfort-warning-soft)]/70 text-[var(--comfort-warning)]'
-          }`}
+          title="[Space] Jalankan atau Jeda Percobaan"
+          aria-label="Jalankan atau Jeda Simulasi 3D (Shortcut Space)"
+          className="min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-medium text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
-          {isSimulating ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
+          {isSimulating ? (
+            <Pause className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+          ) : (
+            <Play className="w-3.5 h-3.5 text-[var(--comfort-warning)]" aria-hidden="true" />
+          )}
           <span>{isSimulating ? t('controls.pause') : t('controls.play')}</span>
         </button>
 
@@ -506,12 +592,12 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         <button
           type="button"
           onClick={handleResetTrial}
-          title="[R] Reset Percobaan Simulasi"
-          aria-label="Reset Percobaan Simulasi (Shortcut R)"
-          className="min-h-[32px] px-1.5 sm:px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+          title="[R] Ulangi Percobaan dari Awal"
+          aria-label="Ulangi Percobaan dari Awal (Shortcut R)"
+          className="min-h-[32px] px-1.5 sm:px-2 py-1 rounded-lg text-xs font-medium flex items-center gap-1 text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[var(--comfort-warning)]" aria-hidden="true" />
-          <span className="hidden 2xl:inline">{t('controls.reset')}</span>
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden md:inline">{t('controls.reset')}</span>
         </button>
 
         {/* 2.5. Time-Travel Scrubber Toggle */}
@@ -592,8 +678,8 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         <button
           type="button"
           onClick={handleCapture3DSnapshot}
-          title="[S] Tangkap Snapshot Kanvas 3D"
-          aria-label="Tangkap Snapshot Kanvas 3D (Shortcut S)"
+          title="[S] Ambil Foto Alat untuk Laporan"
+          aria-label="Ambil Foto Alat 3D untuk Laporan (Shortcut S)"
           className={`min-h-[32px] px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             snapshotPulse
               ? 'comfort-tab-active'
@@ -601,12 +687,72 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           }`}
         >
           <Camera className={`w-4 h-4 ${snapshotPulse ? 'text-white' : 'text-[var(--comfort-accent)]'}`} aria-hidden="true" />
-          <span className="hidden xl:inline">{t('controls.snapshot')}</span>
+          <span className="hidden md:inline">{t('controls.snapshot')}</span>
           {snapshotCount > 0 && (
             <span className="font-mono text-2xs font-bold text-[var(--comfort-accent)] tabular-nums">
               · {snapshotCount}
             </span>
           )}
+        </button>
+
+        {/* 5.5. 3D Metrology Instrument Trigger ([I]) */}
+        <button
+          type="button"
+          data-testid="dock-metrology-tool-btn"
+          onClick={() => {
+            labSound.playClick(620);
+            cycleMetrologyTool();
+          }}
+          aria-pressed={activeMetrologyTool !== 'none'}
+          title="[I] Instrumen Ukur 3D (Mistar / Busur / Probe)"
+          aria-label="Ganti Instrumen Ukur 3D (Shortcut I)"
+          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+            activeMetrologyTool !== 'none'
+              ? 'comfort-tab-active'
+              : 'text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
+          }`}
+        >
+          <Ruler
+            className={`w-3.5 h-3.5 shrink-0 ${
+              activeMetrologyTool !== 'none' ? 'text-white' : 'text-[var(--comfort-accent)]'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="hidden md:inline">
+            {activeMetrologyTool === 'none'
+              ? 'Ukur 3D'
+              : activeMetrologyTool === 'ruler'
+              ? 'Mistar'
+              : activeMetrologyTool === 'protractor'
+              ? 'Busur'
+              : 'Probe'}
+          </span>
+        </button>
+
+        {/* 5.75. Stereoscopic VR / Cardboard Split Mode ([V]) */}
+        <button
+          type="button"
+          data-testid="dock-vr-stereo-btn"
+          onClick={() => {
+            labSound.playClick(660);
+            toggleVrStereoscopicMode();
+          }}
+          aria-pressed={vrStereoscopicMode}
+          title="[V] Mode Stereoskopik VR / Cardboard"
+          aria-label="Mode Stereoskopik VR / Cardboard (Shortcut V)"
+          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+            vrStereoscopicMode
+              ? 'comfort-tab-active'
+              : 'text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
+          }`}
+        >
+          <Glasses
+            className={`w-3.5 h-3.5 shrink-0 ${
+              vrStereoscopicMode ? 'text-white' : 'text-[var(--comfort-accent)]'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="hidden xl:inline">VR</span>
         </button>
 
         {/* 6. Keyboard Shortcuts Popover Trigger (?) */}
@@ -666,6 +812,25 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
             </span>
           )}
         </button>
+
+        {/* 8. Collapse Dock Toggle ([H]) for Unobstructed 3D View */}
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_TACTILE}
+          data-testid="dock-collapse-toggle-btn"
+          onClick={() => {
+            labSound.playClick(540);
+            setIsShortcutsOpen(false);
+            setIsDockCollapsed(true);
+          }}
+          aria-expanded={true}
+          aria-label="Sembunyikan dok kontrol 3D (Shortcut H)"
+          title="[H] Kecilkan dok kontrol untuk pandangan 3D lebih lega"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+        >
+          <ChevronDown className="w-4 h-4" aria-hidden="true" />
+        </motion.button>
       </div>
     </div>
   );

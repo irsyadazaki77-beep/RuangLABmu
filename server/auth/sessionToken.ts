@@ -30,6 +30,53 @@ export const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
 // Ephemeral cryptographically random fallback signing secret kept strictly in server memory
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32);
 
+// Bounded in-memory denylist of explicitly revoked token JTIs (jti -> expSec)
+const MAX_REVOKED_TOKENS = 10_000;
+const revokedTokenExpiries = new Map<string, number>();
+
+function pruneRevokedTokens(nowSec: number): void {
+  for (const [jti, expSec] of revokedTokenExpiries.entries()) {
+    if (expSec <= nowSec) {
+      revokedTokenExpiries.delete(jti);
+    }
+  }
+  while (revokedTokenExpiries.size > MAX_REVOKED_TOKENS) {
+    const oldest = revokedTokenExpiries.keys().next().value;
+    if (!oldest) break;
+    revokedTokenExpiries.delete(oldest);
+  }
+}
+
+export function revokeSessionToken(
+  tokenOrClaims: string | SessionTokenClaims | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!tokenOrClaims) return false;
+  const claims =
+    typeof tokenOrClaims === 'string' ? verifySessionToken(tokenOrClaims, nowMs) : tokenOrClaims;
+  if (!claims || !claims.jti) return false;
+  const nowSec = Math.floor(nowMs / 1000);
+  pruneRevokedTokens(nowSec);
+  revokedTokenExpiries.set(claims.jti, Math.max(claims.exp, nowSec + 60));
+  return true;
+}
+
+export function isSessionTokenRevoked(jti: string, nowMs: number = Date.now()): boolean {
+  if (!jti) return false;
+  const expSec = revokedTokenExpiries.get(jti);
+  if (expSec === undefined) return false;
+  const nowSec = Math.floor(nowMs / 1000);
+  if (expSec <= nowSec) {
+    revokedTokenExpiries.delete(jti);
+    return false;
+  }
+  return true;
+}
+
+export function clearRevokedTokensForTest(): void {
+  revokedTokenExpiries.clear();
+}
+
 function getSigningSecretKey(): Buffer {
   const envSecret = process.env.SESSION_SIGNING_SECRET?.trim();
   if (envSecret && envSecret.length >= 16) {
@@ -142,7 +189,7 @@ export function signSessionToken(input: {
 }
 
 /**
- * Verifies signature & expiration of a stateless HMAC-SHA256 session token in constant time.
+ * Verifies signature, expiration, and revocation state of an HMAC-SHA256 session token in constant time.
  */
 export function verifySessionToken(
   token: string | undefined | null,
@@ -191,6 +238,11 @@ export function verifySessionToken(
       return null;
     }
 
+    const jti = typeof claims.jti === 'string' ? claims.jti : '';
+    if (jti && isSessionTokenRevoked(jti, nowMs)) {
+      return null;
+    }
+
     const resolvedName =
       typeof claims.displayName === 'string' && claims.displayName.trim()
         ? claims.displayName.trim()
@@ -207,7 +259,7 @@ export function verifySessionToken(
       roomId: typeof claims.roomId === 'string' ? claims.roomId : undefined,
       iat: typeof claims.iat === 'number' ? claims.iat : 0,
       exp: claims.exp,
-      jti: typeof claims.jti === 'string' ? claims.jti : '',
+      jti,
     };
   } catch {
     return null;

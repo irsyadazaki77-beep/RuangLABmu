@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   buildLatheFromProfile,
   createBeakerProfilePoints,
@@ -21,7 +22,10 @@ import {
   computeOsmosisVisualState,
   computePhotosynthesisVisualState,
 } from '../../utils/biologyVisualHelpers';
-import { calculateMendelDihybrid } from '../../utils/engines/biologyEngine';
+import {
+  calculateMendelDihybrid,
+  calculateMicrobiologyAntibiotic,
+} from '../../utils/engines/biologyEngine';
 
 export interface BiologyConceptAnchors {
   c1?: { pos: THREE.Vector3; text: string };
@@ -965,19 +969,119 @@ export function buildCatalaseRig(ctx: BiologyRigSharedContext): BiologyRigHandle
   };
 }
 
+function mergeNormalizedParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const normalized = parts.map((raw) => {
+    const g = raw.index ? raw.toNonIndexed() : raw.clone();
+    if (!g.getAttribute('normal')) {
+      g.computeVertexNormals();
+    }
+    // Keep only position + normal so mergeGeometries never fails on UV mismatches
+    Object.keys(g.attributes).forEach((attr) => {
+      if (attr !== 'position' && attr !== 'normal') {
+        g.deleteAttribute(attr);
+      }
+    });
+    raw.dispose();
+    return g;
+  });
+  const merged = mergeGeometries(normalized, false);
+  normalized.forEach((g) => g.dispose());
+  return merged ?? new THREE.SphereGeometry(0.1, 10, 10);
+}
+
+function createSculptedRabbitGeometry(): THREE.BufferGeometry {
+  const body = new THREE.SphereGeometry(0.088, 12, 10);
+  body.scale(1.32, 0.92, 0.86);
+  body.translate(0, 0.085, 0);
+
+  const head = new THREE.SphereGeometry(0.056, 10, 10);
+  head.scale(1.08, 0.96, 0.92);
+  head.translate(0.105, 0.148, 0);
+
+  const earL = new THREE.CapsuleGeometry(0.016, 0.075, 4, 6);
+  earL.rotateZ(-0.22);
+  earL.translate(0.088, 0.235, 0.028);
+
+  const earR = new THREE.CapsuleGeometry(0.016, 0.075, 4, 6);
+  earR.rotateZ(-0.22);
+  earR.translate(0.088, 0.235, -0.028);
+
+  const tail = new THREE.SphereGeometry(0.036, 8, 8);
+  tail.translate(-0.125, 0.105, 0);
+
+  const hindL = new THREE.SphereGeometry(0.042, 8, 8);
+  hindL.scale(1.15, 0.72, 0.72);
+  hindL.translate(-0.055, 0.036, 0.046);
+
+  const hindR = new THREE.SphereGeometry(0.042, 8, 8);
+  hindR.scale(1.15, 0.72, 0.72);
+  hindR.translate(-0.055, 0.036, -0.046);
+
+  const frontPaws = new THREE.CylinderGeometry(0.018, 0.02, 0.065, 6);
+  frontPaws.translate(0.072, 0.034, 0);
+
+  return mergeNormalizedParts([body, head, earL, earR, tail, hindL, hindR, frontPaws]);
+}
+
+function createSculptedFoxGeometry(): THREE.BufferGeometry {
+  const torso = new THREE.CapsuleGeometry(0.068, 0.18, 6, 10);
+  torso.rotateZ(Math.PI / 2);
+  torso.translate(0, 0.14, 0);
+
+  const head = new THREE.SphereGeometry(0.062, 10, 10);
+  head.translate(0.165, 0.185, 0);
+
+  const snout = new THREE.ConeGeometry(0.036, 0.095, 8);
+  snout.rotateZ(-Math.PI / 2);
+  snout.translate(0.24, 0.175, 0);
+
+  const earL = new THREE.ConeGeometry(0.024, 0.068, 6);
+  earL.translate(0.155, 0.255, 0.036);
+
+  const earR = new THREE.ConeGeometry(0.024, 0.068, 6);
+  earR.translate(0.155, 0.255, -0.036);
+
+  const tail = new THREE.ConeGeometry(0.046, 0.24, 8);
+  tail.rotateZ(Math.PI * 0.68);
+  tail.translate(-0.205, 0.185, 0);
+
+  const legs: THREE.BufferGeometry[] = [];
+  const legOffsets: Array<[number, number]> = [
+    [0.095, 0.044],
+    [0.095, -0.044],
+    [-0.088, 0.044],
+    [-0.088, -0.044],
+  ];
+  legOffsets.forEach(([lx, lz]) => {
+    const leg = new THREE.CylinderGeometry(0.018, 0.014, 0.125, 6);
+    leg.translate(lx, 0.062, lz);
+    legs.push(leg);
+  });
+
+  return mergeNormalizedParts([torso, head, snout, earL, earR, tail, ...legs]);
+}
+
 // =====================================================================
-// RIG 3: LOTKA-VOLTERRA ECOSYSTEM TERRARIUM (PREY + PREDATOR BOIDS)
+// RIG 3: LOTKA-VOLTERRA ECOSYSTEM TERRARIUM (SCULPTED PREY & PREDATORS)
 // =====================================================================
 export function buildPredatorPreyRig(ctx: BiologyRigSharedContext): BiologyRigHandle {
   const { apparatusGroup, slideGlassMat } = ctx;
   const disposableItems: { dispose: () => void }[] = [];
 
-  // Glass-rimmed soil & meadow terrarium base
-  const soilBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.65, 2.7, 0.34, 40),
-    new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 })
+  // 1. Stratified Cutaway Bedrock + Soil + Meadow Terrarium Diorama
+  const bedrockBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.74, 2.8, 0.16, 44),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88, metalness: 0.12 })
   );
-  soilBase.position.y = 0.22;
+  bedrockBase.position.y = 0.08;
+  bedrockBase.receiveShadow = true;
+  apparatusGroup.add(bedrockBase);
+
+  const soilBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.67, 2.72, 0.26, 44),
+    new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.92 })
+  );
+  soilBase.position.y = 0.28;
   soilBase.receiveShadow = true;
   soilBase.name = 'Substrat Tanah Ekosistem';
   apparatusGroup.add(soilBase);
@@ -987,131 +1091,263 @@ export function buildPredatorPreyRig(ctx: BiologyRigSharedContext): BiologyRigHa
     roughness: 0.78,
     metalness: 0.02,
   });
-  const meadowTop = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 40), meadowMat);
-  meadowTop.position.y = 0.42;
+  const meadowTop = new THREE.Mesh(new THREE.CylinderGeometry(2.62, 2.64, 0.08, 44), meadowMat);
+  meadowTop.position.y = 0.44;
   meadowTop.receiveShadow = true;
   meadowTop.name = 'Padang Rumput Ekosistem';
   apparatusGroup.add(meadowTop);
 
-  // Glass enclosure wall
+  // Subtle rolling grassy hills inside terrarium
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.84 });
+  [
+    [-1.45, -1.15, 0.85, 0.22],
+    [1.45, -0.85, 0.95, 0.28],
+    [-1.35, 1.05, 0.72, 0.18],
+  ].forEach(([hx, hz, hr, hh]) => {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(hr, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hillMat);
+    hill.scale.set(1, hh / hr, 1);
+    hill.position.set(hx, 0.46, hz);
+    hill.receiveShadow = true;
+    apparatusGroup.add(hill);
+  });
+
+  // Glass enclosure wall + twin brass reinforcing rims
   const terrariumWall = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.66, 2.66, 1.1, 40, 1, true),
+    new THREE.CylinderGeometry(2.68, 2.68, 1.12, 44, 1, true),
     slideGlassMat
   );
-  terrariumWall.position.y = 0.85;
+  terrariumWall.position.y = 0.88;
   terrariumWall.name = 'Dinding Kaca Terarium Bioma';
   apparatusGroup.add(terrariumWall);
 
-  // Brass terrarium top & bottom reinforcing rings
   const terrariumBrassMat = new THREE.MeshStandardMaterial({
     color: 0xd97706,
     metalness: 0.82,
-    roughness: 0.26,
+    roughness: 0.24,
   });
-  const terrariumTopRim = new THREE.Mesh(
-    new THREE.TorusGeometry(2.66, 0.038, 12, 48),
-    terrariumBrassMat
-  );
+  const terrariumTopRim = new THREE.Mesh(new THREE.TorusGeometry(2.68, 0.04, 12, 52), terrariumBrassMat);
   terrariumTopRim.rotation.x = Math.PI / 2;
-  terrariumTopRim.position.y = 1.4;
-  apparatusGroup.add(terrariumTopRim);
+  terrariumTopRim.position.y = 1.44;
+  const terrariumBotRim = new THREE.Mesh(new THREE.TorusGeometry(2.74, 0.042, 12, 52), terrariumBrassMat);
+  terrariumBotRim.rotation.x = Math.PI / 2;
+  terrariumBotRim.position.y = 0.16;
+  apparatusGroup.add(terrariumTopRim, terrariumBotRim);
 
-  // Oasis water pond + dynamic ecological balance ring
+  // 2. Oasis Water Pond + Shore Stones + Animated Ripple Ring
   const pond = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.68, 0.62, 0.06, 28),
+    new THREE.CylinderGeometry(0.68, 0.62, 0.06, 32),
     new THREE.MeshStandardMaterial({
       color: 0x0ea5e9,
-      roughness: 0.15,
-      metalness: 0.2,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.22,
+      roughness: 0.12,
+      metalness: 0.25,
       transparent: true,
-      opacity: 0.84,
+      opacity: 0.86,
     })
   );
-  pond.position.set(0.2, 0.46, 0.15);
+  pond.position.set(0.15, 0.47, 0.15);
   pond.name = 'Sumber Air Ekosistem';
   apparatusGroup.add(pond);
 
   const statusRingMat = new THREE.MeshBasicMaterial({
     color: 0x10b981,
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.8,
     side: THREE.DoubleSide,
   });
-  const statusRing = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.8, 36), statusRingMat);
+  const statusRing = new THREE.Mesh(new THREE.RingGeometry(0.71, 0.8, 40), statusRingMat);
   statusRing.rotation.x = -Math.PI / 2;
-  statusRing.position.set(0.2, 0.49, 0.15);
+  statusRing.position.set(0.15, 0.505, 0.15);
   apparatusGroup.add(statusRing);
 
-  // Interactive Pasture Rock / Flora Beacon -> drags preyPopulationX
-  const preyBeacon = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.26, 1),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 })
-  );
-  preyBeacon.position.set(-1.35, 0.62, 0.75);
-  preyBeacon.castShadow = true;
-  preyBeacon.name = '🌿 Zona Padang Rumput Mangsa';
-  preyBeacon.userData = {
+  const rippleRingMat = new THREE.MeshBasicMaterial({
+    color: 0xbae6fd,
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide,
+  });
+  const rippleRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.22, 32), rippleRingMat);
+  rippleRing.rotation.x = -Math.PI / 2;
+  rippleRing.position.set(0.15, 0.51, 0.15);
+  apparatusGroup.add(rippleRing);
+
+  // Sculpted river pebbles around oasis shore
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.86 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.2;
+    const pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + (i % 3) * 0.03, 1), rockMat);
+    pebble.scale.set(1.2, 0.6, 0.95);
+    pebble.position.set(0.15 + Math.cos(a) * 0.72, 0.49, 0.15 + Math.sin(a) * 0.72);
+    apparatusGroup.add(pebble);
+  }
+
+  // 3. Interactive Sculpted Pasture Feeding Patch & Rocky Predator Den (replaces crude dodecahedron/cone)
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82 });
+  const preyBeaconGroup = new THREE.Group();
+  preyBeaconGroup.position.set(-1.38, 0.48, 0.82);
+  const preyDragData = {
     draggableParam: 'preyPopulationX',
     min: 5,
     max: 120,
     step: 5,
     label: 'Populasi Mangsa (x)',
+    hoverColor: 0x22c55e,
   };
-  apparatusGroup.add(preyBeacon);
-
-  // Interactive Predator Den Outcrop -> drags predatorPopulationY
-  const predBeacon = new THREE.Mesh(
-    new THREE.ConeGeometry(0.26, 0.48, 6),
-    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 })
+  const cloverMound = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 })
   );
-  predBeacon.position.set(1.42, 0.68, -0.78);
-  predBeacon.castShadow = true;
-  predBeacon.name = '🦊 Sarang Predator Ekosistem';
-  predBeacon.userData = {
+  cloverMound.scale.set(1.2, 0.65, 1.0);
+  cloverMound.castShadow = true;
+  cloverMound.name = 'Zona Padang Rumput Mangsa';
+  cloverMound.userData = preyDragData;
+  const hayPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.42, 8), woodMat);
+  hayPost.position.set(0, 0.24, 0);
+  hayPost.userData = preyDragData;
+  const haySign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.16, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.25, roughness: 0.5 })
+  );
+  haySign.position.set(0, 0.44, 0);
+  haySign.rotation.y = 0.45;
+  haySign.userData = preyDragData;
+  preyBeaconGroup.add(cloverMound, hayPost, haySign);
+  apparatusGroup.add(preyBeaconGroup);
+
+  const predBeaconGroup = new THREE.Group();
+  predBeaconGroup.position.set(1.42, 0.48, -0.78);
+  const predDragData = {
     draggableParam: 'predatorPopulationY',
     min: 2,
     max: 50,
     step: 1,
     label: 'Populasi Predator (y)',
+    hoverColor: 0xf97316,
   };
-  apparatusGroup.add(predBeacon);
+  const denBoulderA = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.34, 1),
+    new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.78 })
+  );
+  denBoulderA.scale.set(1.15, 0.9, 1.0);
+  denBoulderA.position.set(0, 0.22, 0);
+  denBoulderA.castShadow = true;
+  denBoulderA.name = 'Sarang Predator Ekosistem';
+  denBoulderA.userData = predDragData;
+  const denBoulderB = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.24, 1),
+    new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.82 })
+  );
+  denBoulderB.position.set(0.24, 0.14, 0.12);
+  denBoulderB.userData = predDragData;
+  const denCaveArch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.18, 0.24, 12),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 })
+  );
+  denCaveArch.rotation.z = Math.PI / 2;
+  denCaveArch.position.set(-0.22, 0.14, 0.1);
+  denCaveArch.userData = predDragData;
+  predBeaconGroup.add(denBoulderA, denBoulderB, denCaveArch);
+  apparatusGroup.add(predBeaconGroup);
 
-  // Stylized Trees/Shrubs for Habitat Depth
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+  // 4. Multi-Tier Conifer & Deciduous Trees + Instanced Swaying Grass Tufts
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b3a19, roughness: 0.88 });
+  const pineDarkMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.74 });
+  const pineMidMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.72 });
+  const pineLightMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.68 });
+
   [
-    [-1.6, -1.1, 1.0],
-    [-1.95, 0.25, 0.85],
-    [1.75, 0.9, 1.1],
-    [0.65, -1.75, 0.92],
+    [-1.68, -1.08, 1.05],
+    [-2.0, 0.22, 0.88],
+    [1.76, 0.92, 1.12],
+    [0.68, -1.78, 0.95],
+    [-0.55, -1.85, 0.84],
+    [1.92, -0.1, 0.82],
   ].forEach(([tx, tz, s]) => {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.07 * s, 0.42 * s, 8), trunkMat);
-    trunk.position.set(tx, 0.65 * s, tz);
-    const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24 * s, 0), canopyMat);
-    canopy.position.set(tx, 0.96 * s, tz);
-    canopy.castShadow = true;
-    apparatusGroup.add(trunk, canopy);
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(tx, 0.48, tz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * s, 0.064 * s, 0.44 * s, 8), trunkMat);
+    trunk.position.y = 0.22 * s;
+    trunk.castShadow = true;
+    const tier1 = new THREE.Mesh(new THREE.ConeGeometry(0.26 * s, 0.36 * s, 8), pineDarkMat);
+    tier1.position.y = 0.48 * s;
+    tier1.castShadow = true;
+    const tier2 = new THREE.Mesh(new THREE.ConeGeometry(0.2 * s, 0.32 * s, 8), pineMidMat);
+    tier2.position.y = 0.69 * s;
+    tier2.castShadow = true;
+    const tier3 = new THREE.Mesh(new THREE.ConeGeometry(0.13 * s, 0.24 * s, 8), pineLightMat);
+    tier3.position.y = 0.88 * s;
+    treeGroup.add(trunk, tier1, tier2, tier3);
+    apparatusGroup.add(treeGroup);
   });
 
-  // Prey InstancedMesh (up to 64 ivory-tan herbivores)
+  // Instanced grass tufts scattered across meadow
+  const GRASS_COUNT = 96;
+  const grassGeo = new THREE.ConeGeometry(0.028, 0.14, 5);
+  grassGeo.translate(0, 0.07, 0);
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.76 });
+  disposableItems.push(grassGeo, grassMat);
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
+  const grassDummy = new THREE.Object3D();
+  for (let i = 0; i < GRASS_COUNT; i++) {
+    const a = i * 2.39996;
+    const rad = 0.88 + ((i * 31) % 100) / 100 * 1.56;
+    grassDummy.position.set(Math.cos(a) * rad, 0.47, Math.sin(a) * rad);
+    grassDummy.rotation.set(0.12 * Math.sin(i), a, 0.12 * Math.cos(i));
+    grassDummy.scale.setScalar(0.75 + (i % 4) * 0.22);
+    grassDummy.updateMatrix();
+    grassInst.setMatrixAt(i, grassDummy.matrix);
+  }
+  grassInst.instanceMatrix.needsUpdate = true;
+  apparatusGroup.add(grassInst);
+
+  // 5. Sculpted Multi-Part Rabbit (Prey) & Fox (Predator) InstancedMesh Pools
   const MAX_PREY = 64;
-  const preyGeo = new THREE.CapsuleGeometry(0.06, 0.09, 6, 10);
-  const preyMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.55 });
+  const preyGeo = createSculptedRabbitGeometry();
+  const preyMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.58, metalness: 0.04 });
   disposableItems.push(preyGeo, preyMat);
   const preyMesh = new THREE.InstancedMesh(preyGeo, preyMat, MAX_PREY);
   preyMesh.castShadow = true;
   apparatusGroup.add(preyMesh);
 
-  // Predator InstancedMesh (up to 28 amber-crimson carnivores)
   const MAX_PRED = 28;
-  const predGeo = new THREE.ConeGeometry(0.09, 0.26, 8);
-  predGeo.rotateX(Math.PI / 2);
-  const predMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4 });
+  const predGeo = createSculptedFoxGeometry();
+  const predMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.48, metalness: 0.06 });
   disposableItems.push(predGeo, predMat);
   const predMesh = new THREE.InstancedMesh(predGeo, predMat, MAX_PRED);
   predMesh.castShadow = true;
   apparatusGroup.add(predMesh);
 
+  // 6. Mounted Lotka-Volterra Ecological Telemetry OLED Console (front-right beside terrarium)
+  const ecoConsole = new THREE.Group();
+  ecoConsole.position.set(2.95, 0, 1.85);
+  ecoConsole.rotation.y = -0.46;
+  const ecoStandBase = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 1.08, 0.56),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.52, roughness: 0.36 })
+  );
+  ecoStandBase.position.y = 0.54;
+  ecoStandBase.castShadow = true;
+  ecoConsole.add(ecoStandBase);
+
+  const ecoPanelTex = createInstrumentPanelTexture({
+    title: 'LOTKA-VOLTERRA BIOME',
+    primaryText: 'x=40 · y=9',
+    secondaryText: 'STATUS: SEIMBANG',
+    accentHex: '#10b981',
+  });
+  if (ecoPanelTex) {
+    disposableItems.push(ecoPanelTex);
+    const ecoScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.56, 0.8),
+      new THREE.MeshBasicMaterial({ map: ecoPanelTex })
+    );
+    ecoScreen.position.set(0, 0.56, 0.288);
+    ecoConsole.add(ecoScreen);
+  }
+  apparatusGroup.add(ecoConsole);
+
+  let lastEcoPanelKey = '';
   const dummy = new THREE.Object3D();
   const worldPosA = new THREE.Vector3();
   const worldPosB = new THREE.Vector3();
@@ -1142,46 +1378,80 @@ export function buildPredatorPreyRig(ctx: BiologyRigSharedContext): BiologyRigHa
           : 0xf43f5e
       );
 
-      // Vegetative richness fades slightly if herbivore load is extreme
+      // Animated pond water ripple
+      const ripPhase = (t * 0.55) % 1;
+      rippleRing.scale.setScalar(0.65 + ripPhase * 2.1);
+      rippleRingMat.opacity = (1 - ripPhase) * 0.58;
+
+      // Vegetative richness responds to herbivore grazing pressure
       meadowMat.color.setHex(preyPop > 90 ? 0x65a30d : 0x16a34a);
 
+      // Update OLED Ecology Console
+      const statusText =
+        vis.status === 'seimbang'
+          ? 'SEIMBANG'
+          : vis.status === 'ledakan_mangsa'
+          ? 'LEDAKAN MANGSA'
+          : 'TEKANAN PREDATOR';
+      const ecoKey = `${Math.round(preyPop)}_${Math.round(predPop)}_${vis.status}`;
+      if (ecoPanelTex && ecoKey !== lastEcoPanelKey) {
+        lastEcoPanelKey = ecoKey;
+        updateInstrumentPanelTexture(ecoPanelTex, {
+          title: 'LOTKA-VOLTERRA BIOME',
+          primaryText: `x=${Math.round(preyPop)} · y=${Math.round(predPop)}`,
+          secondaryText: `${statusText} · x*=${Math.round(lvState.equilibriumPreyX)}`,
+          accentHex:
+            vis.status === 'seimbang'
+              ? '#10b981'
+              : vis.status === 'ledakan_mangsa'
+              ? '#38bdf8'
+              : '#f43f5e',
+        });
+      }
+
+      // Sculpted rabbits hopping along curved foraging tracks (facing forward along tangent!)
       preyMesh.count = preyCount;
       for (let i = 0; i < preyCount; i++) {
         const seed = i * 1.37;
-        const radius = 0.75 + ((i * 19) % 100) / 100 * 1.45;
-        const theta = seed + t * lvState.grazeSpeed * (i % 2 === 0 ? 1 : -0.8);
-        const hop = Math.abs(Math.sin(t * 5.2 + seed * 3)) * 0.08;
-        const px = Math.cos(theta) * radius + Math.sin(seed * 2 + t * 0.5) * 0.18;
-        const pz = Math.sin(theta) * radius + Math.cos(seed * 2 + t * 0.4) * 0.18;
-        dummy.position.set(px, 0.54 + hop, pz);
-        dummy.rotation.set(0, -theta, Math.PI / 2);
-        dummy.scale.setScalar(1);
+        const dirSign = i % 2 === 0 ? 1 : -0.82;
+        const radius = 0.82 + ((i * 19) % 100) / 100 * 1.48;
+        const theta = seed + t * lvState.grazeSpeed * dirSign;
+        const hopPhase = Math.abs(Math.sin(t * 5.8 + seed * 3));
+        const hop = hopPhase * 0.085;
+        const px = Math.cos(theta) * radius + Math.sin(seed * 2 + t * 0.5) * 0.14;
+        const pz = Math.sin(theta) * radius + Math.cos(seed * 2 + t * 0.4) * 0.14;
+        const heading = dirSign > 0 ? -theta - Math.PI / 2 : -theta + Math.PI / 2;
+        dummy.position.set(px, 0.48 + hop, pz);
+        dummy.rotation.set(0, heading, hopPhase * 0.16);
+        dummy.scale.setScalar(0.92 + (i % 3) * 0.1);
         dummy.updateMatrix();
         preyMesh.setMatrixAt(i, dummy.matrix);
       }
       preyMesh.instanceMatrix.needsUpdate = true;
 
+      // Sculpted foxes prowling along pursuit orbits (head oriented along chase velocity!)
       predMesh.count = predCount;
       for (let i = 0; i < predCount; i++) {
         const seed = i * 2.13;
-        const radius = 0.9 + ((i * 29) % 100) / 100 * 1.25;
+        const radius = 0.92 + ((i * 29) % 100) / 100 * 1.28;
         const theta = seed - t * lvState.chaseSpeed;
+        const stride = Math.sin(t * 8.5 + seed * 2) * 0.045;
         const px = Math.cos(theta) * radius;
         const pz = Math.sin(theta) * radius;
-        dummy.position.set(px, 0.57, pz);
-        dummy.rotation.set(0, -theta + Math.PI, 0);
-        dummy.scale.setScalar(1);
+        dummy.position.set(px, 0.48 + Math.abs(stride) * 0.5, pz);
+        dummy.rotation.set(0, -theta + Math.PI / 2, stride * 0.8);
+        dummy.scale.setScalar(0.96 + (i % 3) * 0.08);
         dummy.updateMatrix();
         predMesh.setMatrixAt(i, dummy.matrix);
       }
       predMesh.instanceMatrix.needsUpdate = true;
 
       if (!showConceptLabels) return emptyAnchors;
-      preyBeacon.getWorldPosition(worldPosA);
-      worldPosA.y += 0.65;
-      predBeacon.getWorldPosition(worldPosB);
-      worldPosB.y += 0.65;
-      worldPosC.set(0.2, 1.35, 0.15).applyMatrix4(apparatusGroup.matrixWorld);
+      preyBeaconGroup.getWorldPosition(worldPosA);
+      worldPosA.y += 0.72;
+      predBeaconGroup.getWorldPosition(worldPosB);
+      worldPosB.y += 0.72;
+      worldPosC.set(0.15, 1.35, 0.15).applyMatrix4(apparatusGroup.matrixWorld);
 
       anchors.c1!.text = `Mangsa x=${Math.round(preyPop)} (dx/dt ${lvState.dPreyDt >= 0 ? '+' : ''}${lvState.dPreyDt.toFixed(1)})`;
       anchors.c2!.text = `Ekuilibrium (x*=${Math.round(lvState.equilibriumPreyX)}, y*=${Math.round(lvState.equilibriumPredatorY)})`;
@@ -1564,10 +1834,24 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
   const { apparatusGroup, slideGlassMat } = ctx;
   const disposableItems: { dispose: () => void }[] = [];
 
+  // Grounded contact shadows beneath all three specimen stations
+  const dnaShadow = createContactShadowPlane(1.75, 1.75, 0.34);
+  dnaShadow.position.set(-2.65, 0.008, 0);
+  const boardShadow = createContactShadowPlane(3.9, 3.9, 0.38);
+  boardShadow.position.set(0, 0.008, 0);
+  const chartShadow = createContactShadowPlane(1.75, 2.85, 0.35);
+  chartShadow.position.set(2.28, 0.008, 0);
+  apparatusGroup.add(dnaShadow, boardShadow, chartShadow);
+
   const darkFrameMat = new THREE.MeshStandardMaterial({
     color: 0x1e293b,
     metalness: 0.62,
     roughness: 0.34,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    metalness: 0.84,
+    roughness: 0.24,
   });
   const brassMat = new THREE.MeshStandardMaterial({
     color: 0xd97706,
@@ -1579,13 +1863,12 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
     metalness: 0.35,
     roughness: 0.45,
   });
+  disposableItems.push(darkFrameMat, steelMat, brassMat, tileMat);
 
-  // 1. Center 4x4 Punnett Square 3D Matrix Board
-  const boardBase = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.22, 3.2),
-    darkFrameMat
-  );
-  boardBase.position.set(0, 0.11, 0);
+  // 1. Center 4x4 Punnett Square 3D Specimen Matrix Board
+  const boardBaseGeo = new THREE.BoxGeometry(3.48, 0.24, 3.48);
+  const boardBase = new THREE.Mesh(boardBaseGeo, darkFrameMat);
+  boardBase.position.set(0, 0.12, 0);
   boardBase.castShadow = true;
   boardBase.receiveShadow = true;
   boardBase.name = 'Matriks Punnett 3D 4×4 (RrYy × RrYy)';
@@ -1596,14 +1879,87 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
     step: 16,
     label: 'Ukuran Sampel Keturunan N',
   };
+  disposableItems.push(boardBaseGeo);
   apparatusGroup.add(boardBase);
 
-  const glassCover = new THREE.Mesh(
-    new THREE.BoxGeometry(3.08, 0.04, 3.08),
-    slideGlassMat
-  );
-  glassCover.position.set(0, 0.24, 0);
+  // Brass corner alignment studs on Punnett board
+  const studGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.06, 12);
+  disposableItems.push(studGeo);
+  [
+    [-1.62, -1.62],
+    [1.62, -1.62],
+    [-1.62, 1.62],
+    [1.62, 1.62],
+  ].forEach(([sx, sz]) => {
+    const stud = new THREE.Mesh(studGeo, brassMat);
+    stud.position.set(sx, 0.26, sz);
+    apparatusGroup.add(stud);
+  });
+
+  const glassCoverGeo = new THREE.BoxGeometry(3.32, 0.03, 3.32);
+  const glassCover = new THREE.Mesh(glassCoverGeo, slideGlassMat);
+  glassCover.position.set(0, 0.25, 0);
+  disposableItems.push(glassCoverGeo);
   apparatusGroup.add(glassCover);
+
+  // Engraved Gamete Header Strips (RY, Ry, rY, ry) along Top (Male ♂) and Left (Female ♀) edges
+  const createGameteHeaderTex = (labels: string[], accent: string): THREE.CanvasTexture | null => {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 96;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.fillStyle = '#0b1220';
+    g.fillRect(0, 0, 512, 96);
+    g.strokeStyle = accent;
+    g.lineWidth = 4;
+    g.strokeRect(3, 3, 506, 90);
+    g.font = 'bold 42px monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    labels.forEach((lbl, idx) => {
+      const cx = (idx + 0.5) * (512 / labels.length);
+      if (idx > 0) {
+        g.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(idx * (512 / labels.length), 10);
+        g.lineTo(idx * (512 / labels.length), 86);
+        g.stroke();
+      }
+      g.fillStyle = accent;
+      g.fillText(lbl, cx, 50);
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const gametes = ['RY', 'Ry', 'rY', 'ry'];
+  const topHeaderTex = createGameteHeaderTex(gametes, '#38bdf8');
+  const leftHeaderTex = createGameteHeaderTex(gametes, '#34d399');
+  if (topHeaderTex) {
+    disposableItems.push(topHeaderTex);
+    const topStripGeo = new THREE.PlaneGeometry(2.6, 0.36);
+    const topStripMat = new THREE.MeshBasicMaterial({ map: topHeaderTex });
+    disposableItems.push(topStripGeo, topStripMat);
+    const topStrip = new THREE.Mesh(topStripGeo, topStripMat);
+    topStrip.rotation.x = -Math.PI / 2;
+    topStrip.position.set(0.24, 0.272, -1.36);
+    apparatusGroup.add(topStrip);
+  }
+  if (leftHeaderTex) {
+    disposableItems.push(leftHeaderTex);
+    const leftStripGeo = new THREE.PlaneGeometry(2.6, 0.36);
+    const leftStripMat = new THREE.MeshBasicMaterial({ map: leftHeaderTex });
+    disposableItems.push(leftStripGeo, leftStripMat);
+    const leftStrip = new THREE.Mesh(leftStripGeo, leftStripMat);
+    leftStrip.rotation.x = -Math.PI / 2;
+    leftStrip.rotation.z = Math.PI / 2;
+    leftStrip.position.set(-1.36, 0.272, 0.24);
+    apparatusGroup.add(leftStrip);
+  }
 
   // 16 Dihybrid Seed Phenotype pattern in classic 4x4 Punnett layout:
   // 0 = Round-Yellow (9), 1 = Round-Green (3), 2 = Wrinkled-Yellow (3), 3 = Wrinkled-Green (1)
@@ -1614,155 +1970,336 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
     0, 1, 2, 3,
   ];
 
-  const roundGeo = new THREE.SphereGeometry(0.21, 20, 20);
-  const wrinkledGeo = new THREE.DodecahedronGeometry(0.21, 1);
-  const yellowMat = new THREE.MeshStandardMaterial({
+  const roundGeo = new THREE.SphereGeometry(0.19, 24, 24);
+  const wrinkledGeo = new THREE.DodecahedronGeometry(0.195, 1);
+  // Subtle vertex irregularity on wrinkled pea seeds for authentic botanical texture
+  const wPos = wrinkledGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < wPos.count; i++) {
+    const vx = wPos.getX(i);
+    const vy = wPos.getY(i);
+    const vz = wPos.getZ(i);
+    const crease = 0.88 + 0.16 * Math.sin(vx * 24 + vy * 19) * Math.cos(vz * 22);
+    wPos.setXYZ(i, vx * crease, vy * crease, vz * crease);
+  }
+  wrinkledGeo.computeVertexNormals();
+
+  const yellowRoundMat = new THREE.MeshStandardMaterial({
     color: 0xfacc15,
     emissive: 0xca8a04,
-    emissiveIntensity: 0.18,
-    roughness: 0.28,
-    metalness: 0.1,
-  });
-  const greenMat = new THREE.MeshStandardMaterial({
-    color: 0x22c55e,
-    emissive: 0x15803d,
-    emissiveIntensity: 0.2,
-    roughness: 0.32,
+    emissiveIntensity: 0.16,
+    roughness: 0.24,
     metalness: 0.08,
   });
-  disposableItems.push(roundGeo, wrinkledGeo, yellowMat, greenMat);
+  const yellowWrinkledMat = new THREE.MeshStandardMaterial({
+    color: 0xeab308,
+    emissive: 0xa16207,
+    emissiveIntensity: 0.12,
+    roughness: 0.62,
+    metalness: 0.04,
+  });
+  const greenRoundMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: 0x15803d,
+    emissiveIntensity: 0.18,
+    roughness: 0.26,
+    metalness: 0.08,
+  });
+  const greenWrinkledMat = new THREE.MeshStandardMaterial({
+    color: 0x16a34a,
+    emissive: 0x14532d,
+    emissiveIntensity: 0.14,
+    roughness: 0.64,
+    metalness: 0.04,
+  });
+  const hilumGeo = new THREE.SphereGeometry(0.036, 8, 8);
+  const hilumMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.78 });
+  const cellPadGeo = new THREE.BoxGeometry(0.56, 0.04, 0.56);
+  const petriRimGeo = new THREE.TorusGeometry(0.22, 0.016, 8, 22);
+  disposableItems.push(
+    roundGeo,
+    wrinkledGeo,
+    yellowRoundMat,
+    yellowWrinkledMat,
+    greenRoundMat,
+    greenWrinkledMat,
+    hilumGeo,
+    hilumMat,
+    cellPadGeo,
+    petriRimGeo
+  );
 
   const seedMeshes: THREE.Mesh[] = [];
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 4; col++) {
       const idx = row * 4 + col;
       const pheno = punnettPhenotypeGrid[idx];
-      const cx = -1.05 + col * 0.7;
-      const cz = -1.05 + row * 0.7;
+      const cx = -0.74 + col * 0.65;
+      const cz = -0.74 + row * 0.65;
 
-      const cellPad = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.04, 0.62),
-        tileMat
-      );
-      cellPad.position.set(cx, 0.25, cz);
+      const cellPad = new THREE.Mesh(cellPadGeo, tileMat);
+      cellPad.position.set(cx, 0.27, cz);
       apparatusGroup.add(cellPad);
+
+      const petriRim = new THREE.Mesh(petriRimGeo, brassMat);
+      petriRim.rotation.x = Math.PI / 2;
+      petriRim.position.set(cx, 0.30, cz);
+      apparatusGroup.add(petriRim);
 
       const isRound = pheno === 0 || pheno === 1;
       const isYellow = pheno === 0 || pheno === 2;
-      const seed = new THREE.Mesh(
-        isRound ? roundGeo : wrinkledGeo,
-        isYellow ? yellowMat : greenMat
-      );
-      seed.position.set(cx, 0.48, cz);
+      const seedMat = isRound
+        ? isYellow
+          ? yellowRoundMat
+          : greenRoundMat
+        : isYellow
+        ? yellowWrinkledMat
+        : greenWrinkledMat;
+      const seed = new THREE.Mesh(isRound ? roundGeo : wrinkledGeo, seedMat);
+      seed.position.set(cx, 0.49, cz);
       seed.castShadow = true;
       seed.name = isRound
         ? isYellow
-          ? '🟡 Biji Bulat-Kuning (R_Y_ · 9/16)'
-          : '🟢 Biji Bulat-Hijau (R_yy · 3/16)'
+          ? 'Biji Bulat-Kuning (R·Y· · 9/16)'
+          : 'Biji Bulat-Hijau (R·yy · 3/16)'
         : isYellow
-        ? '🟨 Biji Keriput-Kuning (rrY_ · 3/16)'
-        : '🟩 Biji Keriput-Hijau (rryy · 1/16)';
+        ? 'Biji Keriput-Kuning (rrY· · 3/16)'
+        : 'Biji Keriput-Hijau (rryy · 1/16)';
       seed.userData = boardBase.userData;
+
+      // Botanical hilum scar on side of pea seed
+      const hilum = new THREE.Mesh(hilumGeo, hilumMat);
+      hilum.scale.set(1.4, 0.7, 0.6);
+      hilum.position.set(0, 0.02, 0.178);
+      seed.add(hilum);
+
       apparatusGroup.add(seed);
       seedMeshes.push(seed);
     }
   }
 
-  // 2. Left Rotating 3D Double-Helix DNA Pedestal (x = -2.45)
-  const dnaPedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.65, 0.74, 0.18, 28),
-    darkFrameMat
-  );
-  dnaPedestal.position.set(-2.45, 0.09, 0);
+  // 2. Left Rotating 3D Double-Helix DNA Pedestal with Continuous TubeGeometry Backbones (x = -2.65)
+  const dnaPedGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.22, 32);
+  const dnaPedestal = new THREE.Mesh(dnaPedGeo, darkFrameMat);
+  dnaPedestal.position.set(-2.65, 0.11, 0);
   dnaPedestal.castShadow = true;
-  apparatusGroup.add(dnaPedestal);
+  dnaPedestal.receiveShadow = true;
+  const dnaCollarGeo = new THREE.TorusGeometry(0.67, 0.032, 10, 32);
+  const dnaCollar = new THREE.Mesh(dnaCollarGeo, brassMat);
+  dnaCollar.rotation.x = Math.PI / 2;
+  dnaCollar.position.set(-2.65, 0.22, 0);
+  const dnaGlowRingGeo = new THREE.TorusGeometry(0.46, 0.018, 8, 28);
+  const dnaGlowRingMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 1.1,
+    roughness: 0.2,
+  });
+  const dnaGlowRing = new THREE.Mesh(dnaGlowRingGeo, dnaGlowRingMat);
+  dnaGlowRing.rotation.x = Math.PI / 2;
+  dnaGlowRing.position.set(-2.65, 0.23, 0);
+  disposableItems.push(dnaPedGeo, dnaCollarGeo, dnaGlowRingGeo, dnaGlowRingMat);
+  apparatusGroup.add(dnaPedestal, dnaCollar, dnaGlowRing);
 
   const dnaHelixGroup = new THREE.Group();
-  dnaHelixGroup.position.set(-2.45, 0.25, 0);
-  dnaHelixGroup.name = '🧬 Heliks Ganda DNA Lokus R/r & Y/y';
+  dnaHelixGroup.position.set(-2.65, 0.24, 0);
+  dnaHelixGroup.name = 'Heliks Ganda DNA Lokus R/r & Y/y';
   apparatusGroup.add(dnaHelixGroup);
+
+  const dnaDragData = {
+    draggableParam: 'alleleFreqR',
+    min: 0.2,
+    max: 0.8,
+    step: 0.05,
+    label: 'Frekuensi Alel Dominan p(R)',
+  };
 
   const strandAMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     emissive: 0x0284c7,
-    emissiveIntensity: 0.4,
-    roughness: 0.22,
+    emissiveIntensity: 0.48,
+    roughness: 0.2,
+    metalness: 0.18,
   });
   const strandBMat = new THREE.MeshStandardMaterial({
     color: 0x10b981,
     emissive: 0x059669,
-    emissiveIntensity: 0.4,
-    roughness: 0.22,
+    emissiveIntensity: 0.48,
+    roughness: 0.2,
+    metalness: 0.18,
   });
-  const nodeGeo = new THREE.SphereGeometry(0.075, 12, 12);
-  const rungGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.76, 8);
-  rungGeo.rotateZ(Math.PI / 2);
-  disposableItems.push(strandAMat, strandBMat, nodeGeo, rungGeo);
+  const baseAMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.35, roughness: 0.3 });
+  const baseTMat = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.35, roughness: 0.3 });
+  const baseGMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.3 });
+  const baseCMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.35, roughness: 0.3 });
+
+  // Continuous double-helix sugar-phosphate backbone tubes
+  const HELIX_SAMPLES = 44;
+  const HELIX_HEIGHT = 2.52;
+  const HELIX_TURNS = 1.65;
+  const HELIX_RADIUS = 0.38;
+  const ptsA: THREE.Vector3[] = [];
+  const ptsB: THREE.Vector3[] = [];
+  for (let s = 0; s <= HELIX_SAMPLES; s++) {
+    const u = s / HELIX_SAMPLES;
+    const ang = u * Math.PI * 2 * HELIX_TURNS;
+    const y = 0.08 + u * HELIX_HEIGHT;
+    ptsA.push(new THREE.Vector3(Math.cos(ang) * HELIX_RADIUS, y, Math.sin(ang) * HELIX_RADIUS));
+    ptsB.push(new THREE.Vector3(Math.cos(ang + Math.PI) * HELIX_RADIUS, y, Math.sin(ang + Math.PI) * HELIX_RADIUS));
+  }
+  const backboneAGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 64, 0.038, 10, false);
+  const backboneBGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 64, 0.038, 10, false);
+  const backboneA = new THREE.Mesh(backboneAGeo, strandAMat);
+  const backboneB = new THREE.Mesh(backboneBGeo, strandBMat);
+  backboneA.userData = dnaDragData;
+  backboneB.userData = dnaDragData;
+  backboneA.castShadow = true;
+  backboneB.castShadow = true;
+  dnaHelixGroup.add(backboneA, backboneB);
+
+  const nodeGeo = new THREE.SphereGeometry(0.062, 12, 12);
+  const halfRungGeo = new THREE.CylinderGeometry(0.022, 0.022, HELIX_RADIUS - 0.04, 8);
+  halfRungGeo.rotateZ(Math.PI / 2);
+  const hBondGeo = new THREE.SphereGeometry(0.03, 8, 8);
+  disposableItems.push(
+    strandAMat,
+    strandBMat,
+    baseAMat,
+    baseTMat,
+    baseGMat,
+    baseCMat,
+    backboneAGeo,
+    backboneBGeo,
+    nodeGeo,
+    halfRungGeo,
+    hBondGeo
+  );
 
   const DNA_RUNGS = 14;
   for (let i = 0; i < DNA_RUNGS; i++) {
-    const y = 0.12 + i * 0.18;
-    const angle = i * 0.52;
+    const u = (i + 0.5) / DNA_RUNGS;
+    const y = 0.08 + u * HELIX_HEIGHT;
+    const angle = u * Math.PI * 2 * HELIX_TURNS;
     const pairGroup = new THREE.Group();
     pairGroup.position.y = y;
-    pairGroup.rotation.y = angle;
+    pairGroup.rotation.y = -angle;
 
     const nodeA = new THREE.Mesh(nodeGeo, strandAMat);
-    nodeA.position.x = -0.38;
-    nodeA.userData = {
-      draggableParam: 'alleleFreqR',
-      min: 0.2,
-      max: 0.8,
-      step: 0.05,
-      label: 'Frekuensi Alel Dominan p(R)',
-    };
+    nodeA.position.x = HELIX_RADIUS;
+    nodeA.userData = dnaDragData;
     const nodeB = new THREE.Mesh(nodeGeo, strandBMat);
-    nodeB.position.x = 0.38;
-    nodeB.userData = nodeA.userData;
-    const rung = new THREE.Mesh(rungGeo, brassMat);
-    rung.userData = nodeA.userData;
-    pairGroup.add(nodeA, nodeB, rung);
+    nodeB.position.x = -HELIX_RADIUS;
+    nodeB.userData = dnaDragData;
+
+    const isAT = i % 2 === 0;
+    const rungLeft = new THREE.Mesh(halfRungGeo, isAT ? baseAMat : baseGMat);
+    rungLeft.position.x = -HELIX_RADIUS * 0.5;
+    rungLeft.userData = dnaDragData;
+    const rungRight = new THREE.Mesh(halfRungGeo, isAT ? baseTMat : baseCMat);
+    rungRight.position.x = HELIX_RADIUS * 0.5;
+    rungRight.userData = dnaDragData;
+    const hBond = new THREE.Mesh(hBondGeo, brassMat);
+    hBond.userData = dnaDragData;
+
+    pairGroup.add(nodeA, nodeB, rungLeft, rungRight, hBond);
     dnaHelixGroup.add(pairGroup);
   }
 
-  // 3. Right 3D Phenotype Ratio Bar Columns & Chi-Square Console (x = 2.45)
-  const chartBase = new THREE.Mesh(
-    new THREE.BoxGeometry(1.42, 0.18, 2.55),
-    darkFrameMat
-  );
-  chartBase.position.set(2.45, 0.09, 0);
+  // 3. Right 3D Phenotype Ratio Bar Columns & Grounded Chi-Square Console (x = 2.28, clear of right drawer)
+  const chartBaseGeo = new THREE.BoxGeometry(1.42, 0.22, 2.62);
+  const chartBase = new THREE.Mesh(chartBaseGeo, darkFrameMat);
+  chartBase.position.set(2.28, 0.11, 0);
   chartBase.castShadow = true;
+  chartBase.receiveShadow = true;
+  disposableItems.push(chartBaseGeo);
   apparatusGroup.add(chartBase);
+
+  // Engraved 9 : 3 : 3 : 1 Ratio Legend Plate on front face of chartBase
+  if (typeof document !== 'undefined') {
+    const legCanvas = document.createElement('canvas');
+    legCanvas.width = 256;
+    legCanvas.height = 64;
+    const lCtx = legCanvas.getContext('2d');
+    if (lCtx) {
+      lCtx.fillStyle = '#0b1220';
+      lCtx.fillRect(0, 0, 256, 64);
+      lCtx.strokeStyle = '#d97706';
+      lCtx.lineWidth = 3;
+      lCtx.strokeRect(2, 2, 252, 60);
+      lCtx.fillStyle = '#f8fafc';
+      lCtx.font = 'bold 18px monospace';
+      lCtx.textAlign = 'center';
+      lCtx.textBaseline = 'middle';
+      lCtx.fillText('RASIO 9 : 3 : 3 : 1', 128, 33);
+      const legTex = new THREE.CanvasTexture(legCanvas);
+      legTex.colorSpace = THREE.SRGBColorSpace;
+      const legGeo = new THREE.PlaneGeometry(1.3, 0.17);
+      const legMat = new THREE.MeshBasicMaterial({ map: legTex });
+      disposableItems.push(legTex, legGeo, legMat);
+      const legPlate = new THREE.Mesh(legGeo, legMat);
+      legPlate.position.set(2.28, 0.11, 1.318);
+      apparatusGroup.add(legPlate);
+    }
+  }
+
+  // Grounded Chi-Square (χ²) OLED Console mounted on twin steel posts terminating cleanly beneath chassis
+  const postGeo = new THREE.CylinderGeometry(0.036, 0.042, 1.74, 12);
+  disposableItems.push(postGeo);
+  const postL = new THREE.Mesh(postGeo, steelMat);
+  postL.position.set(1.88, 1.06, -1.16);
+  const postR = new THREE.Mesh(postGeo, steelMat);
+  postR.position.set(2.68, 1.06, -1.16);
+  apparatusGroup.add(postL, postR);
+
+  const chiConsoleGroup = new THREE.Group();
+  chiConsoleGroup.position.set(2.28, 2.28, -1.1);
+  chiConsoleGroup.rotation.y = -0.16;
+  chiConsoleGroup.rotation.x = 0.06;
+  const chiBezelGeo = new THREE.BoxGeometry(1.48, 0.78, 0.16);
+  const chiBezel = new THREE.Mesh(chiBezelGeo, darkFrameMat);
+  chiBezel.castShadow = true;
+  const chiTrimGeo = new THREE.BoxGeometry(1.52, 0.05, 0.18);
+  const chiTrimTop = new THREE.Mesh(chiTrimGeo, brassMat);
+  chiTrimTop.position.y = 0.4;
+  disposableItems.push(chiBezelGeo, chiTrimGeo);
+  chiConsoleGroup.add(chiBezel, chiTrimTop);
 
   const chiScreenTex = createInstrumentPanelTexture({
     title: 'CHI-SQUARE (χ²) TEST',
-    primaryText: 'χ² = 0.42 · N=160',
-    secondaryText: '9:3:3:1 · H₀ DITERIMA',
+    primaryText: 'χ² = 0.04',
+    secondaryText: 'N=160 · H₀ DITERIMA',
     accentHex: '#10b981',
   });
   if (chiScreenTex) disposableItems.push(chiScreenTex);
-  const chiScreenMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.28, 0.56),
-    new THREE.MeshBasicMaterial({ map: chiScreenTex })
-  );
-  chiScreenMesh.position.set(2.45, 2.38, 0);
-  chiScreenMesh.rotation.y = -0.35;
-  apparatusGroup.add(chiScreenMesh);
+  const chiScreenGeo = new THREE.PlaneGeometry(1.34, 0.64);
+  const chiScreenMat = new THREE.MeshBasicMaterial({ map: chiScreenTex });
+  disposableItems.push(chiScreenGeo, chiScreenMat);
+  const chiScreenMesh = new THREE.Mesh(chiScreenGeo, chiScreenMat);
+  chiScreenMesh.position.set(0, 0, 0.086);
+  chiConsoleGroup.add(chiScreenMesh);
+  apparatusGroup.add(chiConsoleGroup);
 
   const barColors = [0xfacc15, 0x22c55e, 0xeab308, 0x15803d];
+  const barFootGeo = new THREE.CylinderGeometry(0.24, 0.27, 0.05, 16);
+  disposableItems.push(barFootGeo);
   const phenoBars: THREE.Mesh[] = [];
   for (let i = 0; i < 4; i++) {
-    const barGeo = new THREE.BoxGeometry(0.32, 1.0, 0.32);
+    const bz = -0.68 + i * 0.54;
+    const foot = new THREE.Mesh(barFootGeo, brassMat);
+    foot.position.set(2.28, 0.24, bz);
+    apparatusGroup.add(foot);
+
+    const barGeo = new THREE.BoxGeometry(0.34, 1.0, 0.34);
     barGeo.translate(0, 0.5, 0);
     const barMat = new THREE.MeshStandardMaterial({
       color: barColors[i],
       emissive: barColors[i],
       emissiveIntensity: 0.25,
-      roughness: 0.25,
+      roughness: 0.24,
+      metalness: 0.12,
     });
     disposableItems.push(barGeo, barMat);
     const bar = new THREE.Mesh(barGeo, barMat);
-    bar.position.set(2.45, 0.18, -0.82 + i * 0.55);
+    bar.position.set(2.28, 0.26, bz);
     bar.castShadow = true;
     apparatusGroup.add(bar);
     phenoBars.push(bar);
@@ -1791,12 +2328,12 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
         dominantAlleleFreqY: alleleFreqY,
       });
 
-      dnaHelixGroup.rotation.y = t * 0.75;
+      dnaHelixGroup.rotation.y = t * 0.72;
 
-      // Subtle floating hover pulse on the 16 Punnett seeds
+      // Subtle floating hover pulse on the 16 Punnett seeds inside their brass petri wells
       for (let i = 0; i < seedMeshes.length; i++) {
-        seedMeshes[i].position.y = 0.48 + Math.sin(t * 2.2 + i * 0.45) * 0.035;
-        seedMeshes[i].rotation.y = t * 0.4 + i * 0.3;
+        seedMeshes[i].position.y = 0.49 + Math.sin(t * 2.2 + i * 0.45) * 0.025;
+        seedMeshes[i].rotation.y = t * 0.45 + i * 0.3;
       }
 
       // Scale 4 phenotype bars according to observed counts relative to sampleSizeN
@@ -1808,7 +2345,7 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
       ];
       const maxCount = Math.max(1, sampleSizeN * 0.62);
       for (let i = 0; i < 4; i++) {
-        const targetH = Math.max(0.14, (counts[i] / maxCount) * 1.75);
+        const targetH = Math.max(0.14, (counts[i] / maxCount) * 1.68);
         phenoBars[i].scale.y = THREE.MathUtils.lerp(phenoBars[i].scale.y, targetH, 0.2);
       }
 
@@ -1817,8 +2354,8 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
         lastChiKey = chiKey;
         updateInstrumentPanelTexture(chiScreenTex, {
           title: 'CHI-SQUARE (χ²) TEST',
-          primaryText: `χ² = ${metrics.chiSquareValue.toFixed(2)} (N=${Math.round(sampleSizeN)})`,
-          secondaryText: `${metrics.observedRoundYellow}:${metrics.observedRoundGreen}:${metrics.observedWrinkledYellow}:${metrics.observedWrinkledGreen} · ${
+          primaryText: `χ² = ${metrics.chiSquareValue.toFixed(2)}`,
+          secondaryText: `N=${Math.round(sampleSizeN)} · ${
             metrics.mendelHypothesisAccepted ? 'H₀ DITERIMA' : 'H₀ DITOLAK'
           }`,
           accentHex: metrics.mendelHypothesisAccepted ? '#10b981' : '#f43f5e',
@@ -1826,9 +2363,9 @@ export function buildMendelGeneticsRig(ctx: BiologyRigSharedContext): BiologyRig
       }
 
       if (!showConceptLabels) return emptyAnchors;
-      worldPosA.set(-2.45, 2.85, 0).applyMatrix4(apparatusGroup.matrixWorld);
-      worldPosB.set(0, 1.1, 0).applyMatrix4(apparatusGroup.matrixWorld);
-      worldPosC.set(2.45, 2.85, 0).applyMatrix4(apparatusGroup.matrixWorld);
+      worldPosA.set(-2.65, 2.95, 0).applyMatrix4(apparatusGroup.matrixWorld);
+      worldPosB.set(0, 1.15, 0).applyMatrix4(apparatusGroup.matrixWorld);
+      worldPosC.set(2.28, 2.95, -0.8).applyMatrix4(apparatusGroup.matrixWorld);
 
       anchors.c1!.text = `Lokus Gen p(R)=${alleleFreqR.toFixed(2)} · q(Y)=${alleleFreqY.toFixed(2)}`;
       anchors.c2!.text = `Kisi Punnett F₂: ${metrics.observedRoundYellow} : ${metrics.observedRoundGreen} : ${metrics.observedWrinkledYellow} : ${metrics.observedWrinkledGreen}`;
@@ -2198,5 +2735,393 @@ export function buildDnaPcrRig(ctx: BiologyRigSharedContext): BiologyRigHandle {
     },
   };
 }
+
+export function buildMicrobiologyAntibioticRig(
+  ctx: BiologyRigSharedContext
+): BiologyRigHandle {
+  const { apparatusGroup } = ctx;
+  const disposableItems: Array<{ dispose: () => void }> = [];
+
+  // 1. Backlit Digital Colony Counter Stage (grounded at y = 0, centered nicely between drawers)
+  const dishCenterX = -0.82;
+  const dishCenterZ = 0.12;
+  const dishRadius = 1.52; // Represents 90 mm standard Petri dish
+  const mmToScene = dishRadius / 45.0;
+
+  const counterShadow = createContactShadowPlane(4.4, 4.4, 0.34);
+  counterShadow.position.set(dishCenterX, 0.008, dishCenterZ);
+  apparatusGroup.add(counterShadow);
+
+  const chassisMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    metalness: 0.58,
+    roughness: 0.34,
+  });
+  const brushedMetalMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    metalness: 0.86,
+    roughness: 0.22,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    metalness: 0.82,
+    roughness: 0.24,
+  });
+  disposableItems.push(chassisMat, brushedMetalMat, brassMat);
+
+  const basePlinthGeo = new THREE.CylinderGeometry(1.98, 2.12, 0.22, 48);
+  const basePlinth = new THREE.Mesh(basePlinthGeo, chassisMat);
+  basePlinth.position.set(dishCenterX, 0.11, dishCenterZ);
+  basePlinth.castShadow = true;
+  basePlinth.receiveShadow = true;
+  basePlinth.name = 'Meja Penghitung Koloni Berpenerangan (Colony Counter)';
+  disposableItems.push(basePlinthGeo);
+  apparatusGroup.add(basePlinth);
+
+  const stageRingGeo = new THREE.TorusGeometry(1.74, 0.045, 14, 48);
+  const stageRing = new THREE.Mesh(stageRingGeo, brushedMetalMat);
+  stageRing.rotation.x = Math.PI / 2;
+  stageRing.position.set(dishCenterX, 0.23, dishCenterZ);
+  disposableItems.push(stageRingGeo);
+  apparatusGroup.add(stageRing);
+
+  const backlightGeo = new THREE.CylinderGeometry(1.66, 1.66, 0.025, 44);
+  const backlightMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 0.32,
+    roughness: 0.25,
+  });
+  const backlightDisc = new THREE.Mesh(backlightGeo, backlightMat);
+  backlightDisc.position.set(dishCenterX, 0.228, dishCenterZ);
+  disposableItems.push(backlightGeo, backlightMat);
+  apparatusGroup.add(backlightDisc);
+
+  // 2. 90 mm Borosilicate Petri Dish & Mueller-Hinton Agar Gel
+  const agarGeo = new THREE.CylinderGeometry(dishRadius - 0.04, dishRadius - 0.04, 0.14, 48);
+  const agarMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf6d48b,
+    roughness: 0.18,
+    metalness: 0.02,
+    transmission: 0.22,
+    transparent: true,
+    opacity: 0.92,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+  });
+  const agarSlab = new THREE.Mesh(agarGeo, agarMat);
+  agarSlab.position.set(dishCenterX, 0.31, dishCenterZ);
+  agarSlab.receiveShadow = true;
+  agarSlab.name = 'Media Agar Mueller–Hinton (Cawan Petri 90 mm)';
+  disposableItems.push(agarGeo, agarMat);
+  apparatusGroup.add(agarSlab);
+
+  const dishWallGeo = new THREE.CylinderGeometry(dishRadius, dishRadius, 0.34, 48, 1, true);
+  const dishWallMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe0f2fe,
+    roughness: 0.08,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.34,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const dishWall = new THREE.Mesh(dishWallGeo, dishWallMat);
+  dishWall.position.set(dishCenterX, 0.41, dishCenterZ);
+  dishWall.name = 'Dinding Kaca Borosilikat Cawan Petri';
+  disposableItems.push(dishWallGeo, dishWallMat);
+  apparatusGroup.add(dishWall);
+
+  const dishRimGeo = new THREE.TorusGeometry(dishRadius, 0.022, 12, 48);
+  const dishRim = new THREE.Mesh(dishRimGeo, dishWallMat);
+  dishRim.rotation.x = Math.PI / 2;
+  dishRim.position.set(dishCenterX, 0.58, dishCenterZ);
+  disposableItems.push(dishRimGeo);
+  apparatusGroup.add(dishRim);
+
+  // 3. Central 6 mm Antibiotic Filter Paper Disc (draggable -> antibioticDoseUg)
+  const agarSurfaceY = 0.382;
+  const discGeo = new THREE.CylinderGeometry(3.5 * mmToScene, 3.5 * mmToScene, 0.032, 24);
+  const discMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 0.18,
+    roughness: 0.65,
+  });
+  const antibioticDisc = new THREE.Mesh(discGeo, discMat);
+  antibioticDisc.position.set(dishCenterX, agarSurfaceY + 0.016, dishCenterZ);
+  antibioticDisc.castShadow = true;
+  antibioticDisc.name = 'Cakram Kertas Antibiotik (6 mm Kirby–Bauer)';
+  antibioticDisc.userData = {
+    draggableParam: 'antibioticDoseUg',
+    min: 0,
+    max: 100,
+    step: 5,
+    label: 'Dosis Antibiotik (µg)',
+    hoverColor: 0x38bdf8,
+  };
+  disposableItems.push(discGeo, discMat);
+  apparatusGroup.add(antibioticDisc);
+
+  // 4. Kirby-Bauer Zone of Inhibition Glowing Ring + Subtle Clear Halo Disc
+  const zoneHaloGeo = new THREE.CircleGeometry(1.0, 48);
+  const zoneHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.16,
+    depthWrite: false,
+  });
+  const zoneHaloDisc = new THREE.Mesh(zoneHaloGeo, zoneHaloMat);
+  zoneHaloDisc.rotation.x = -Math.PI / 2;
+  zoneHaloDisc.position.set(dishCenterX, agarSurfaceY + 0.004, dishCenterZ);
+  disposableItems.push(zoneHaloGeo, zoneHaloMat);
+  apparatusGroup.add(zoneHaloDisc);
+
+  const zoneRingGeo = new THREE.TorusGeometry(1.0, 0.018, 12, 64);
+  const zoneRingMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 1.2,
+    roughness: 0.2,
+  });
+  const zoneRing = new THREE.Mesh(zoneRingGeo, zoneRingMat);
+  zoneRing.rotation.x = Math.PI / 2;
+  zoneRing.position.set(dishCenterX, agarSurfaceY + 0.012, dishCenterZ);
+  zoneRing.name = 'Batas Zona Hambat Bening (Kirby–Bauer)';
+  disposableItems.push(zoneRingGeo, zoneRingMat);
+  apparatusGroup.add(zoneRing);
+
+  // 5. Bacterial Lawn Colonies (240 golden-cream colonies in deterministic phyllotaxis spiral)
+  const COLONY_COUNT = 240;
+  const colonyGeo = new THREE.SphereGeometry(0.052, 10, 8);
+  colonyGeo.scale(1.0, 0.42, 1.0);
+  const colonyMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xca8a04,
+    emissiveIntensity: 0.22,
+    roughness: 0.36,
+    metalness: 0.04,
+  });
+  disposableItems.push(colonyGeo, colonyMat);
+  const colonyMesh = new THREE.InstancedMesh(colonyGeo, colonyMat, COLONY_COUNT);
+  colonyMesh.castShadow = false;
+  colonyMesh.receiveShadow = true;
+  colonyMesh.name = 'Koloni Bakteri pada Permukaan Agar';
+  apparatusGroup.add(colonyMesh);
+
+  const colonyRadiiMm = new Float32Array(COLONY_COUNT);
+  const colonyAngles = new Float32Array(COLONY_COUNT);
+  const colonyBaseScales = new Float32Array(COLONY_COUNT);
+  const goldenAngle = 2.399963229728653;
+  for (let i = 0; i < COLONY_COUNT; i++) {
+    const frac = (i + 0.5) / COLONY_COUNT;
+    const rMm = 3.8 + Math.sqrt(frac) * 37.8; // 3.8 mm to 41.6 mm across 90 mm dish
+    colonyRadiiMm[i] = rMm;
+    colonyAngles[i] = i * goldenAngle;
+    colonyBaseScales[i] = 0.72 + ((i * 37) % 100) / 160;
+  }
+
+  // 6. Sliding Brass Digital Vernier Caliper Measuring Zone Diameter
+  const caliperRailGeo = new THREE.BoxGeometry(3.55, 0.055, 0.14);
+  const caliperRail = new THREE.Mesh(caliperRailGeo, brushedMetalMat);
+  caliperRail.position.set(dishCenterX, 0.74, dishCenterZ - 0.85);
+  caliperRail.castShadow = true;
+  disposableItems.push(caliperRailGeo);
+  apparatusGroup.add(caliperRail);
+
+  const jawGeo = new THREE.BoxGeometry(0.06, 0.36, 0.08);
+  const leftJaw = new THREE.Mesh(jawGeo, brassMat);
+  const rightJaw = new THREE.Mesh(jawGeo, brassMat);
+  leftJaw.position.set(dishCenterX - 0.5, 0.57, dishCenterZ - 0.85);
+  rightJaw.position.set(dishCenterX + 0.5, 0.57, dishCenterZ - 0.85);
+  leftJaw.name = 'Rahang Jangka Sorong Digital (Kiri)';
+  rightJaw.name = 'Rahang Jangka Sorong Digital (Kanan)';
+  disposableItems.push(jawGeo);
+  apparatusGroup.add(leftJaw, rightJaw);
+
+  // Caliper support posts anchored behind Petri dish
+  const postGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.74, 14);
+  [-1.72, 1.72].forEach((ox) => {
+    const post = new THREE.Mesh(postGeo, chassisMat);
+    post.position.set(dishCenterX + ox, 0.37, dishCenterZ - 0.85);
+    post.castShadow = true;
+    apparatusGroup.add(post);
+  });
+  disposableItems.push(postGeo);
+
+  // 7. Incubator Thermostat & Live CLSI OLED Readout Console (right side, centered cleanly in viewport)
+  const consoleGroup = new THREE.Group();
+  consoleGroup.position.set(1.78, 0, -0.58);
+  consoleGroup.rotation.y = -0.32;
+  apparatusGroup.add(consoleGroup);
+
+  const consoleBodyGeo = new THREE.BoxGeometry(2.15, 1.55, 0.88);
+  const consoleBody = new THREE.Mesh(consoleBodyGeo, chassisMat);
+  consoleBody.position.set(0, 0.775, 0);
+  consoleBody.castShadow = true;
+  consoleBody.receiveShadow = true;
+  consoleBody.name = 'Inkubator & Konsol Uji CLSI Kirby–Bauer';
+  disposableItems.push(consoleBodyGeo);
+  consoleGroup.add(consoleBody);
+
+  // Draggable incubator temperature knob
+  const knobGeo = new THREE.CylinderGeometry(0.18, 0.2, 0.16, 20);
+  const tempKnob = new THREE.Mesh(knobGeo, brassMat);
+  tempKnob.rotation.x = Math.PI / 2;
+  tempKnob.position.set(0.68, 0.3, 0.48);
+  tempKnob.name = 'Kenop Suhu Inkubator (°C)';
+  tempKnob.userData = {
+    draggableParam: 'incubationTempC',
+    min: 15,
+    max: 55,
+    step: 1,
+    label: 'Suhu Inkubasi (°C)',
+    hoverColor: 0xf59e0b,
+  };
+  disposableItems.push(knobGeo);
+  consoleGroup.add(tempKnob);
+
+  // Status indicator LED on console
+  const ledGeo = new THREE.SphereGeometry(0.065, 14, 14);
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: 0x22c55e,
+    emissiveIntensity: 1.5,
+  });
+  const statusLed = new THREE.Mesh(ledGeo, ledMat);
+  statusLed.position.set(-0.72, 0.3, 0.45);
+  disposableItems.push(ledGeo, ledMat);
+  consoleGroup.add(statusLed);
+
+  const oledTex = createInstrumentPanelTexture({
+    title: 'KIRBY-BAUER CLSI',
+    primaryText: 'Zona: 22.0 mm · Sensitif (S)',
+    secondaryText: 'N=420 jt CFU · T=37°C · 18 jam',
+    accentHex: '#22c55e',
+  });
+  if (oledTex) disposableItems.push(oledTex);
+  const oledGeo = new THREE.PlaneGeometry(1.9, 0.78);
+  const oledMat = new THREE.MeshBasicMaterial({ map: oledTex ?? undefined });
+  const oledScreen = new THREE.Mesh(oledGeo, oledMat);
+  oledScreen.position.set(0, 1.04, 0.452);
+  oledScreen.userData = antibioticDisc.userData;
+  disposableItems.push(oledGeo, oledMat);
+  consoleGroup.add(oledScreen);
+
+  const dummy = new THREE.Object3D();
+  const worldPosA = new THREE.Vector3();
+  const worldPosB = new THREE.Vector3();
+  const worldPosC = new THREE.Vector3();
+  const anchors: BiologyConceptAnchors = {
+    c1: { pos: worldPosA, text: '' },
+    c2: { pos: worldPosB, text: '' },
+    c3: { pos: worldPosC, text: '' },
+  };
+  const emptyAnchors: BiologyConceptAnchors = {};
+  let lastOledKey = '';
+  let lastColonyKey = '';
+
+  return {
+    update: (t, curParams, _isLite, showConceptLabels) => {
+      const doseUg = curParams.antibioticDoseUg ?? 30;
+      const tempC = curParams.incubationTempC ?? 37;
+      const hours = curParams.incubationHours ?? 18;
+      const mic = curParams.bacterialResistanceFactor ?? 2.0;
+
+      const metrics = calculateMicrobiologyAntibiotic({
+        antibioticDoseUg: doseUg,
+        incubationTempC: tempC,
+        incubationHours: hours,
+        bacterialResistanceFactor: mic,
+      });
+
+      const clearRadiusMm = metrics.inhibitionZoneMm * 0.5;
+      const clearRadiusScene = Math.max(0.14, Math.min(dishRadius - 0.12, clearRadiusMm * mmToScene));
+
+      // Update Kirby-Bauer clear zone ring, halo, and sliding vernier jaws
+      zoneRing.scale.set(clearRadiusScene, clearRadiusScene, 1);
+      zoneHaloDisc.scale.set(clearRadiusScene, clearRadiusScene, 1);
+      leftJaw.position.x = THREE.MathUtils.lerp(leftJaw.position.x, dishCenterX - clearRadiusScene, 0.25);
+      rightJaw.position.x = THREE.MathUtils.lerp(rightJaw.position.x, dishCenterX + clearRadiusScene, 0.25);
+
+      const clsiHex =
+        metrics.clsiCode === 3 ? 0x22c55e : metrics.clsiCode === 2 ? 0xf59e0b : 0xf43f5e;
+      zoneRingMat.color.setHex(clsiHex);
+      zoneRingMat.emissive.setHex(clsiHex);
+      zoneHaloMat.color.setHex(clsiHex);
+      zoneRingMat.emissiveIntensity = 0.95 + Math.sin(t * 2.8) * 0.25;
+      ledMat.color.setHex(clsiHex);
+      ledMat.emissive.setHex(clsiHex);
+
+      // Rotate thermostat knob according to incubation temperature
+      tempKnob.rotation.y = ((tempC - 15) / 40) * Math.PI * 1.4 - 0.7;
+      // Subtle disc glow proportional to antibiotic dose
+      discMat.emissiveIntensity = 0.08 + (doseUg / 100) * 0.45;
+
+      // Update 240 instanced bacterial colonies only when params change
+      const colonyKey = `${doseUg.toFixed(1)}_${tempC.toFixed(1)}_${hours.toFixed(1)}_${mic.toFixed(2)}`;
+      if (colonyKey !== lastColonyKey) {
+        lastColonyKey = colonyKey;
+        const densityScale = Math.max(0.18, Math.min(1.22, Math.pow(metrics.bacterialPopMillions / 650, 0.45)));
+        for (let i = 0; i < COLONY_COUNT; i++) {
+          const rMm = colonyRadiiMm[i];
+          const angle = colonyAngles[i];
+          const edgeDelta = rMm - clearRadiusMm;
+          if (edgeDelta <= -0.35) {
+            dummy.scale.setScalar(0.0001);
+          } else {
+            const borderRamp = Math.min(1.0, Math.max(0.15, (edgeDelta + 0.35) / 2.2));
+            const s = colonyBaseScales[i] * densityScale * borderRamp;
+            dummy.scale.set(s, s, s);
+          }
+          const rScene = rMm * mmToScene;
+          dummy.position.set(
+            dishCenterX + Math.cos(angle) * rScene,
+            agarSurfaceY + 0.012,
+            dishCenterZ + Math.sin(angle) * rScene
+          );
+          dummy.rotation.set(0, angle, 0);
+          dummy.updateMatrix();
+          colonyMesh.setMatrixAt(i, dummy.matrix);
+        }
+        colonyMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Update OLED readout screen
+      const oledKey = `${metrics.inhibitionZoneMm.toFixed(1)}_${metrics.bacterialPopMillions.toFixed(0)}_${Math.round(tempC)}_${Math.round(hours)}`;
+      if (oledKey !== lastOledKey) {
+        lastOledKey = oledKey;
+        const shortClsi = metrics.clsiCode === 3 ? 'Sensitif' : metrics.clsiCode === 2 ? 'Intermed' : 'Resisten';
+        updateInstrumentPanelTexture(oledTex, {
+          title: 'KIRBY-BAUER CLSI',
+          primaryText: `${metrics.inhibitionZoneMm.toFixed(1)}mm · ${shortClsi}`,
+          secondaryText: `N=${metrics.bacterialPopMillions.toFixed(0)} jt · ${Math.round(tempC)}°C · ${Math.round(hours)}j`,
+          accentHex:
+            metrics.clsiCode === 3 ? '#22c55e' : metrics.clsiCode === 2 ? '#f59e0b' : '#f43f5e',
+        });
+      }
+
+      if (!showConceptLabels) return emptyAnchors;
+      worldPosA
+        .set(dishCenterX + clearRadiusScene * 0.72, agarSurfaceY + 0.34, dishCenterZ + clearRadiusScene * 0.45)
+        .applyMatrix4(apparatusGroup.matrixWorld);
+      worldPosB
+        .set(dishCenterX, agarSurfaceY + 0.42, dishCenterZ)
+        .applyMatrix4(apparatusGroup.matrixWorld);
+      worldPosC
+        .set(1.78, 1.78, -0.58)
+        .applyMatrix4(apparatusGroup.matrixWorld);
+
+      anchors.c1!.text = `Zona Hambat: ${metrics.inhibitionZoneMm.toFixed(1)} mm (${metrics.clsiStatus})`;
+      anchors.c2!.text = `Cakram ${Math.round(doseUg)} µg · MIC ${mic.toFixed(1)}×`;
+      anchors.c3!.text = `Koloni: ${metrics.bacterialPopMillions.toFixed(0)} jt CFU/mL · r = ${metrics.effectiveGrowthRatePerHr.toFixed(2)}/jam`;
+      return anchors;
+    },
+    dispose: () => {
+      disposableItems.forEach((d) => d.dispose());
+    },
+  };
+}
+
 
 

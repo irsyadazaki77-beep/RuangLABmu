@@ -172,6 +172,12 @@ export const UserAuthModal: React.FC<UserAuthModalProps> = ({
 
   const handleLogout = () => {
     labSound.playClick(460);
+    if (token) {
+      void fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
     clearAuth();
     setUserRole('siswa');
     setSuccessMsg('Sesi terautentikasi telah ditutup.');

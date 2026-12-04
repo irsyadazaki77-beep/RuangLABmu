@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
-  Play,
   Square,
   Sparkles,
   Sliders,
@@ -192,31 +191,29 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
   return (
     <div
       data-testid="lab-preset-sweep-bar"
-      className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] p-3 space-y-2.5"
+      className="rounded-lg bg-[var(--comfort-surface-subtle)]/75 p-2.5 space-y-2"
     >
-      {/* Collapsible Scenario Presets with Standard vs Extreme Filter */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              labSound.playClick(600);
-              setPresetsExpanded((prev) => !prev);
-            }}
-            aria-expanded={presetsExpanded}
-            className="flex-1 flex items-center justify-between text-2xs font-bold text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer py-0.5"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Sliders className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Skenario &amp; Fenomena ({presets.length})</span>
-            </span>
-            {presetsExpanded ? (
-              <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            )}
-          </button>
+      {/* Compact Row 1: Skenario Toggle + Pin Baseline + Auto-Sweep */}
+      <div className="flex items-center justify-between gap-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            labSound.playClick(600);
+            setPresetsExpanded((prev) => !prev);
+          }}
+          aria-expanded={presetsExpanded}
+          className="flex items-center gap-1.5 text-2xs font-semibold text-[var(--comfort-text)] hover:text-[var(--comfort-accent)] cursor-pointer py-0.5 min-w-0 truncate"
+        >
+          <Sliders className="w-3 h-3 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+          <span className="truncate">Skenario ({presets.length})</span>
+          {presetsExpanded ? (
+            <ChevronUp className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />
+          )}
+        </button>
 
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             data-testid="pin-baseline-btn"
@@ -226,133 +223,157 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
                 ? 'Lepas sematan kondisi baseline'
                 : 'Sematkan kondisi parameter saat ini sebagai Baseline pembanding'
             }
-            className={`px-2 py-1 rounded-lg border text-2xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-1.5 py-1 rounded-md text-2xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               pinnedBaseline
-                ? 'border-[var(--comfort-accent)] bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)]'
-                : 'border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface)]'
             }`}
           >
             {pinnedBaseline ? (
               <>
                 <PinOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Lepas Baseline</span>
+                <span>Lepas</span>
               </>
             ) : (
               <>
                 <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Pin Baseline</span>
+                <span>Pin</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="auto-sweep-5pt-btn"
+            onClick={handleStartSweep}
+            title={`Auto-Sweep: otomatis ukur ${sweepSteps.length} variasi ${sweepSteps[0]?.paramLabel || 'variabel bebas'} ke tabel regresi`}
+            className={`px-2 py-1 rounded-md text-2xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isSweeping
+                ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                : 'comfort-btn-primary'
+            }`}
+          >
+            {isSweeping ? (
+              <>
+                <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                <span className="tabular-nums">{sweepProgress}/{sweepSteps.length}</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                <span>Sweep {sweepSteps.length}x</span>
               </>
             )}
           </button>
         </div>
-
-        {presetsExpanded && (
-          <>
-            {/* Segmented Filter: Semua | Standar | Fenomena Ekstrem */}
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)]">
-              <button
-                type="button"
-                data-testid="preset-filter-all"
-                onClick={() => {
-                  labSound.playClick(580);
-                  setPresetCategoryFilter('all');
-                }}
-                className={`flex-1 py-1 px-2 rounded-md text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  presetCategoryFilter === 'all'
-                    ? 'bg-[var(--comfort-accent)] text-white'
-                    : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                }`}
-              >
-                Semua ({presets.length})
-              </button>
-              <button
-                type="button"
-                data-testid="preset-filter-standard"
-                onClick={() => {
-                  labSound.playClick(600);
-                  setPresetCategoryFilter('standard');
-                }}
-                className={`flex-1 py-1 px-2 rounded-md text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  presetCategoryFilter === 'standard'
-                    ? 'bg-[var(--comfort-accent)] text-white'
-                    : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                }`}
-              >
-                Standar
-              </button>
-              <button
-                type="button"
-                data-testid="preset-filter-extreme"
-                onClick={() => {
-                  labSound.playClick(640);
-                  setPresetCategoryFilter('extreme');
-                }}
-                className={`flex-1 py-1 px-2 rounded-md text-2xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-                  presetCategoryFilter === 'extreme'
-                    ? 'bg-amber-600 text-white'
-                    : 'text-amber-700 dark:text-amber-300 hover:bg-amber-500/10'
-                }`}
-              >
-                <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Ekstrem</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-1.5 pt-0.5">
-              {filteredPresets.map((preset) => {
-                const isActive = activePresetId === preset.id;
-                const isExtreme = preset.category === 'extreme';
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    data-testid={`scenario-preset-${preset.id}`}
-                    onClick={() => {
-                      labSound.playClick(620);
-                      setActivePresetId(preset.id);
-                      onApplyPreset(preset);
-                    }}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
-                      isActive
-                        ? accentClasses.active
-                        : 'bg-[var(--comfort-surface)] border-[var(--comfort-border)] hover:border-sky-500/40 text-[var(--comfort-text)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-semibold leading-tight truncate">
-                        {preset.label}
-                      </span>
-                      {isExtreme && (
-                        <span className="text-2xs font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
-                          ▲ EKSTREM
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-2xs font-mono text-[var(--comfort-text-muted)] mt-0.5 truncate tabular-nums">
-                      {preset.summary}
-                    </div>
-                    {isActive && preset.phenomenonNote && (
-                      <div className="mt-1.5 pt-1.5 border-t border-[var(--comfort-border)] text-2xs text-[var(--comfort-text)] leading-snug">
-                        {preset.phenomenonNote}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
       </div>
+
+      {/* Expandable Scenario Presets */}
+      {presetsExpanded && (
+        <div className="space-y-2 pt-1 border-t border-[var(--comfort-border)]/70">
+          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)]">
+            <button
+              type="button"
+              data-testid="preset-filter-all"
+              onClick={() => {
+                labSound.playClick(580);
+                setPresetCategoryFilter('all');
+              }}
+              className={`flex-1 py-1 px-2 rounded-md text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                presetCategoryFilter === 'all'
+                  ? 'comfort-tab-active'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+              }`}
+            >
+              Semua ({presets.length})
+            </button>
+            <button
+              type="button"
+              data-testid="preset-filter-standard"
+              onClick={() => {
+                labSound.playClick(600);
+                setPresetCategoryFilter('standard');
+              }}
+              className={`flex-1 py-1 px-2 rounded-md text-2xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                presetCategoryFilter === 'standard'
+                  ? 'comfort-tab-active'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+              }`}
+            >
+              Standar
+            </button>
+            <button
+              type="button"
+              data-testid="preset-filter-extreme"
+              onClick={() => {
+                labSound.playClick(640);
+                setPresetCategoryFilter('extreme');
+              }}
+              className={`flex-1 py-1 px-2 rounded-md text-2xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                presetCategoryFilter === 'extreme'
+                  ? 'bg-amber-600 text-white'
+                  : 'text-amber-700 dark:text-amber-300 hover:bg-amber-500/10'
+              }`}
+            >
+              <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Ekstrem</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-1.5">
+            {filteredPresets.map((preset) => {
+              const isActive = activePresetId === preset.id;
+              const isExtreme = preset.category === 'extreme';
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`scenario-preset-${preset.id}`}
+                  onClick={() => {
+                    labSound.playClick(620);
+                    setActivePresetId(preset.id);
+                    onApplyPreset(preset);
+                  }}
+                  className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                    isActive
+                      ? accentClasses.active
+                      : 'bg-[var(--comfort-surface)] border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] text-[var(--comfort-text)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-semibold leading-tight truncate">
+                      {preset.label}
+                    </span>
+                    {isExtreme && (
+                      <span className="text-2xs font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                        EKSTREM
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-2xs font-mono text-[var(--comfort-text-muted)] mt-0.5 truncate tabular-nums">
+                    {preset.summary}
+                  </div>
+                  {isActive && preset.phenomenonNote && (
+                    <div className="mt-1.5 pt-1.5 border-t border-[var(--comfort-border)] text-2xs text-[var(--comfort-text)] leading-snug">
+                      {preset.phenomenonNote}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Live Baseline vs Active Experiment Delta Card */}
       {pinnedBaseline && (
         <div
           data-testid="baseline-comparison-card"
-          className="rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface)] p-2.5 space-y-2 text-2xs"
+          className="rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface)] p-2.5 space-y-1.5 text-2xs"
         >
           <div className="flex items-center justify-between gap-2 border-b border-[var(--comfort-border)] pb-1.5">
-            <div className="font-bold text-[var(--comfort-text)] truncate">
-              Komparasi Baseline: <span className="text-[var(--comfort-accent)]">{pinnedPresetLabel}</span>
+            <div className="font-semibold text-[var(--comfort-text)] truncate">
+              Baseline: <span className="text-[var(--comfort-accent)]">{pinnedPresetLabel}</span>
             </div>
             <button
               type="button"
@@ -369,10 +390,7 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
           {baselineDeltas.length > 0 ? (
             <div className="space-y-1 font-mono tabular-nums">
               {baselineDeltas.map((item) => (
-                <div
-                  key={item.key}
-                  className="flex items-center justify-between gap-2 text-2xs"
-                >
+                <div key={item.key} className="flex items-center justify-between gap-2 text-2xs">
                   <span className="font-sans text-[var(--comfort-text-muted)] truncate">
                     {item.label}:
                   </span>
@@ -382,7 +400,7 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
                       {item.unit ? ` ${item.unit}` : ''}
                     </span>
                     <span
-                      className={`font-bold ${
+                      className={`font-semibold ${
                         item.direction === 'up'
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : item.direction === 'down'
@@ -391,10 +409,10 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
                       }`}
                     >
                       {item.direction === 'up'
-                        ? `▲ +${item.deltaValue}`
+                        ? `+${item.deltaValue}`
                         : item.direction === 'down'
-                        ? `▼ ${item.deltaValue}`
-                        : '● 0'}
+                        ? `${item.deltaValue}`
+                        : '0'}
                     </span>
                   </div>
                 </div>
@@ -402,65 +420,33 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
             </div>
           ) : (
             <p className="text-[var(--comfort-text-muted)] leading-snug">
-              Geser slider variabel atau pilih preset lain untuk melihat selisih (Δ) terhadap kondisi baseline.
+              Geser slider untuk melihat selisih terhadap baseline.
             </p>
           )}
         </div>
       )}
 
-      {/* 5-Point Auto-Sweep Data Acquisition */}
-      <div className="pt-2 border-t border-[var(--comfort-border)] space-y-2">
-        <button
-          type="button"
-          data-testid="auto-sweep-5pt-btn"
-          onClick={handleStartSweep}
-          className={`w-full px-3 py-2 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap ${
-            isSweeping ? 'bg-rose-600 hover:bg-rose-500' : accentClasses.btn
-          }`}
-        >
-          {isSweeping ? (
-            <>
-              <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              <span>Hentikan Sweep ({sweepProgress}/{sweepSteps.length})</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Auto-Sweep {sweepSteps.length} Titik Data</span>
-              <Play className="w-3 h-3 fill-current ml-0.5" aria-hidden="true" />
-            </>
-          )}
-        </button>
-
-        {isSweeping || sweepProgress > 0 ? (
-          <div className="space-y-1">
-            <div className="h-1.5 w-full rounded-full bg-[var(--comfort-surface)] overflow-hidden border border-[var(--comfort-border)]">
-              <div
-                className={`h-full transition-all duration-300 ${accentClasses.bar}`}
-                style={{ width: `${Math.round((sweepProgress / Math.max(1, sweepSteps.length)) * 100)}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-              <span>
-                {isSweeping
-                  ? `Mengukur ${sweepSteps[Math.max(0, sweepProgress - 1)]?.paramLabel ?? ''}...`
-                  : `Selesai merekam ${sweepProgress} titik regresi`}
-              </span>
-              <span>
-                {sweepProgress}/{sweepSteps.length}
-              </span>
-            </div>
+      {/* Sweep Progress Bar (only visible while sweeping or just finished) */}
+      {(isSweeping || sweepProgress > 0) && (
+        <div className="space-y-1 pt-1">
+          <div className="h-1 w-full rounded-full bg-[var(--comfort-surface)] overflow-hidden">
+            <div
+              className={`h-full transition-all duration-300 ${accentClasses.bar}`}
+              style={{ width: `${Math.round((sweepProgress / Math.max(1, sweepSteps.length)) * 100)}%` }}
+            />
           </div>
-        ) : (
-          <p className="text-2xs text-[var(--comfort-text-muted)] leading-snug">
-            Cara cepat: otomatis mencoba &amp; mencatat 5 variasi{' '}
-            <strong className="text-[var(--comfort-text)]">
-              {sweepSteps[0]?.paramLabel || 'variabel bebas'}
-            </strong>{' '}
-            ke tabel regresi.
-          </p>
-        )}
-      </div>
+          <div className="flex items-center justify-between text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
+            <span className="truncate">
+              {isSweeping
+                ? `Mengukur ${sweepSteps[Math.max(0, sweepProgress - 1)]?.paramLabel ?? ''}...`
+                : `Selesai ${sweepProgress} titik`}
+            </span>
+            <span>
+              {sweepProgress}/{sweepSteps.length}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

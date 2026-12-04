@@ -321,6 +321,7 @@ export function formatCleanEquation(rawEquation: string): string {
     .replace(/_\\(max|min)\b/g, '_$1')
     .replace(/\\(arcsin|arccos|arctan|sin|cos|tan|log|ln|max|min|exp)\b/g, ' $1')
     .replace(/e\^-(?![A-Za-z0-9_{([\\])/g, 'e⁻')
+    .replace(/T_\{1\/2\}/g, 'T½')
     .replace(/_\s+/g, '_')
     .replace(/_\*/g, '_*')
     .replace(/\\/g, '')

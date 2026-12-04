@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Activity, Bot, LineChart, PanelRightClose, Trash2 } from 'lucide-react';
-import { DRAWER_RIGHT_VARIANTS } from '../../../styles/motionPresets';
+import { DRAWER_RIGHT_VARIANTS, SPRING_LAYOUT_PILL, TAB_PANEL_VARIANTS } from '../../../styles/motionPresets';
 import { LiveFormulaCard } from '../../telemetry/LiveFormulaCard';
 import { TelemetryGauge } from '../../telemetry/TelemetryGauge';
 import { LiveTimeSeriesChart } from '../../telemetry/LiveTimeSeriesChart';
@@ -56,64 +56,89 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
           animate="open"
           exit="closed"
           aria-label="Panel Telemetri, Rumus Hidup & Grafik"
-          className="hidden lg:flex flex-col absolute top-[64px] bottom-[58px] right-3 w-[304px] xl:w-[324px] z-20 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text)] shadow-xl overflow-hidden"
+          className="hidden lg:flex flex-col absolute top-[64px] bottom-[58px] right-3 w-[300px] xl:w-[316px] z-20 rounded-xl studio-hud-surface text-[var(--comfort-text)] overflow-hidden"
         >
-          <div className="px-3.5 py-2 border-b border-[var(--comfort-border)] flex items-center justify-between gap-2 shrink-0">
-            <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--comfort-text)] min-w-0 truncate">
-              <Activity className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
-              <span className="truncate">Telemetri &amp; Rumus</span>
-            </span>
+          <div className="px-3.5 py-2.5 border-b border-[var(--comfort-border)]/80 space-y-1 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--comfort-text)] min-w-0 truncate tracking-tight">
+                <Activity className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+                <span className="truncate">Hasil Pengukuran</span>
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup Panel Hasil Pengukuran"
+                title="Tutup Panel Hasil Pengukuran (])"
+                className="w-7 h-7 rounded-md flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+              >
+                <PanelRightClose className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="text-2xs text-[var(--comfort-text-muted)] leading-snug">
+              Angka berubah otomatis mengikuti pengaturan alat.
+            </p>
+          </div>
+
+          <div className="px-3.5 border-b border-[var(--comfort-border)] flex items-center gap-4 shrink-0">
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Tutup Panel Telemetri"
-              title="Tutup Panel Telemetri (])"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+              onClick={() => {
+                labSound.playClick(600);
+                setActiveTab('metrics');
+              }}
+              className={`relative py-2 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                activeTab === 'metrics'
+                  ? 'text-[var(--comfort-accent)]'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+              }`}
             >
-              <PanelRightClose className="w-4 h-4" aria-hidden="true" />
+              <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Angka &amp; Rumus</span>
+              {activeTab === 'metrics' && (
+                <motion.span
+                  layoutId="telemetry-drawer-tab-underline"
+                  transition={SPRING_LAYOUT_PILL}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[var(--comfort-accent)]"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                labSound.playClick(600);
+                setActiveTab('chart');
+              }}
+              className={`relative py-2 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap tabular-nums ${
+                activeTab === 'chart'
+                  ? 'text-[var(--comfort-accent)]'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+              }`}
+            >
+              <LineChart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Grafik &amp; Data ({recordsCount})</span>
+              {activeTab === 'chart' && (
+                <motion.span
+                  layoutId="telemetry-drawer-tab-underline"
+                  transition={SPRING_LAYOUT_PILL}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[var(--comfort-accent)]"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           </div>
 
-          <div className="px-3 pt-2 pb-1.5 border-b border-[var(--comfort-border)] shrink-0">
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--comfort-surface-subtle)] p-0.5 border border-[var(--comfort-border)]">
-              <button
-                type="button"
-                onClick={() => {
-                  labSound.playClick(600);
-                  setActiveTab('metrics');
-                }}
-                className={`px-2 py-1 rounded-md text-2xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                  activeTab === 'metrics'
-                    ? 'bg-[var(--comfort-surface)] text-[var(--comfort-accent)] shadow-xs'
-                    : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                }`}
-              >
-                <Activity className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Metrik &amp; Rumus</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  labSound.playClick(600);
-                  setActiveTab('chart');
-                }}
-                className={`px-2 py-1 rounded-md text-2xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                  activeTab === 'chart'
-                    ? 'bg-[var(--comfort-surface)] text-[var(--comfort-accent)] shadow-xs'
-                    : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                }`}
-              >
-                <LineChart className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Grafik &amp; Data ({recordsCount})</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
             {activeTab === 'metrics' ? (
-              <>
+              <motion.div
+                key="telemetry-tab-metrics"
+                variants={TAB_PANEL_VARIANTS}
+                initial="hidden"
+                animate="visible"
+                className="space-y-3"
+              >
                 {oscilloscope && (
-                  <div className="rounded-lg bg-[var(--comfort-surface-subtle)]/70 px-3 py-2 text-xs text-[var(--comfort-text)] space-y-1">
+                  <div className="pb-2.5 border-b border-[var(--comfort-border)]/70 text-xs text-[var(--comfort-text)] space-y-1">
                     <div className="font-mono text-2xs font-semibold text-[var(--comfort-accent)] leading-snug break-words">
                       {oscilloscope.microscopicStateLabel}
                     </div>
@@ -121,7 +146,7 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
                       {oscilloscope.microscopicDetail}
                     </p>
                     {telemetryMetrics.length === 0 && (
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--comfort-border)]/60 font-mono text-2xs tabular-nums">
+                      <div className="flex items-center justify-between gap-2 pt-1.5 font-mono text-2xs tabular-nums">
                         <span className="truncate text-[var(--comfort-text-muted)]">
                           {oscilloscope.primaryLabel}:{' '}
                           <strong className="text-[var(--comfort-text)]">
@@ -167,9 +192,15 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
                   domainLabel={domainLabel}
                   telemetryMetrics={telemetryMetrics}
                 />
-              </>
+              </motion.div>
             ) : (
-              <>
+              <motion.div
+                key="telemetry-tab-chart"
+                variants={TAB_PANEL_VARIANTS}
+                initial="hidden"
+                animate="visible"
+                className="space-y-3"
+              >
                 <LiveTimeSeriesChart
                   primaryLabel={primaryMetric?.label}
                   primaryUnit={primaryMetric?.unit}
@@ -178,26 +209,26 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
                 />
 
                 {recentRecords.length > 0 ? (
-                  <div className="rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] p-2.5 space-y-1.5 text-xs">
+                  <div className="space-y-1.5 text-xs pt-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-2xs font-bold text-[var(--comfort-text-muted)] tabular-nums">
+                      <span className="font-mono text-2xs font-semibold text-[var(--comfort-text-muted)] tabular-nums">
                         Data Tercatat ({recordsCount})
                       </span>
                       {onProceedToAnalysis && (
                         <button
                           type="button"
                           onClick={onProceedToAnalysis}
-                          className="text-2xs font-bold text-[var(--comfort-accent)] hover:underline cursor-pointer whitespace-nowrap"
+                          className="text-2xs font-semibold text-[var(--comfort-accent)] hover:underline cursor-pointer whitespace-nowrap"
                         >
                           Grafik &amp; LKS →
                         </button>
                       )}
                     </div>
-                    <div className="space-y-1 max-h-40 overflow-y-auto">
+                    <div className="divide-y divide-[var(--comfort-border)]/70 rounded-lg border border-[var(--comfort-border)] max-h-44 overflow-y-auto">
                       {recentRecords.slice(0, 6).map((rec, idx) => (
                         <div
                           key={rec.id}
-                          className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-md bg-[var(--comfort-surface)] border border-[var(--comfort-border)] font-mono text-2xs"
+                          className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 bg-[var(--comfort-surface)] font-mono text-2xs"
                         >
                           <span className="font-bold text-[var(--comfort-accent)] shrink-0 tabular-nums">
                             #{idx + 1}
@@ -221,10 +252,10 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
                   </div>
                 ) : (
                   <div className="rounded-lg border border-dashed border-[var(--comfort-border)] p-4 text-center text-2xs text-[var(--comfort-text-muted)]">
-                    Belum ada data tercatat. Tekan <strong>+ Catat Data</strong> atau tombol <kbd className="font-mono font-bold">D</kbd> untuk merekam titik uji.
+                    Belum ada data tercatat. Tekan <strong>Catat Data</strong> atau tombol <kbd className="font-mono font-bold">D</kbd>.
                   </div>
                 )}
-              </>
+              </motion.div>
             )}
 
             <button
@@ -233,10 +264,10 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
                 labSound.playClick();
                 onOpenDrLabMu();
               }}
-              className="w-full py-2 px-3 rounded-lg comfort-accent-soft border text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
+              className="w-full py-1.5 px-3 rounded-lg text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] text-2xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Diskusi Sokratik Dr. LabMu</span>
+              <Bot className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Tanya Dr. LabMu tentang hasil ini</span>
             </button>
           </div>
         </motion.aside>

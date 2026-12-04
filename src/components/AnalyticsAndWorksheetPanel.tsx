@@ -1,12 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
+  CheckCircle2,
   ClipboardCheck,
+  Download,
   FileText,
+  Loader2,
   Printer,
+  Sparkles,
 } from 'lucide-react';
+import {
+  BANNER_SLIDE_VARIANTS,
+  SPRING_LAYOUT_PILL,
+  TAB_PANEL_VARIANTS,
+} from '../styles/motionPresets';
 import {
   DataPointMultiAxis,
   ExperimentRecord,
@@ -16,13 +26,16 @@ import {
 import { labSound } from '../utils/soundEngine';
 import {
   AcademicReportData,
-  openPrintableAcademicReport,
+  exportOfficialLabReportPDF,
 } from '../utils/academicReportExporter';
+import { computeReportDataSummary } from '../utils/pdfReportEngine';
 import { computeMeasurementErrorSummary } from '../utils/uncertaintyEngine';
 import { getLabSafetyLicenseForModule } from '../services/labLicenseEngine';
+import { getStageGuidance } from '../utils/guidedFlowHelper';
 import { EducationTier, getExperimentById } from '../registry/experimentRegistry';
 import {
   buildModulePresetDataset,
+  computeResidualsAndErrorBars,
   resolveModuleAxisMeta,
 } from '../utils/dynamicWorksheetEngine';
 import { AcademicReportPreviewModal } from './ui/AcademicReportPreviewModal';
@@ -48,7 +61,12 @@ export interface AnalyticsAndWorksheetPanelProps {
   activeStudentName: string;
   activeGroupId: string;
   activeTier?: EducationTier;
-  onSubmitQuizScore: (score: number, correctCount: number) => void;
+  onSubmitQuizScore: (
+    score: number,
+    correctCount: number,
+    totalCount?: number,
+    diagnosticItems?: Array<{ title: string; badge: string; feedback: string }>
+  ) => void;
   onExportChartNotification: (format: 'PNG' | 'PDF') => void;
   onProceedToReport?: () => void;
   onBackToLab?: () => void;
@@ -235,6 +253,21 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
   const [reportModalData, setReportModalData] = useState<AcademicReportData | null>(null);
   const [uncertaintyTheoryInput, setUncertaintyTheoryInput] = useState<string>('');
   const [uncertaintyNstInput, setUncertaintyNstInput] = useState<string>('');
+  const [localConclusion, setLocalConclusion] = useState<string>(
+    () => hypothesisNote?.reflectionText ?? ''
+  );
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [pdfSuccessInfo, setPdfSuccessInfo] = useState<{
+    filename: string;
+    pageCount: number;
+    sizeKb: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (hypothesisNote?.reflectionText !== undefined) {
+      setLocalConclusion(hypothesisNote.reflectionText);
+    }
+  }, [hypothesisNote?.reflectionText]);
 
   const poePrediction = useMemo(() => {
     if (!hypothesisNote) return null;
@@ -274,10 +307,37 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
         activeModulePreset ||
         PRESET_DATASETS['newton-force-acc'];
 
-  const handlePrintPDFReport = (conclusionText: string) => {
-    labSound.playClick();
-    onExportChartNotification('PDF');
+  const summaryFit = useMemo(() => {
+    if (activeDataset.points.length < 2) return null;
+    return calculateCurveFitting(
+      activeDataset.points.map((p) => ({ x: p.x, y: p.y1 })),
+      curveModel
+    );
+  }, [activeDataset.points, curveModel]);
 
+  const summaryResiduals = useMemo(() => {
+    if (!summaryFit) return null;
+    const nstVal =
+      uncertaintyNstInput.trim() && Number.isFinite(Number(uncertaintyNstInput.trim()))
+        ? Number(uncertaintyNstInput.trim())
+        : undefined;
+    return computeResidualsAndErrorBars(activeDataset.points, summaryFit, nstVal);
+  }, [activeDataset.points, summaryFit, uncertaintyNstInput]);
+
+  const isLiveObservationDataset =
+    selectedDatasetKey === 'module-records' || selectedDatasetKey === 'custom-records';
+
+  const handleConclusionInputChange = (nextVal: string) => {
+    setLocalConclusion(nextVal);
+    if (hypothesisNote && onChangeHypothesisNote) {
+      onChangeHypothesisNote({
+        ...hypothesisNote,
+        reflectionText: nextVal,
+      });
+    }
+  };
+
+  const buildStage3ReportPayload = (conclusionText?: string): AcademicReportData => {
     const now = new Date();
     const resolvedModule = moduleId ? getExperimentById(moduleId) : undefined;
     const simLicense = moduleId
@@ -311,7 +371,14 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
         ? (Math.abs(poePrediction.y - poeActualY) / Math.abs(poeActualY)) * 100
         : undefined;
 
-    const reportPayload: AcademicReportData = {
+    const resolvedConclusion = (
+      conclusionText ??
+      localConclusion ??
+      hypothesisNote?.reflectionText ??
+      ''
+    ).trim();
+
+    return {
       experimentTitle: resolvedModule?.title || activeDataset.title,
       studentName: activeStudentName,
       groupId: activeGroupId,
@@ -328,6 +395,17 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
       domain: domain || records[0]?.domain || 'Fisika & Sains',
       module: resolvedModule,
       records,
+      analysisPoints: activeDataset.points.map((pt) => ({
+        label: pt.label,
+        x: pt.x,
+        y1: pt.y1,
+        y2: pt.y2,
+      })),
+      axisLabels: {
+        x: activeDataset.xAxisLabel,
+        y1: activeDataset.y1AxisLabel,
+        y2: activeDataset.y2AxisLabel,
+      },
       regressionSummary: fit
         ? {
             slope: fit.slopeM,
@@ -344,7 +422,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
             independentVar: hypothesisNote.independentVar,
             dependentVar: hypothesisNote.dependentVar,
             hypothesisText: hypothesisNote.hypothesisText,
-            reflectionText: hypothesisNote.reflectionText,
+            reflectionText: resolvedConclusion || hypothesisNote.reflectionText,
           }
         : undefined,
       simLabLicense: simLicense
@@ -384,132 +462,259 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
       discussionNotes: `Grafik data analitik menunjukkan kesesuaian kurva model regresi ${curveModel}${
         fit ? ` (R² = ${fit.rSquared.toFixed(4)})` : ''
       } dengan ketidakpastian gabungan ±${errorStats.combinedUncertainty.toFixed(3)} (${errorStats.precisionGrade}).`,
-      conclusionNotes: conclusionText,
+      conclusionNotes: resolvedConclusion,
     };
-
-    setReportModalData(reportPayload);
-    openPrintableAcademicReport(reportPayload);
   };
+
+  const liveStage3PdfSummary = useMemo(
+    () => computeReportDataSummary(buildStage3ReportPayload(), curveModel),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeDataset, curveModel, records, activeStudentName, activeGroupId, activeTier, moduleId, domain, hypothesisNote, localConclusion, uncertaintyTheoryInput, uncertaintyNstInput]
+  );
+
+  const handlePrintPDFReport = (conclusionText?: string) => {
+    labSound.playClick();
+    onExportChartNotification('PDF');
+    const payload = buildStage3ReportPayload(conclusionText);
+    setReportModalData(payload);
+  };
+
+  const handleDirectDownloadPDF = async () => {
+    if (isExportingPdf) return;
+    labSound.playClick(760);
+    setIsExportingPdf(true);
+    try {
+      const payload = buildStage3ReportPayload();
+      const result = await exportOfficialLabReportPDF(payload, {
+        curveModel,
+        studentConclusion:
+          localConclusion.trim() || liveStage3PdfSummary.autoConclusionDraft,
+      });
+      setPdfSuccessInfo({
+        filename: result.filename,
+        pageCount: result.pageCount,
+        sizeKb: result.sizeKb,
+      });
+      onExportChartNotification('PDF');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const stage3Guidance = getStageGuidance({
+    stage: 3,
+    recordsCount: moduleRecords.length,
+    lksGraded: Object.keys(lksAnswers || {}).length > 0,
+  });
 
   return (
     <div className="space-y-5 select-text">
-      {/* Top Navigation & Subheader */}
-      <div className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <div className="text-xs font-medium text-[var(--comfort-accent)]">
-            Tahap 3 · Analisis Data &amp; Lembar Kerja
+      {/* Unified Stage 3 Editorial Header & Underline Tabs */}
+      <header className="space-y-3.5 border-b border-[var(--comfort-border)]">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-[var(--comfort-accent)]">
+              {stage3Guidance.title}
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--comfort-text)] tracking-tight">
+              Hasil Pengamatan &amp; Lembar Kerja (LKS)
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--comfort-text-muted)] comfort-prose">
+              {stage3Guidance.instruction}
+            </p>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold text-[var(--comfort-text)] tracking-tight">
-            Analisis Regresi, LKS &amp; Laporan Praktikum
-          </h1>
-          <p className="text-2xs text-[var(--comfort-text-muted)]">
-            Periksa kurva regresi, lengkapi analisis LKS, lalu ekspor atau kirim laporan praktikum.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onBackToLab && (
+              <button
+                type="button"
+                onClick={() => {
+                  labSound.playClick();
+                  onBackToLab();
+                }}
+                className="px-3 py-1.5 min-h-[38px] text-xs font-semibold text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] rounded-lg cursor-pointer flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Kembali ke Percobaan</span>
+              </button>
+            )}
+
+            {onProceedToReport && (
+              <button
+                type="button"
+                aria-label="Tahap 4: Laporan Akhir & Diskusi"
+                onClick={() => {
+                  labSound.playClick();
+                  onProceedToReport();
+                }}
+                className="comfort-btn-primary px-4 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <span>Lanjut ke Laporan</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {onBackToLab && (
-            <button
-              type="button"
-              onClick={() => {
-                labSound.playClick();
-                onBackToLab();
-              }}
-              className="comfort-btn-secondary px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Kembali ke Simulasi 3D</span>
-            </button>
-          )}
-
-          {onProceedToReport && (
-            <button
-              type="button"
-              aria-label="Tahap 4: Kolaborasi & Ekspor"
-              onClick={() => {
-                labSound.playClick();
-                onProceedToReport();
-              }}
-              className="comfort-btn-primary px-4 py-2 min-h-[38px] text-xs font-bold rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <span>Tahap 4 · Laporan &amp; Kolaborasi</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Focused 3-Tab Stage 3 Workspace Navigation */}
-      <div
-        role="tablist"
-        aria-label="Navigasi Ruang Kerja Analisis Tahap 3"
-        className="flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--comfort-surface)] border border-[var(--comfort-border)] overflow-x-auto no-scrollbar"
-      >
-        {(
-          [
-            {
-              id: 'chart-data',
-              label: '1. Grafik & Data',
-              badge: `${activeDataset.points.length} titik`,
-              Icon: BarChart3,
-            },
-            {
-              id: 'lks-quiz',
-              label: '2. LKS & Kuis',
-              badge: `${Object.keys(lksAnswers || {}).length} terisi`,
-              Icon: ClipboardCheck,
-            },
-            {
-              id: 'summary-export',
-              label: '3. Ringkasan & Cetak',
-              badge: 'A4',
-              Icon: FileText,
-            },
-          ] as const
-        ).map(({ id, label, badge, Icon }) => {
-          const isActive = activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              data-testid={`stage3-tab-${id}`}
-              onClick={() => {
-                labSound.playClick();
-                setActiveTab(id);
-              }}
-              className={`px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
-                isActive
-                  ? 'comfort-tab-active'
-                  : 'text-[var(--comfort-text-muted)] hover:bg-[var(--comfort-surface-subtle)] hover:text-[var(--comfort-text)]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
-              <span
-                className={`font-mono text-2xs tabular-nums ${
-                  isActive ? 'text-white/80' : 'text-[var(--comfort-text-muted)]'
+        {/* Clean Underline Tabs with Spring Sliding Indicator */}
+        <div
+          role="tablist"
+          aria-label="Navigasi Ruang Kerja Analisis Tahap 3"
+          className="flex items-center gap-5 overflow-x-auto no-scrollbar -mb-px"
+        >
+          {(
+            [
+              {
+                id: 'chart-data',
+                label: '1. Grafik & Tabel Data',
+                badge: `${activeDataset.points.length} titik`,
+                Icon: BarChart3,
+              },
+              {
+                id: 'lks-quiz',
+                label: '2. Lembar Kerja & Kuis',
+                badge: `${Object.keys(lksAnswers || {}).length} terisi`,
+                Icon: ClipboardCheck,
+              },
+              {
+                id: 'summary-export',
+                label: '3. Ringkasan & Cetak',
+                badge: 'A4',
+                Icon: FileText,
+              },
+            ] as const
+          ).map(({ id, label, badge, Icon }) => {
+            const isActive = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                data-testid={`stage3-tab-${id}`}
+                onClick={() => {
+                  labSound.playClick();
+                  setActiveTab(id);
+                }}
+                className={`relative pb-2.5 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] rounded-t-md ${
+                  isActive
+                    ? 'text-[var(--comfort-accent)]'
+                    : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
                 }`}
               >
-                · {badge}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+                <span className="font-mono text-2xs opacity-75 tabular-nums">
+                  ({badge})
+                </span>
+                {isActive && (
+                  <motion.span
+                    layoutId="stage3-active-tab-underline"
+                    transition={SPRING_LAYOUT_PILL}
+                    className="absolute left-0 right-0 bottom-0 h-[2.5px] rounded-full bg-[var(--comfort-accent)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </header>
 
       {/* TAB 1: GRAFIK & DATA */}
       {activeTab === 'chart-data' && (
-        <div className="space-y-4">
-          {/* Dataset Picker Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-xs">
+        <motion.div
+          key="stage3-panel-chart-data"
+          variants={TAB_PANEL_VARIANTS}
+          initial="hidden"
+          animate="visible"
+          className="space-y-4"
+        >
+          {/* Publication-Grade 4-Column KPI Summary Ribbon (Hairline-Divided, Non-Nested) */}
+          <section
+            data-testid="stage3-kpi-ribbon"
+            aria-label="Ringkasan Metrik Statistik Regresi"
+            className="rounded-xl studio-surface grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--comfort-border)]/80 overflow-hidden"
+          >
+            <div className="px-4 py-3 space-y-1">
+              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
+                Titik Data
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--comfort-text)] tabular-nums">
+                  {activeDataset.points.length}
+                </span>
+                <span className="text-2xs font-mono text-[var(--comfort-text-muted)]">
+                  sampel
+                </span>
+              </div>
+              <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
+                {isLiveObservationDataset ? '● Observasi Langsung' : '◆ Preset Kurasi'}
+              </div>
+            </div>
+
+            <div className="px-4 py-3 space-y-1">
+              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
+                Koefisien R²
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  className={`font-mono text-xl sm:text-2xl font-bold tabular-nums ${
+                    (summaryFit?.rSquared ?? 0) >= 0.95
+                      ? 'text-[var(--comfort-success)]'
+                      : (summaryFit?.rSquared ?? 0) >= 0.85
+                      ? 'text-[var(--comfort-accent)]'
+                      : 'text-[var(--comfort-warning)]'
+                  }`}
+                >
+                  {summaryFit ? summaryFit.rSquared.toFixed(4) : '—'}
+                </span>
+              </div>
+              <div className="text-2xs font-mono text-[var(--comfort-text-muted)] truncate">
+                {summaryFit
+                  ? summaryFit.rSquared >= 0.95
+                    ? '● Sangat Presisi'
+                    : summaryFit.rSquared >= 0.85
+                    ? '● Korelasi Baik'
+                    : '▲ Perlu Evaluasi'
+                  : 'Minimal 2 titik'}
+              </div>
+            </div>
+
+            <div className="px-4 py-3 space-y-1">
+              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
+                Galat RMSE
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--comfort-text)] tabular-nums">
+                  {summaryResiduals ? summaryResiduals.rmse.toFixed(3) : '—'}
+                </span>
+              </div>
+              <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
+                Simpangan residu rata-rata
+              </div>
+            </div>
+
+            <div className="px-4 py-3 space-y-1">
+              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
+                Model Kurva
+              </div>
+              <div className="text-sm sm:text-base font-bold text-[var(--comfort-text)] truncate leading-snug pt-0.5">
+                {summaryFit ? summaryFit.modelLabel : 'Belum dihitung'}
+              </div>
+              <div className="text-2xs font-mono text-[var(--comfort-accent)] font-semibold truncate">
+                {summaryFit ? summaryFit.equationString : '—'}
+              </div>
+            </div>
+          </section>
+
+          {/* Lightweight Inline Dataset Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
               <label
                 htmlFor="analytics-dataset-select"
-                className="font-semibold text-[var(--comfort-text)] shrink-0"
+                className="text-2xs font-semibold text-[var(--comfort-text-muted)] shrink-0"
               >
-                Sumber Dataset:
+                Dataset:
               </label>
               <select
                 id="analytics-dataset-select"
@@ -519,7 +724,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                   setHasManualDatasetChoice(true);
                   setSelectedDatasetKey(e.target.value);
                 }}
-                className="min-w-0 max-w-full w-full sm:w-auto px-2.5 py-1.5 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] font-semibold text-[var(--comfort-text)] cursor-pointer"
+                className="min-w-0 max-w-full w-full sm:w-auto px-2.5 py-1.5 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-xs font-medium text-[var(--comfort-text)] cursor-pointer"
               >
                 {moduleRecordPoints.length >= 2 && (
                   <option value="module-records">
@@ -614,12 +819,18 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 2: LKS & KUIS */}
       {activeTab === 'lks-quiz' && (
-        <div className="space-y-4">
+        <motion.div
+          key="stage3-panel-lks-quiz"
+          variants={TAB_PANEL_VARIANTS}
+          initial="hidden"
+          animate="visible"
+          className="space-y-4"
+        >
           <StudentWorksheetForm
             activeStudentName={activeStudentName}
             activeGroupId={activeGroupId}
@@ -684,35 +895,168 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 3: RINGKASAN & CETAK */}
       {activeTab === 'summary-export' && (
-        <div className="space-y-4">
-          <div className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-sm sm:text-base font-bold text-[var(--comfort-text)]">
-                Pratinjau &amp; Cetak Laporan Akademik A4
-              </h2>
-              <p className="text-xs text-[var(--comfort-text-muted)] comfort-report-prose">
-                Tinjau keselarasan hipotesis dan perbandingan percobaan, lalu cetak laporan lengkap berformat A4.
-              </p>
+        <motion.div
+          key="stage3-panel-summary-export"
+          variants={TAB_PANEL_VARIANTS}
+          initial="hidden"
+          animate="visible"
+          className="space-y-4"
+        >
+          {/* Automatic jsPDF Report Studio Card */}
+          <section
+            data-testid="stage3-pdf-studio-card"
+            className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl overflow-hidden"
+          >
+            <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--comfort-border)]">
+              <div className="space-y-1">
+                <div className="text-2xs font-mono uppercase tracking-wider font-bold text-[var(--comfort-accent)]">
+                  Laporan Praktikum Otomatis · Format PDF (jsPDF)
+                </div>
+                <h2 className="text-sm sm:text-base font-bold text-[var(--comfort-text)]">
+                  Ringkasan Data, Regresi OLS &amp; Kesimpulan Siswa
+                </h2>
+                <p className="text-xs text-[var(--comfort-text-muted)] comfort-report-prose">
+                  Susun kesimpulan praktikum dari hasil regresi OLS, lalu unduh berkas PDF resmi A4 lengkap dengan grafik vektor, tabel data, dan lembar pengesahan.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="stage3-preview-report-btn"
+                  onClick={() => handlePrintPDFReport()}
+                  className="comfort-btn-secondary px-3.5 py-2.5 min-h-[40px] rounded-lg font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+                  <span>Pratinjau &amp; Edit A4</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="stage3-direct-pdf-btn"
+                  onClick={handleDirectDownloadPDF}
+                  disabled={isExportingPdf}
+                  className="comfort-btn-primary px-4 py-2.5 min-h-[40px] rounded-lg font-bold text-xs inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shadow-xs disabled:opacity-60"
+                >
+                  {isExportingPdf ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isExportingPdf ? 'Menyusun PDF...' : 'Unduh Laporan PDF (.PDF)'}</span>
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                handlePrintPDFReport(
-                  hypothesisNote?.reflectionText?.trim() ||
-                    `Analisis regresi ${activeMod?.title || activeDataset.title} selesai dengan ${activeDataset.points.length} titik pengamatan.`
-                )
-              }
-              className="comfort-btn-primary px-4 py-2.5 min-h-[40px] rounded-lg font-bold text-xs inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
-            >
-              <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Cetak Laporan Akademik A4</span>
-            </button>
-          </div>
+
+            {/* 4-Column Hairline OLS & Data Summary Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] border-b border-[var(--comfort-border)]">
+              <div className="px-4 py-3 space-y-0.5">
+                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+                  Ringkasan Data
+                </div>
+                <div className="font-mono text-base font-bold text-[var(--comfort-text)] tabular-nums">
+                  {liveStage3PdfSummary.sampleCount} sampel
+                </div>
+                <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
+                  {liveStage3PdfSummary.xStats
+                    ? `X: ${liveStage3PdfSummary.xStats.min.toFixed(1)}–${liveStage3PdfSummary.xStats.max.toFixed(1)}`
+                    : 'Menunggu data'}
+                </div>
+              </div>
+
+              <div className="px-4 py-3 space-y-0.5">
+                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+                  Regresi OLS (R²)
+                </div>
+                <div className="font-mono text-base font-bold text-[var(--comfort-success)] tabular-nums">
+                  {liveStage3PdfSummary.ols.hasValidFit
+                    ? liveStage3PdfSummary.ols.rSquared.toFixed(4)
+                    : 'N/A'}
+                </div>
+                <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
+                  {liveStage3PdfSummary.ols.precisionGrade}
+                </div>
+              </div>
+
+              <div className="px-4 py-3 space-y-0.5">
+                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+                  Persamaan &amp; Slope
+                </div>
+                <div className="font-mono text-xs font-bold text-[var(--comfort-accent)] truncate pt-0.5">
+                  {liveStage3PdfSummary.ols.equationString}
+                </div>
+                <div className="text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
+                  RMSE: {liveStage3PdfSummary.ols.hasValidFit ? liveStage3PdfSummary.ols.rmse.toFixed(4) : '—'}
+                </div>
+              </div>
+
+              <div className="px-4 py-3 space-y-0.5">
+                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+                  Status Kesimpulan
+                </div>
+                <div className="text-xs font-bold text-[var(--comfort-text)] pt-0.5">
+                  {localConclusion.trim() ? 'Ditulis Praktikan' : 'Siap Draf Otomatis'}
+                </div>
+                <div className="text-2xs font-mono text-[var(--comfort-text-muted)]">
+                  Kode: {liveStage3PdfSummary.verificationCode}
+                </div>
+              </div>
+            </div>
+
+            {/* Inline Student Conclusion Editor */}
+            <div className="p-5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="stage3-conclusion-textarea"
+                  className="text-xs font-bold text-[var(--comfort-text)]"
+                >
+                  Kesimpulan Siswa (Otomatis Disertakan dalam PDF)
+                </label>
+                <button
+                  type="button"
+                  data-testid="stage3-auto-conclusion-btn"
+                  onClick={() => {
+                    labSound.playClick(640);
+                    handleConclusionInputChange(liveStage3PdfSummary.autoConclusionDraft);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-2xs font-semibold bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border border-[var(--comfort-accent-border)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  <span>Susun Kesimpulan Otomatis dari OLS</span>
+                </button>
+              </div>
+              <textarea
+                id="stage3-conclusion-textarea"
+                data-testid="stage3-conclusion-textarea"
+                rows={3}
+                value={localConclusion}
+                onChange={(e) => handleConclusionInputChange(e.target.value)}
+                placeholder="Tuliskan kesimpulan percobaan Anda berdasarkan grafik regresi OLS dan hipotesis awal, atau klik 'Susun Kesimpulan Otomatis dari OLS'..."
+                className="w-full rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] px-3 py-2 text-xs text-[var(--comfort-text)] placeholder:text-[var(--comfort-text-muted)] leading-relaxed focus:outline-none focus:border-[var(--comfort-accent)]"
+              />
+              <AnimatePresence>
+                {pdfSuccessInfo && (
+                  <motion.div
+                    key="stage3-pdf-success-banner"
+                    variants={BANNER_SLIDE_VARIANTS}
+                    initial="hidden"
+                    animate="visible"
+                    exit="exit"
+                    data-testid="stage3-pdf-success-banner"
+                    className="rounded-lg px-3 py-2 bg-[var(--comfort-success-soft)] border border-[var(--comfort-success-border)] text-xs text-[var(--comfort-success)] flex flex-wrap items-center gap-2"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      PDF berhasil diunduh: <strong className="font-mono">{pdfSuccessInfo.filename}</strong> ({pdfSuccessInfo.pageCount} halaman · {pdfSuccessInfo.sizeKb} KB)
+                    </span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {hypothesisNote && (
@@ -732,7 +1076,26 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
               </div>
             )}
           </div>
-        </div>
+
+          {onProceedToReport && (
+            <div className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-[var(--comfort-text-muted)]">
+                Ringkasan sudah siap? Lanjutkan ke Tahap 4 untuk diskusi kelompok dan unduh laporan akhir.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  labSound.playClick();
+                  onProceedToReport();
+                }}
+                className="comfort-btn-primary px-4 py-2 min-h-[38px] rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <span>Lanjut ke Tahap 4: Laporan</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </motion.div>
       )}
 
       {reportModalData && (
@@ -740,6 +1103,8 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
           isOpen={true}
           onClose={() => setReportModalData(null)}
           reportData={reportModalData}
+          initialCurveModel={curveModel}
+          onUpdateConclusion={handleConclusionInputChange}
         />
       )}
     </div>

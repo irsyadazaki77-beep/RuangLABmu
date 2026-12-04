@@ -53,76 +53,82 @@ export const SpatialParameterDrawer: React.FC<SpatialParameterDrawerProps> = ({
           animate="open"
           exit="closed"
           aria-label="Panel Parameter & Kontrol Eksperimen"
-          className="hidden lg:flex flex-col absolute top-[64px] bottom-[58px] left-3 w-[296px] xl:w-[316px] z-20 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text)] shadow-xl overflow-hidden"
+          className="hidden lg:flex flex-col absolute top-[64px] bottom-[58px] left-3 w-[296px] xl:w-[312px] z-20 rounded-xl studio-hud-surface text-[var(--comfort-text)] overflow-hidden"
         >
-          <div className="px-3.5 py-2 border-b border-[var(--comfort-border)] flex items-center justify-between gap-2 shrink-0">
-            <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--comfort-text)] min-w-0 truncate">
-              <Sliders className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
-              <span className="truncate">Parameter Eksperimen</span>
-            </span>
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                data-testid="toggle-compact-slider-mode-btn"
-                onClick={() => {
-                  labSound.playClick(620);
-                  toggleCompactSliderMode();
-                }}
-                aria-pressed={compactSliderMode}
-                title={
-                  compactSliderMode
-                    ? 'Kembalikan tampilan lengkap parameter & ringkasan'
-                    : 'Mode Kompak: rapatkan slider & sembunyikan kartu teori sekunder'
-                }
-                className={`px-2 py-1 rounded-lg text-2xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
-                  compactSliderMode
-                    ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border border-[var(--comfort-accent-border)]'
-                    : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
-                }`}
-              >
-                {compactSliderMode ? (
-                  <Maximize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Minimize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                )}
-                <span>Kompak</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup Panel Parameter"
-                title="Tutup Panel Parameter ([)"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
-              >
-                <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div className={`flex-1 min-h-0 overflow-y-auto ${compactSliderMode ? 'p-2.5 space-y-2' : 'p-3 space-y-3'}`}>
-            {!compactSliderMode && hypothesisText && (
-              <div className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] text-xs space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-2xs font-bold text-[var(--comfort-accent)]">
-                    Hipotesis Awal
-                  </span>
-                  {hypothesisText.length > 90 && (
-                    <button
-                      type="button"
-                      onClick={() => setHypothesisExpanded((prev) => !prev)}
-                      className="text-2xs font-semibold text-[var(--comfort-accent)] hover:underline cursor-pointer"
-                    >
-                      {hypothesisExpanded ? 'Ringkas' : 'Selengkapnya'}
-                    </button>
-                  )}
-                </div>
-                <p
-                  className={`text-2xs italic text-[var(--comfort-text-muted)] leading-relaxed ${
-                    hypothesisExpanded ? '' : 'line-clamp-2'
+          <div className="px-3.5 py-2.5 border-b border-[var(--comfort-border)]/80 space-y-1 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--comfort-text)] min-w-0 truncate tracking-tight">
+                <Sliders className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+                <span className="truncate">Atur Alat &amp; Variabel</span>
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-testid="toggle-compact-slider-mode-btn"
+                  onClick={() => {
+                    labSound.playClick(620);
+                    toggleCompactSliderMode();
+                  }}
+                  aria-pressed={compactSliderMode}
+                  title={
+                    compactSliderMode
+                      ? 'Kembalikan tampilan lengkap pengaturan & ringkasan'
+                      : 'Mode Ringkas: rapatkan pengatur & sembunyikan kartu teori'
+                  }
+                  className={`px-2 py-1 rounded-md text-2xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                    compactSliderMode
+                      ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                      : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
                   }`}
                 >
-                  &ldquo;{hypothesisText}&rdquo;
-                </p>
+                  {compactSliderMode ? (
+                    <Maximize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Minimize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Ringkas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup Panel Atur Alat"
+                  title="Tutup Panel Atur Alat ([)"
+                  className="w-7 h-7 rounded-md flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+                >
+                  <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            {!compactSliderMode && (
+              <p className="text-2xs text-[var(--comfort-text-muted)] leading-snug">
+                Geser pengatur di bawah untuk mengubah kondisi percobaan.
+              </p>
+            )}
+          </div>
+
+          <div className={`flex-1 min-h-0 overflow-y-auto ${compactSliderMode ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'}`}>
+            {!compactSliderMode && hypothesisText && (
+              <div className="rounded-lg bg-[var(--comfort-surface-subtle)]/65 px-2.5 py-1.5 text-2xs">
+                <button
+                  type="button"
+                  onClick={() => setHypothesisExpanded((prev) => !prev)}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="font-semibold text-[var(--comfort-accent)] shrink-0">
+                    Hipotesis
+                  </span>
+                  <span className="text-[var(--comfort-text-muted)] truncate flex-1 italic">
+                    {hypothesisExpanded ? '' : `“${hypothesisText}”`}
+                  </span>
+                  <span className="font-medium text-[var(--comfort-text-muted)] shrink-0">
+                    {hypothesisExpanded ? 'Tutup' : 'Lihat'}
+                  </span>
+                </button>
+                {hypothesisExpanded && (
+                  <p className="mt-1.5 pt-1.5 border-t border-[var(--comfort-border)]/70 italic text-[var(--comfort-text-muted)] leading-relaxed">
+                    &ldquo;{hypothesisText}&rdquo;
+                  </p>
+                )}
               </div>
             )}
 

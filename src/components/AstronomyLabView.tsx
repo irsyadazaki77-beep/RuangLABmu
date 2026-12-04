@@ -30,6 +30,7 @@ import { useLabStore } from '../stores/useLabStore';
 import { useLabSonification } from '../hooks/useLabSonification';
 import { normalizeEducationLevel } from '../utils/pedagogicalHelpers';
 import { useTimelineRecorder } from '../hooks/useTimelineRecorder';
+import { useSimulationClock } from '../hooks/useSimulationClock';
 import { DualRealityLabViewport } from './ui/DualRealityLabViewport';
 import { PrecisionSlider } from './controls/PrecisionSlider';
 import { filterRecordsForModule } from '../utils/spatialHudHelpers';
@@ -114,8 +115,11 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
   const [shutterFlash, setShutterFlash] = useState<boolean>(false);
   const [focusedPlanetBadge, setFocusedPlanetBadge] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [simTime, setSimTime] = useState<number>(0);
-  const simTimeRef = useRef<number>(0);
+  const { simTime, simTimeRef, setSimTimeImmediate } = useSimulationClock({
+    isPlaying,
+    isTimeTraveling,
+    playbackSpeed,
+  });
   const [isDualRealityMode, setIsDualRealityMode] = useState<boolean>(false);
 
   const buildInitialRealityB = (base: AstronomyParams): AstronomyParams => {
@@ -135,6 +139,11 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
           ...base,
           binaryInclinationDeg: (base.binaryInclinationDeg ?? 75) > 50 ? 25 : 85,
         };
+      case 'gravitational-lensing':
+        return {
+          ...base,
+          lensMass12Solar: Math.min(50, Number(((base.lensMass12Solar ?? 8.0) * 2.5).toFixed(1))),
+        };
       default:
         return { ...base, customSemiMajorAxisAu: Math.min(30, Number((base.customSemiMajorAxisAu * 1.8).toFixed(1))) };
     }
@@ -149,14 +158,14 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
     }
   }, [params]);
 
-  const metrics = calculateAstronomyMetrics(params);
+  const metrics = useMemo(() => calculateAstronomyMetrics(params), [params]);
   useLabSonification({
     kind: 'astronomy',
     orbitalVelocityKmS: Number(
       metrics.meanOrbitalVelocityKms ?? metrics.observedDarkMatterVelocityKms ?? 29.8
     ),
   }, isPlaying);
-  const metricsB = calculateAstronomyMetrics(realityBParams);
+  const metricsB = useMemo(() => calculateAstronomyMetrics(realityBParams), [realityBParams]);
 
   const telemetryMetrics =
     params.mode === 'milkyway-galaxy'
@@ -195,6 +204,12 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
           { id: 'dl', label: 'Geseran H-α (Δλ)', value: metrics.binaryMaxDopplerShiftNm ?? 0.0387, min: 0, max: 0.3, unit: 'nm', color: '#10b981' },
           { id: 'pbin', label: 'Periode Biner (P)', value: metrics.binaryPeriodDays ?? 61.6, min: 0, max: 600, unit: 'hari', color: '#f59e0b' },
         ]
+      : params.mode === 'gravitational-lensing'
+      ? [
+          { id: 'thetae', label: 'Radius Einstein (θE)', value: metrics.einsteinRadiusArcsec ?? 1.8, min: 0, max: 8, unit: '"', color: '#38bdf8' },
+          { id: 'mag', label: 'Magnifikasi (μ)', value: metrics.lensingMagnification ?? 4.2, min: 1, max: 50, unit: '×', color: '#10b981' },
+          { id: 'sep', label: 'Separasi Citra (Δθ)', value: metrics.lensingImageSeparationArcsec ?? 3.6, min: 0, max: 16, unit: '"', color: '#f59e0b' },
+        ]
       : [
           { id: 'period', label: 'Periode Orbit (T)', value: metrics.orbitalPeriodYears, min: 0, max: 165, unit: 'Tahun', color: '#38bdf8' },
           { id: 'speed', label: 'Kecepatan Orbit', value: metrics.meanOrbitalVelocityKms, min: 0, max: 60, unit: 'km/s', color: '#10b981' },
@@ -213,38 +228,17 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
     },
     onRestoreFrame: (frame) => {
       setIsPlaying(false);
-      simTimeRef.current = frame.simTime;
-      setSimTime(frame.simTime);
+      setSimTimeImmediate(frame.simTime);
       onChangeParams(frame.parameters);
     },
   });
-
-  useEffect(() => {
-    let animId = 0;
-    let lastStamp = performance.now();
-    const loop = (stamp: number) => {
-      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
-      lastStamp = stamp;
-      if (isPlaying && !isTimeTraveling) {
-        setSimTime((prev) => {
-          const next = Math.max(0, prev + dt * playbackSpeed);
-          simTimeRef.current = next;
-          return next;
-        });
-      }
-      animId = requestAnimationFrame(loop);
-    };
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isPlaying, isTimeTraveling, playbackSpeed]);
 
   useEffect(() => {
     const unsubToggle = subscribeLabEvent(LAB_EVENTS.TOGGLE_SIMULATION, (data: any) => {
       setIsPlaying((prev) => (data?.isSimulating !== undefined ? data.isSimulating : !prev));
     });
     const unsubReset = subscribeLabEvent(LAB_EVENTS.RESET_TRIAL, () => {
-      setSimTime(0);
-      simTimeRef.current = 0;
+      setSimTimeImmediate(0);
       setIsPlaying(false);
     });
     const unsubCapture = subscribeLabEvent(LAB_EVENTS.CAPTURE_SNAPSHOT, () => {
@@ -270,6 +264,7 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
     'hubble-expansion': 'hubble-expansion',
     'planetary-atmosphere-greenhouse': 'planetary-atmosphere-greenhouse',
     'doppler-redshift-binary': 'doppler-redshift-binary',
+    'gravitational-lensing': 'gravitational-lensing',
   };
   const moduleRecords = filterRecordsForModule(records, 'Astronomi', modeToCatalogId[params.mode]);
 
@@ -299,6 +294,8 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
         ? 'Atmosfer Planet, Albedo & Efek Rumah Kaca'
         : p.mode === 'doppler-redshift-binary'
         ? 'Bintang Biner Spektroskopik & Doppler H-α'
+        : p.mode === 'gravitational-lensing'
+        ? 'Lensa Gravitasi Einstein & Cincin Relativitas'
         : 'Ekspansi Kosmik & Hukum Hubble';
 
     let pSum = `a=${p.customSemiMajorAxisAu} AU, e=${p.customEccentricity}, T=${m.orbitalPeriodYears} thn`;
@@ -329,6 +326,10 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
       pSum = `M₁=${p.binaryMass1Solar ?? 2.2}M☉, M₂=${p.binaryMass2Solar ?? 1.0}M☉, a=${p.binarySeparationAu ?? 0.45}AU, i=${p.binaryInclinationDeg ?? 75}°`;
       numX = p.binaryInclinationDeg ?? 75;
       numY1 = m.binaryRadialVel1Kms ?? 17.7;
+    } else if (p.mode === 'gravitational-lensing') {
+      pSum = `M=${p.lensMass12Solar ?? 8.0}×10¹²M☉, β=${p.sourceAlignmentArcsec ?? 0.35}", DL=${p.lensDistanceGpc ?? 1.0}Gpc`;
+      numX = p.lensMass12Solar ?? 8.0;
+      numY1 = m.einsteinRadiusArcsec ?? 1.8;
     }
 
     const recordMetrics: Record<string, number | string> =
@@ -337,6 +338,12 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
             'Kec. Radial K₁': `${m.binaryRadialVel1Kms ?? 17.7} km/s`,
             'Geseran H-α (Δλ)': `${m.binaryMaxDopplerShiftNm ?? 0.0387} nm`,
             'Periode Biner (P)': `${m.binaryPeriodDays ?? 61.6} hari`,
+          }
+        : p.mode === 'gravitational-lensing'
+        ? {
+            'Radius Einstein (θE)': `${m.einsteinRadiusArcsec ?? 1.8}"`,
+            'Magnifikasi (μ)': `${m.lensingMagnification ?? 4.2}×`,
+            'Separasi Citra (Δθ)': `${m.lensingImageSeparationArcsec ?? 3.6}"`,
           }
         : {
             'Periode Orbit (T)': `${m.orbitalPeriodYears} Tahun`,
@@ -352,7 +359,12 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
       {
         x: numX,
         y1: numY1,
-        y2: p.mode === 'doppler-redshift-binary' ? (m.binaryMaxDopplerShiftNm ?? 0.0387) : m.meanOrbitalVelocityKms,
+        y2:
+          p.mode === 'doppler-redshift-binary'
+            ? (m.binaryMaxDopplerShiftNm ?? 0.0387)
+            : p.mode === 'gravitational-lensing'
+            ? (m.lensingMagnification ?? 4.2)
+            : m.meanOrbitalVelocityKms,
       }
     );
   };
@@ -399,6 +411,11 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
               return {
                 label: `Biner Spektroskopik: K₁ = ${(metrics.binaryRadialVel1Kms ?? 17.7).toFixed(2)} km/s · Δλ = ${(metrics.binaryMaxDopplerShiftNm ?? 0.0387).toFixed(4)} nm`,
                 detail: `Garis H-α (656,28 nm) terpecah menjadi komponen blueshift dan redshift seiring kedua bintang mengorbit barisenter.`,
+              };
+            case 'gravitational-lensing':
+              return {
+                label: `Lensa Einstein: θE = ${(metrics.einsteinRadiusArcsec ?? 1.8).toFixed(2)}" · μ = ${(metrics.lensingMagnification ?? 4.2).toFixed(2)}×`,
+                detail: `Kelengkungan ruang-waktu galaksi lensa membengkokkan geodesik cahaya kuasar latar membentuk busur kembar atau cincin Einstein.`,
               };
             default:
               return {
@@ -511,6 +528,21 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
                   delta: `ΔK₁ = ${(deltaK >= 0 ? '+' : '')}${deltaK.toFixed(2)} km/s`,
                 };
               }
+              case 'gravitational-lensing': {
+                const deltaTheta = (metricsB.einsteinRadiusArcsec ?? 0) - (metrics.einsteinRadiusArcsec ?? 0);
+                return {
+                  key: 'lensMass12Solar' as const,
+                  label: 'Massa Lensa M (B)',
+                  unit: '×10¹²M☉',
+                  min: 0.5,
+                  max: 50,
+                  step: 0.5,
+                  valB: realityBParams.lensMass12Solar ?? 20,
+                  summaryA: `M=${params.lensMass12Solar ?? 8} · θE=${metrics.einsteinRadiusArcsec ?? 1.8}"`,
+                  summaryB: `M=${realityBParams.lensMass12Solar ?? 20} · θE=${metricsB.einsteinRadiusArcsec ?? 2.8}"`,
+                  delta: `ΔθE = ${(deltaTheta >= 0 ? '+' : '')}${deltaTheta.toFixed(2)}"`,
+                };
+              }
               default:
                 return {
                   key: 'customSemiMajorAxisAu' as const,
@@ -565,6 +597,8 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
                         ? params.greenhouseGasPpm ?? 420
                         : astroVar.key === 'binaryInclinationDeg'
                         ? params.binaryInclinationDeg ?? 75
+                        : astroVar.key === 'lensMass12Solar'
+                        ? params.lensMass12Solar ?? 8.0
                         : params.customSemiMajorAxisAu
                     }
                     onChange={(nextVal) =>
@@ -667,6 +701,7 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
               <option value="hubble-expansion">Ekspansi Alam Semesta &amp; Hukum Hubble</option>
               <option value="planetary-atmosphere-greenhouse">Atmosfer Planet, Albedo &amp; Efek Rumah Kaca</option>
               <option value="doppler-redshift-binary">Bintang Biner Spektroskopik &amp; Pergeseran Doppler</option>
+              <option value="gravitational-lensing">Lensa Gravitasi Einstein &amp; Cincin Relativitas Umum</option>
             </select>
           </div>
 

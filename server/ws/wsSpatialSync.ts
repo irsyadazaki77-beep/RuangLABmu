@@ -86,7 +86,10 @@ export function handleCursor3DMove(
   payload: WsPayloadOf<'CURSOR_3D_MOVE'>,
   services: WsHandlerServices
 ): void {
-  ws.userId = payload.userId;
+  if (!ws.sessionClaims && !ws.roomId) return;
+  const effectiveUserId =
+    ws.sessionClaims?.role === 'student' ? ws.sessionClaims.sub : payload.userId;
+  ws.userId = effectiveUserId;
   ws.userName = payload.userName;
   // Never allow an unverified socket to escalate ws.role to 'Pengajar' via CURSOR_3D_MOVE
   const effectiveRole: 'Siswa' | 'Pengajar' =
@@ -97,7 +100,10 @@ export function handleCursor3DMove(
 
   services.broadcastGroup(
     payload.groupId,
-    { type: 'CURSOR_3D_MOVE', payload: { ...payload, role: effectiveRole } },
+    {
+      type: 'CURSOR_3D_MOVE',
+      payload: { ...payload, userId: effectiveUserId, role: effectiveRole },
+    },
     ws,
     ws.roomId,
     ws.schoolId
@@ -109,9 +115,14 @@ export function handleCursor3DLeave(
   payload: WsPayloadOf<'CURSOR_3D_LEAVE'>,
   services: WsHandlerServices
 ): void {
+  if (!ws.sessionClaims && !ws.roomId) return;
+  const effectiveUserId =
+    ws.sessionClaims?.role === 'student'
+      ? ws.sessionClaims.sub
+      : ws.userId || payload.userId;
   services.broadcastGroup(
     payload.groupId,
-    { type: 'CURSOR_3D_LEAVE', payload },
+    { type: 'CURSOR_3D_LEAVE', payload: { ...payload, userId: effectiveUserId } },
     ws,
     ws.roomId,
     ws.schoolId
@@ -123,8 +134,13 @@ export function handleParamLockAcquire(
   reqLock: WsPayloadOf<'PARAM_LOCK_ACQUIRE'>,
   services: WsHandlerServices
 ): void {
+  if (!ws.sessionClaims && !ws.roomId) return;
   const { state, broadcastGroup } = services;
-  ws.userId = reqLock.lockedByUserId;
+  const effectiveUserId =
+    ws.sessionClaims?.role === 'student'
+      ? ws.sessionClaims.sub
+      : reqLock.lockedByUserId;
+  ws.userId = effectiveUserId;
   ws.userName = reqLock.lockedByName;
   ws.groupId = reqLock.groupId;
 
@@ -135,10 +151,11 @@ export function handleParamLockAcquire(
   if (
     !existing ||
     now > existing.expiresAt ||
-    existing.lockedByUserId === reqLock.lockedByUserId
+    existing.lockedByUserId === effectiveUserId
   ) {
     const grantedLock: ParameterLockPayload & { roomId?: string; schoolId?: string } = {
       ...reqLock,
+      lockedByUserId: effectiveUserId,
       ...(ws.roomId ? { roomId: ws.roomId } : {}),
       ...(ws.schoolId ? { schoolId: ws.schoolId } : {}),
       expiresAt:
@@ -164,16 +181,30 @@ export function handleParamLockRelease(
   payload: WsPayloadOf<'PARAM_LOCK_RELEASE'>,
   services: WsHandlerServices
 ): void {
+  if (!ws.sessionClaims && !ws.roomId) return;
   const { state, broadcastGroup } = services;
   const { groupId, paramKey, userId } = payload;
 
   const lockKey = `${ws.roomId || groupId}:${paramKey}`;
   const existing = state.parameterLocks.get(lockKey);
-  if (existing && existing.lockedByUserId === userId) {
+  if (!existing) return;
+
+  const callerUserId =
+    ws.sessionClaims?.role === 'student'
+      ? ws.sessionClaims.sub
+      : ws.userId || userId;
+  const canRelease =
+    ws.role === 'Pengajar' ||
+    (Boolean(callerUserId) && existing.lockedByUserId === callerUserId);
+
+  if (canRelease) {
     state.parameterLocks.delete(lockKey);
     broadcastGroup(
       groupId,
-      { type: 'PARAM_LOCK_RELEASE', payload },
+      {
+        type: 'PARAM_LOCK_RELEASE',
+        payload: { ...payload, userId: existing.lockedByUserId },
+      },
       undefined,
       ws.roomId,
       ws.schoolId
@@ -186,6 +217,7 @@ export function handleParamValueSync(
   payload: WsPayloadOf<'PARAM_VALUE_SYNC'>,
   services: WsHandlerServices
 ): void {
+  if (!ws.sessionClaims && !ws.roomId) return;
   services.broadcastGroup(
     payload.groupId,
     { type: 'PARAM_VALUE_SYNC', payload },

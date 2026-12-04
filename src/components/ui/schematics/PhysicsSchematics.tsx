@@ -444,7 +444,42 @@ export const PhysicsSchematics: React.FC<DomainSchematicProps> = ({
     );
   }
 
-  // 12. Universal Gravitation & Escape Velocity (gravity-orbital)
+  // 12. Archimedes Buoyancy & Eureka Overflow Tank (archimedes-buoyancy)
+  if (
+    moduleId === 'archimedes-buoyancy' ||
+    keyText.includes('archimedes') ||
+    keyText.includes('apung') ||
+    keyText.includes('hidrometer')
+  ) {
+    return (
+      <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* Spring Dynamometer top */}
+        <rect x="108" y="8" width="16" height="22" rx="3" stroke="#94a3b8" />
+        <line x1="116" y1="30" x2="116" y2="48" stroke="#cbd5e1" />
+        {/* Eureka Overflow Tank */}
+        <path d="M 76 38 L 76 96 L 156 96 L 156 56 L 176 62" />
+        <path d="M 156 38 L 156 50" />
+        {/* Fluid fill */}
+        <rect x="78" y="54" width="76" height="40" fill="#0ea5e9" fillOpacity="0.24" stroke="none" />
+        <line x1="76" y1="54" x2="156" y2="54" stroke="#38bdf8" />
+        {/* Submerged block + Force vectors Fa (up) & W (down) */}
+        <rect x="102" y="48" width="28" height="28" rx="2" fill="#f59e0b" fillOpacity="0.32" stroke="#f59e0b" />
+        <line x1="116" y1="58" x2="116" y2="36" stroke="#10b981" strokeWidth="1.8" />
+        <path d="M 112 41 L 116 36 L 120 41" stroke="#10b981" />
+        <line x1="116" y1="68" x2="116" y2="90" stroke="#f43f5e" strokeWidth="1.8" />
+        <path d="M 112 85 L 116 90 L 120 85" stroke="#f43f5e" />
+        {/* Displaced water catch beaker */}
+        <path d="M 176 62 Q 186 70 186 80" stroke="#38bdf8" strokeDasharray="3 2" />
+        <path d="M 174 72 L 174 96 L 200 96 L 200 72" />
+        <rect x="176" y="84" width="22" height="11" fill="#0ea5e9" fillOpacity="0.3" stroke="none" />
+        <text x="166" y="28" fill="#10b981" fontSize="8.5" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          Fa = ρ·g·Vcelup
+        </text>
+      </g>
+    );
+  }
+
+  // 13. Universal Gravitation & Escape Velocity (gravity-orbital)
   return (
     <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* Bound circular orbit dashed */}

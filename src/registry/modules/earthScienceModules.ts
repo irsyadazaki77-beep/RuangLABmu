@@ -1,9 +1,11 @@
-﻿import type { ExperimentModule } from '../experimentRegistry';
+import type { ExperimentModule } from '../experimentRegistry';
 import {
   computeSeismicStep,
   computeGreenhouseStep,
   computeDarcyHydrologyStep,
   computeRadioactiveDecayStep,
+  computePlateVolcanoStep,
+  computeTsunamiShoalingStep,
 } from '../../workers/domains/earth/earthDomainSim';
 
 export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
@@ -126,6 +128,18 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
         correctIndex: 0,
         explanation: 'Gelombang P (kompresional) merambat paling cepat melalui medium padat maupun cair sehingga selalu tiba pertama kali.',
       },
+      {
+        id: 'q-seis-2',
+        question: 'Jika selisih waktu tiba gelombang S−P di stasiun A dua kali lebih lama dibanding stasiun B pada struktur kerak yang seragam, apa kesimpulannya?',
+        options: [
+          'Jarak hiposentrum gempa ke stasiun A sekitar dua kali lebih jauh dibanding stasiun B',
+          'Magnitudo gempa di stasiun A dua kali lebih besar daripada di stasiun B',
+          'Kedalaman fokus gempa berubah menjadi setengahnya',
+          'Gelombang P tidak merambat menuju stasiun A',
+        ],
+        correctIndex: 0,
+        explanation: 'Karena Δt = d · (1/vₛ − 1/vₚ), selisih waktu tiba S−P berbanding lurus dengan jarak hiposentrum d dari stasiun pencatat.',
+      },
     ],
     computeStep: (params, timeSec) => {
       const res = computeSeismicStep(params, timeSec);
@@ -233,6 +247,18 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
         correctIndex: 0,
         explanation: 'Albedo (α) menyatakan fraksi radiasi matahari yang dipantulkan; semakin tinggi α, semakin kecil energi (1 - α)S₀/4 yang diserap.',
       },
+      {
+        id: 'q-gh-2',
+        question: 'Mengapa gas rumah kaca seperti CO₂ dan uap air mampu menghangatkan permukaan Bumi?',
+        options: [
+          'Karena gas rumah kaca menghalangi seluruh cahaya tampak Matahari masuk ke Bumi',
+          'Karena gas rumah kaca meloloskan radiasi surya gelombang pendek namun menyerap dan memancarkan kembali radiasi inframerah gelombang panjang dari permukaan Bumi',
+          'Karena gas rumah kaca menghasilkan reaksi fusi termonuklir di troposfer',
+          'Karena gas rumah kaca menurunkan konstanta surya Matahari',
+        ],
+        correctIndex: 1,
+        explanation: 'Molekul CO₂ dan H₂O menyerap pita radiasi inframerah termal yang dipancarkan permukaan Bumi lalu memancarkannya kembali ke segala arah, termasuk kembali ke permukaan.',
+      },
     ],
     computeStep: (params, timeSec) => {
       const res = computeGreenhouseStep(params, timeSec);
@@ -339,6 +365,18 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
         correctIndex: 0,
         explanation: 'Karena Q = K·A·(Δh/L), debit berbanding terbalik dengan panjang lintasan akuifer L.',
       },
+      {
+        id: 'q-darcy-2',
+        question: 'Manakah material akuifer di bawah ini yang umumnya memiliki konduktivitas hidrolik (K) paling tinggi sehingga menghasilkan debit aliran air tanah terbesar?',
+        options: [
+          'Kerikil dan pasir kasar dengan pori besar yang saling terhubung',
+          'Lapisan lempung padat (clay) berbutir sangat halus',
+          'Batuan granit masif tanpa rekahan',
+          'Lapisan beton kedap air',
+        ],
+        correctIndex: 0,
+        explanation: 'Kerikil dan pasir kasar memiliki ruang pori besar dan permeabilitas tinggi sehingga hambatan aliran fluida kecil dan nilai K jauh lebih besar dibanding lempung.',
+      },
     ],
     computeStep: (params, timeSec) => {
       const res = computeDarcyHydrologyStep(params, timeSec);
@@ -427,6 +465,18 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
         correctIndex: 0,
         explanation: 'Setelah 3 waktu paruh: (1/2)³ = 1/8 = 12.5% inti induk tersisa.',
       },
+      {
+        id: 'q-rad-2',
+        question: 'Mengapa metode penanggalan Karbon-14 (T₁/₂ = 5,73 ribu tahun) efektif untuk artefak purba ribuan tahun, namun tidak dipakai untuk menentukan umur batuan berumur miliaran tahun?',
+        options: [
+          'Karena batuan purba tidak mengandung atom apa pun',
+          'Karena waktu paruh Karbon-14 berubah menjadi nol pada suhu dingin',
+          'Karena setelah sekitar 50–60 ribu tahun, jumlah Karbon-14 tersisa terlalu kecil untuk dideteksi secara akurat',
+          'Karena Karbon-14 hanya meluruh di laboratorium',
+        ],
+        correctIndex: 2,
+        explanation: 'Setelah ~10 waktu paruh (~57 ribu tahun), sisa Karbon-14 kurang dari 0,1% sehingga berada di bawah batas deteksi presisi; batuan miliaran tahun diukur dengan isotop berwaktu paruh panjang seperti U-238.',
+      },
     ],
     computeStep: (params, timeSec) => {
       const res = computeRadioactiveDecayStep(params, timeSec);
@@ -436,6 +486,191 @@ export const EARTH_SCIENCE_MODULES: ExperimentModule[] = [
         decayConstant: res.decayConstant,
         activityBq: res.activityBq,
         halfLivesElapsed: res.halfLivesElapsed,
+      };
+    },
+  },
+
+  {
+    id: 'earth-plate-volcano',
+    title: 'Tektonik Lempeng Subduksi & Erupsi Gunung Api (Ring of Fire)',
+    domain: 'kebumian',
+    subCategory: 'Vulkanologi & Tektonik Lempeng',
+    chapterNumber: 9,
+    chapterTitle: 'Ilmu Kebumian, Iklim & Radiometrik',
+    competencyLevel: 'Menengah',
+    supportedTiers: ['SMP', 'SMA', 'Mahasiswa'],
+    difficulty: 2,
+    estimatedMinutes: 25,
+    objectives: {
+      SMP: [
+        'Menjelaskan bagaimana penunjaman lempeng samudra di bawah lempeng benua membentuk deretan gunung api di Cincin Api Nusantara.',
+        'Membedakan letusan efusif (aliran lava encer) dan letusan eksplosif (kolom abu tinggi) berdasarkan kekentalan magma.',
+      ],
+      SMA: [
+        'Menganalisis pengaruh kadar silika SiO₂ dan gas volatil H₂O/SO₂ terhadap viskositas magma, tekanan dapur magma, serta tinggi kolom erupsi.',
+        'Menentukan Indeks Eksplosivitas Vulkanik (VEI) dan klasifikasi tipe erupsi dari skenario gunung api Nusantara.',
+      ],
+      Mahasiswa: [
+        'Memodelkan polimerisasi silikat log₁₀(η) terhadap perangkap gas volatil dan hukum skala kolom Plinian H ∝ Q⁰·²⁵.',
+      ],
+    },
+    theorySummary:
+      'Di zona subduksi seperti Palung Jawa–Sumatra, lempeng samudra yang menunjam ke dalam mantel melepaskan air yang menurunkan titik leleh batuan sehingga terbentuk magma. Kadar silika (SiO₂) menentukan panjang rantai polimer silikat yang mengatur kekentalan (viskositas) magma secara eksponensial. Magma basaltik berkadar silika rendah (~48%) mengalir encer (efusif), sedangkan magma andesitik–riolitik berkadar silika tinggi (>60%) memerangkap gas volatil hingga tekanannya meledak menghasilkan kolom abu Plinian menjulang puluhan kilometer.',
+    keyEquations: [
+      '\\log_{10}\\eta \\propto [\\text{SiO}_2] - k \\cdot [\\text{Gas}]',
+      'H_{\\text{plume}} \\propto Q_{\\text{erupsi}}^{1/4}',
+      '\\text{VEI} = f(\\log_2 H_{\\text{plume}})',
+    ],
+    apparatusList: [
+      'Penampang Diorama 3D Zona Subduksi Lempeng Samudra–Benua & Stratovolkano',
+      'Sensor Tekanan Dapur Magma (MPa) & Viscometer Magma Silikat',
+      'Radar Pengukur Tinggi Kolom Abu Erupsi (km) & Skala VEI PVMBG',
+    ],
+    safetyNotes: [
+      'Kenali radius kawasan rawan bencana (KRB) gunung api serta bahaya awan panas guguran (piroklastik) saat status Awas.',
+      'Simulasi bersifat edukatif berbasis model vulkanologi standar.',
+    ],
+    parameters: [
+      { key: 'magmaSilicaPct', label: 'Kadar Silika Magma (SiO₂)', unit: '%', min: 45, max: 75, step: 1, defaultValue: 60, variableRole: 'bebas' },
+      { key: 'volatileGasPct', label: 'Kadar Gas Volatil (H₂O/SO₂)', unit: '%', min: 0.5, max: 7.0, step: 0.5, defaultValue: 3.5, variableRole: 'bebas' },
+      { key: 'subductionSpeedCmYr', label: 'Laju Subduksi Lempeng', unit: 'cm/thn', min: 1, max: 15, step: 0.5, defaultValue: 7.0, variableRole: 'kontrol' },
+      { key: 'chamberDepthKm', label: 'Kedalaman Dapur Magma', unit: 'km', min: 2, max: 20, step: 1, defaultValue: 6, variableRole: 'kontrol', instrumentType: 'ruler' },
+    ],
+    outputs: [
+      { key: 'plumeHeightKm', label: 'Tinggi Kolom Abu (H)', unit: 'km', formulaLatex: 'H_{\\text{plume}}', precision: 2 },
+      { key: 'veiIndex', label: 'Indeks Eksplosivitas (VEI)', unit: 'VEI', formulaLatex: '\\text{VEI}', precision: 1 },
+      { key: 'magmaPressureMpa', label: 'Tekanan Dapur Magma', unit: 'MPa', formulaLatex: 'P_{\\text{magma}}', precision: 1 },
+      { key: 'logViscosityPaS', label: 'Log Viskositas (log₁₀ η)', unit: 'Pa·s', formulaLatex: '\\log_{10}\\eta', precision: 2 },
+    ],
+    defaultRegressionAxes: {
+      xKey: 'magmaSilicaPct',
+      yKey: 'plumeHeightKm',
+      expectedSlopeMeaning: 'Peningkatan eksplosivitas dan tinggi kolom erupsi seiring naiknya kadar silika magma',
+    },
+    preLabQuiz: [
+      {
+        id: 'volc-q1',
+        question: 'Mengapa magma dengan kadar silika SiO₂ tinggi (misalnya 68–72%) cenderung memicu letusan eksplosif hebat dibanding magma basaltik berkadar silika rendah (~48%)?',
+        options: [
+          'Karena silika membuat magma menjadi sangat encer seperti air',
+          'Karena rantai polimer silika meningkatkan viskositas magma secara drastis sehingga gelembung gas volatil terperangkap dan membangun tekanan ekstrem',
+          'Karena magma bersilika tinggi bersuhu lebih panas 3000 °C',
+          'Karena lempeng benua tidak memiliki dapur magma',
+        ],
+        correctIndex: 1,
+        explanation: 'Silika membentuk ikatan jaringan Si–O yang sangat kental sehingga gas terlarut sulit lepas perlahan dan akhirnya meledak secara eksplosif saat mencapai permukaan.',
+      },
+      {
+        id: 'volc-q2',
+        question: 'Apa mekanisme utama terbentuknya magma di zona subduksi Cincin Api Indonesia (seperti busur gunung api Jawa dan Sumatra)?',
+        options: [
+          'Pencairan kerak samudra akibat gesekan angin permukaan',
+          'Pelepasan air dari lempeng samudra yang menunjam menurunkan titik leleh batuan mantel di atasnya (flux melting)',
+          'Pendinginan air laut di palung dalam',
+          'Tumbukan meteorit secara berkala',
+        ],
+        correctIndex: 1,
+        explanation: 'Air dan mineral terhidrasi yang terbawa lempeng samudra masuk ke mantel atas menurunkan titik lebur peridotit sehingga memicu pelelehan parsial (flux melting) pembentuk magma.',
+      },
+    ],
+    computeStep: (params, timeSec) => {
+      const res = computePlateVolcanoStep(params, timeSec);
+      return {
+        logViscosityPaS: res.logViscosityPaS,
+        magmaPressureMpa: res.magmaPressureMpa,
+        plumeHeightKm: res.plumeHeightKm,
+        veiIndex: res.veiIndex,
+        eruptionStyleCode: res.eruptionStyleCode,
+      };
+    },
+  },
+
+  {
+    id: 'earth-tsunami-shoaling',
+    title: 'Propagasi Gelombang Tsunami & Pendangkalan Batimetri (Hukum Green)',
+    domain: 'kebumian',
+    subCategory: 'Oseanografi & Mitigasi Bencana',
+    chapterNumber: 9,
+    chapterTitle: 'Ilmu Kebumian, Iklim & Radiometrik',
+    competencyLevel: 'Menengah',
+    supportedTiers: ['SMP', 'SMA', 'Mahasiswa'],
+    difficulty: 2,
+    estimatedMinutes: 22,
+    objectives: {
+      SMP: [
+        'Memahami mengapa gelombang tsunami tampak kecil di laut dalam namun menjulang tinggi saat mendekati pantai dangkal.',
+        'Menghitung perkiraan waktu tempuh tsunami menuju garis pantai untuk kesiapsiagaan evakuasi dini.',
+      ],
+      SMA: [
+        'Menghitung kecepatan gelombang air dangkal c = √(g · H) dan panjang gelombang λ = c · T di samudra dalam.',
+        'Membuktikan Hukum Green Aₚ = A₀ · (H₀ / Hₚ)^(1/4) tentang amplifikasi amplitudo gelombang saat mengalami pendangkalan (shoaling).',
+      ],
+      Mahasiswa: [
+        'Menganalisis kekekalan fluks energi gelombang panjang (c · A² = konstan), estimasi run-up pesisir, dan parameter sistem peringatan dini InaTEWS.',
+      ],
+    },
+    theorySummary:
+      'Tsunami tektonik memiliki panjang gelombang sangat besar (ratusan kilometer) dibanding kedalaman samudra sehingga berperilaku sebagai gelombang air dangkal dengan kecepatan c = √(g · H). Di laut dalam (H₀ = 4000 m), tsunami melaju secepat pesawat jet (~710 km/jam) dengan amplitudo kecil (~1 m). Saat memasuki paparan benua yang dangkal, kecepatannya melambat drastis dan energinya memampat secara vertikal mengikuti Hukum Green Aₚ = A₀ · (H₀ / Hₚ)^(1/4), menimbulkan gelombang tinggi dan run-up daratan.',
+    keyEquations: [
+      'c = \\sqrt{g \\cdot H}',
+      'A_{\\text{pantai}} = A_0 \\cdot \\left(\\frac{H_0}{H_{\\text{pantai}}}\\right)^{1/4}',
+      't_{\\text{ETA}} = \\frac{D}{c_{\\text{rata}}}',
+    ],
+    apparatusList: [
+      'Kanal Batimetri Samudra 3D Berlereng dari Palung Dalam ke Garis Pantai',
+      'Pelampung Detektor Tsunami DART & Stasiun Pemantau Pasang Surut',
+      'Alat Ukur Amplitudo Gelombang & Timer Peringatan Dini (ETA)',
+    ],
+    safetyNotes: [
+      'Prinsip mitigasi nyata: jika merasakan gempa kuat di pesisir lebih dari 20 detik, segera evakuasi ke tempat tinggi tanpa menunggu air laut surut.',
+    ],
+    parameters: [
+      { key: 'oceanDepthM', label: 'Kedalaman Laut Dalam (H₀)', unit: 'm', min: 500, max: 6000, step: 250, defaultValue: 4000, variableRole: 'bebas', instrumentType: 'ruler' },
+      { key: 'initialWaveAmpM', label: 'Amplitudo Awal Laut Dalam (A₀)', unit: 'm', min: 0.2, max: 4.0, step: 0.2, defaultValue: 1.2, variableRole: 'bebas' },
+      { key: 'coastalDepthM', label: 'Kedalaman Perairan Pantai (Hₚ)', unit: 'm', min: 2, max: 50, step: 2, defaultValue: 10, variableRole: 'kontrol', instrumentType: 'ruler' },
+      { key: 'shoreDistanceKm', label: 'Jarak Sumber ke Pantai (D)', unit: 'km', min: 20, max: 600, step: 20, defaultValue: 180, variableRole: 'kontrol', instrumentType: 'ruler' },
+    ],
+    outputs: [
+      { key: 'deepWaveSpeedKmh', label: 'Kecepatan Laut Dalam (c)', unit: 'km/jam', formulaLatex: 'c = \\sqrt{g H_0}', precision: 1 },
+      { key: 'coastalAmplitudeM', label: 'Amplitudo Pantai (Hukum Green)', unit: 'm', formulaLatex: 'A_0(H_0/H_p)^{1/4}', precision: 2 },
+      { key: 'runupHeightM', label: 'Estimasi Run-Up Daratan', unit: 'm', formulaLatex: 'R_{\\text{runup}}', precision: 2 },
+      { key: 'arrivalEtaMin', label: 'Waktu Tiba Peringatan (ETA)', unit: 'menit', formulaLatex: 't = D / c_{\\text{rata}}', precision: 1 },
+    ],
+    defaultRegressionAxes: {
+      xKey: 'oceanDepthM',
+      yKey: 'deepWaveSpeedKmh',
+      expectedSlopeMeaning: 'Pertumbuhan akar kuadrat kecepatan propagasi tsunami c terhadap kedalaman samudra H₀',
+    },
+    preLabQuiz: [
+      {
+        id: 'tsun-q1',
+        question: 'Sebuah tsunami merambat di samudra berkedalaman 4000 m (g ≈ 10 m/s²). Berapakah kecepatan rambat gelombang tersebut di laut dalam?',
+        options: ['20 m/s (72 km/jam)', '200 m/s (720 km/jam)', '400 m/s (1440 km/jam)', '4000 m/s'],
+        correctIndex: 1,
+        explanation: 'Menggunakan rumus gelombang air dangkal c = √(g·H) = √(10 × 4000) = √40000 = 200 m/s atau 720 km/jam, secepat pesawat jet komersial.',
+      },
+      {
+        id: 'tsun-q2',
+        question: 'Menurut Hukum Green Aₚ = A₀·(H₀/Hₚ)^(1/4), apa yang terjadi ketika tsunami bergerak dari laut dalam (H₀ = 4000 m) menuju perairan dangkal dekat pantai (Hₚ = 10 m)?',
+        options: [
+          'Kecepatan bertambah cepat dan tinggi gelombang mengecil',
+          'Kecepatan melambat drastis, panjang gelombang memendek, dan amplitudo gelombang melonjak lebih dari 4 kali lipat',
+          'Amplitudo tetap persis sama seperti di laut dalam',
+          'Gelombang berhenti total sebelum mencapai pantai',
+        ],
+        correctIndex: 1,
+        explanation: 'Pendangkalan (shoaling) memperlambat kecepatan rambat c = √(gH) sehingga energi gelombang memampat vertikal dengan faktor (4000/10)^(1/4) = 400^(1/4) ≈ 4,47 kali lipat.',
+      },
+    ],
+    computeStep: (params, timeSec) => {
+      const res = computeTsunamiShoalingStep(params, timeSec);
+      return {
+        deepWaveSpeedMs: res.deepWaveSpeedMs,
+        deepWaveSpeedKmh: res.deepWaveSpeedKmh,
+        wavelengthKm: res.wavelengthKm,
+        coastalAmplitudeM: res.coastalAmplitudeM,
+        runupHeightM: res.runupHeightM,
+        arrivalEtaMin: res.arrivalEtaMin,
       };
     },
   },

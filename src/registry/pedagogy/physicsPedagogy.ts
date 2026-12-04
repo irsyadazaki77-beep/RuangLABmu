@@ -730,6 +730,58 @@ export const PHYSICS_PEDAGOGY: Record<string, ModulePedagogyBundle> = {
         'Tanda minus dalam Hukum Faraday menjamin kekekalan energi: apabila arus induksi justru membantu mempercepat magnet, energi listrik gratis akan tercipta tanpa usaha mekanik.',
     },
   },
+
+  'archimedes-buoyancy': {
+    keyTakeaways: [
+      'Gaya apung Archimedes besarnya tepat sama dengan berat fluida yang dipindahkan oleh bagian benda yang tercelup: Fₐ = ρf · Vcelup · g.',
+      'Benda mengapung jika massa jenis benda lebih kecil dari massa jenis fluida (ρb < ρf), melayang jika ρb = ρf, dan tenggelam jika ρb > ρf.',
+      'Berat semu benda yang tercelup penuh di dalam cairan selalu berkurang sebesar gaya apung: Wsemu = Wudara − Fₐ.',
+    ],
+    everydayAnalogy: {
+      title: 'Mengangkat Batu di Dalam Kolam Renang',
+      scenario:
+        'Saat menyelam di kolam renang, mengangkat batu besar atau tubuh teman terasa jauh lebih ringan daripada saat mengangkatnya di daratan kering.',
+      connection:
+        'Air mendorong tubuh atau batu ke atas dengan gaya apung sebesar berat volume air yang tersingkir, sehingga beban nyata yang harus ditahan tangan (berat semu) berkurang drastis.',
+    },
+    formulaBreakdown: [
+      { symbol: 'ρf', name: 'Massa jenis fluida', unit: 'kg/m³', role: 'bebas', explanation: 'Kerapatan cairan tempat benda dicelupkan (air murni 1000, air laut 1025, gliserin 1260).' },
+      { symbol: 'ρb', name: 'Massa jenis benda', unit: 'kg/m³', role: 'bebas', explanation: 'Kerapatan rata-rata silinder uji yang menentukan apakah benda terapung atau tenggelam.' },
+      { symbol: 'V', name: 'Volume total benda', unit: 'L', role: 'bebas', explanation: 'Volume ruang yang ditempati benda uji (1 L = 0,001 m³) untuk menghitung berat di udara dan volume fluida terpindah.' },
+      { symbol: 'Fₐ', name: 'Gaya apung Archimedes', unit: 'N', role: 'terikat', explanation: 'Gaya tekan ke atas fluida akibat selisih tekanan hidrostatik antara sisi bawah dan atas benda.' },
+    ],
+    workedExample: {
+      question:
+        'Sebuah silinder logam bermassa jenis ρb = 2700 kg/m³ (aluminium) bervolume V = 1,0 L (0,001 m³) dicelupkan penuh ke dalam air tawar (ρf = 1000 kg/m³, g = 9,8 m/s²). Hitung berat di udara, gaya apung Fₐ, dan berat semu pada neraca pegas!',
+      given: ['ρb = 2700 kg/m³', 'V = 1,0 L = 0,001 m³', 'ρf = 1000 kg/m³', 'g = 9,8 m/s²'],
+      steps: [
+        'Hitung massa dan berat benda di udara: m = 2700 × 0,001 = 2,7 kg, sehingga Wudara = m × g = 2,7 × 9,8 = 26,46 N.',
+        'Karena ρb > ρf, seluruh volume benda tercelup (100%): Vcelup = 0,001 m³.',
+        'Hitung gaya apung: Fₐ = ρf × Vcelup × g = 1000 × 0,001 × 9,8 = 9,80 N.',
+        'Hitung berat semu terbaca dinamometer: Wsemu = Wudara − Fₐ = 26,46 − 9,80 = 16,66 N.',
+      ],
+      answer: 'Wudara = 26,46 N; Fₐ = 9,80 N; Wsemu = 16,66 N',
+      physicalMeaning:
+        'Air yang tumpah ke gelas penampung melalui corong pancuran memiliki berat tepat 9,80 N (massa 1,0 kg), identik dengan selisih penurunan skala neraca pegas.',
+    },
+    glossary: [
+      { term: 'Gaya Apung (Buoyancy)', definition: 'Resultan gaya vertikal ke atas yang dikerahkan fluida terhadap benda yang tercelup sebagian atau seluruhnya.' },
+      { term: 'Berat Semu (Apparent Weight)', definition: 'Gaya tarik ke bawah yang terbaca pada neraca pegas saat benda dicelupkan ke dalam fluida (Wudara − Fₐ).' },
+      { term: 'Fraksi Tercelup', definition: 'Persentase volume benda yang berada di bawah permukaan cairan; pada benda mengapung nilainya tepat sama dengan ρb / ρf.' },
+      { term: 'Hidrometer', definition: 'Instrumen kaca berskala yang memanfaatkan prinsip apungan Archimedes untuk mengukur massa jenis cairan secara langsung.' },
+    ],
+    deepDiveContent: {
+      historicalContext:
+        'Archimedes dari Sirakusa (~246 SM) merumuskan prinsip gaya apung dalam risalah "On Floating Bodies" setelah memecahkan masalah pengukuran kemurnian mahkota emas Raja Hiero II tanpa merusaknya.',
+      derivationLatex: [
+        'F_a = (P_{\\text{bawah}} - P_{\\text{atas}}) A = (\\rho_f g \\Delta h) A = \\rho_f g V_{\\text{celup}}',
+        '\\frac{V_{\\text{celup}}}{V_{\\text{total}}} = \\frac{\\rho_b}{\\rho_f} \\quad (\\text{untuk } \\rho_b \\le \\rho_f)',
+      ],
+      advancedConcept:
+        'Stabilitas kapal laut tidak hanya bergantung pada gaya apung total, tetapi juga letak titik metasentrum (M) yang harus selalu berada di atas pusat gravitasi (G) agar momen kopel mengembalikan kapal ke posisi tegak saat miring.',
+    },
+  },
 };
+
 
 

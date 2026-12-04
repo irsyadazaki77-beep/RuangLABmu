@@ -76,7 +76,7 @@ export const GuidedWorkflowStepper: React.FC<GuidedWorkflowStepperProps> = ({
       {/* 1. TOP PROGRESS TRACKER */}
       <nav
         aria-label="Tahapan Alur Praktikum"
-        className="w-full comfort-header-surface border-b border-[var(--comfort-border)] py-2 px-3 sm:px-4 text-[var(--comfort-text)] shrink-0 z-40 select-none backdrop-blur-md"
+        className="w-full comfort-header-surface border-b border-[var(--comfort-border)] py-2 px-3 sm:px-4 text-[var(--comfort-text)] shrink-0 z-40 select-none"
       >
         <div className="max-w-[1380px] mx-auto flex items-center justify-between gap-3 sm:gap-4">
           <div className="hidden lg:flex items-center gap-2 text-xs text-[var(--comfort-text-muted)] truncate max-w-xs xl:max-w-md font-semibold">
@@ -154,7 +154,7 @@ export const GuidedWorkflowStepper: React.FC<GuidedWorkflowStepperProps> = ({
 
       {/* 2. BOTTOM SMART NEXT-STEP NAVIGATOR BAR */}
       <footer
-        className="fixed bottom-0 inset-x-0 min-h-[60px] py-2 comfort-header-surface border-t border-[var(--comfort-border)] text-[var(--comfort-text)] px-3 sm:px-4 z-40 flex items-center justify-between select-none backdrop-blur-md shadow-sm"
+        className="fixed bottom-0 inset-x-0 min-h-[60px] py-2 comfort-header-surface border-t border-[var(--comfort-border)] text-[var(--comfort-text)] px-3 sm:px-4 z-40 flex items-center justify-between select-none shadow-sm"
       >
         <div className="max-w-[1380px] w-full mx-auto flex items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">

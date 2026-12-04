@@ -4,7 +4,12 @@ import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WorkflowStep } from '../../stores/useLabStore';
 import { labSound } from '../../utils/soundEngine';
-import { SPRING_LAYOUT_PILL } from '../../styles/motionPresets';
+import {
+  CHECK_POP_VARIANTS,
+  EASE_STUDIO,
+  SPRING_LAYOUT_PILL,
+  SPRING_TACTILE,
+} from '../../styles/motionPresets';
 
 export interface StudentWorkflowStepperProps {
   workflowStep: WorkflowStep;
@@ -51,67 +56,105 @@ export const StudentWorkflowStepper: React.FC<StudentWorkflowStepperProps> = ({
     <nav
       aria-label="Tahapan Alur Praktikum"
       data-onboarding="workflow-stepper"
-      className="flex items-center gap-0.5 bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] p-1 rounded-xl shrink-0 max-w-full overflow-x-auto no-scrollbar"
+      className="flex items-center gap-1 shrink-0 max-w-full overflow-x-auto no-scrollbar"
     >
-      {steps.map((item) => {
+      {steps.map((item, idx) => {
         const isActive = workflowStep === item.step;
+        const connectorFilled = workflowStep > item.step || item.done;
         return (
-          <button
-            key={item.step}
-            type="button"
-            onClick={() => {
-              labSound.playClick();
-              setWorkflowStep(item.step);
-            }}
-            aria-current={isActive ? 'step' : undefined}
-            aria-label={`Pindah ke Tahap ${item.label}`}
-            title={
-              item.needsDataHint
-                ? `Disarankan catat minimal 3 titik data pengamatan terlebih dahulu (${recordsCount}/3 tercatat)`
-                : undefined
-            }
-            className={`relative px-2 xl:px-2.5 py-1 rounded-lg text-2xs font-semibold transition-colors flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
-              isActive
-                ? 'text-white'
-                : item.done
-                ? 'text-[var(--comfort-success)] hover:bg-[var(--comfort-surface)]'
-                : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface)]'
-            }`}
-          >
-            {isActive && (
-              <motion.span
-                layoutId="student-workflow-active-pill"
-                transition={SPRING_LAYOUT_PILL}
-                className="absolute inset-0 rounded-lg bg-[var(--comfort-accent-solid)] shadow-xs"
-              />
-            )}
-            <span className="relative z-10 flex items-center gap-1">
-              {item.done && !isActive && (
-                <CheckCircle2 className="w-3 h-3 text-[var(--comfort-success)] shrink-0" />
-              )}
-              <span>{item.label}</span>
-              {item.badge && (
-                <span
-                  className={`font-mono text-2xs px-1 rounded tabular-nums ${
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : isAnalysisReady
-                      ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)]'
-                      : 'bg-[var(--comfort-surface)] text-[var(--comfort-text-muted)]'
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-              {item.needsDataHint && !isActive && (
-                <span
-                  data-testid="step3-readiness-dot"
-                  className="w-1.5 h-1.5 rounded-full bg-[var(--comfort-warning)] shrink-0"
-                  aria-hidden="true"
+          <React.Fragment key={item.step}>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              transition={SPRING_TACTILE}
+              onClick={() => {
+                labSound.playClick();
+                setWorkflowStep(item.step);
+              }}
+              aria-current={isActive ? 'step' : undefined}
+              aria-label={`Pindah ke Tahap ${item.label}`}
+              title={
+                item.needsDataHint
+                  ? `Disarankan catat minimal 3 titik data pengamatan terlebih dahulu (${recordsCount}/3 tercatat)`
+                  : undefined
+              }
+              className={`relative px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+                isActive
+                  ? 'text-[var(--comfort-accent)] font-semibold'
+                  : item.done
+                  ? 'text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="student-workflow-active-pill"
+                  transition={SPRING_LAYOUT_PILL}
+                  className="absolute inset-0 rounded-lg bg-[var(--comfort-accent-soft)] border border-[var(--comfort-accent-border)]/50"
                 />
               )}
-            </span>
-          </button>
+              <span className="relative z-10 flex items-center gap-1.5">
+                {item.done && !isActive ? (
+                  <motion.span
+                    key={`done-${item.step}`}
+                    variants={CHECK_POP_VARIANTS}
+                    initial="hidden"
+                    animate="visible"
+                    className="inline-flex shrink-0"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--comfort-success)] shrink-0" />
+                  </motion.span>
+                ) : (
+                  <span
+                    className={`w-4 h-4 rounded-full text-2xs font-mono font-semibold flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                      isActive
+                        ? 'bg-[var(--comfort-accent-solid)] text-white shadow-2xs'
+                        : 'bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text-muted)]'
+                    }`}
+                  >
+                    {item.step}
+                  </span>
+                )}
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span
+                    className={`font-mono text-2xs tabular-nums transition-colors duration-150 ${
+                      isActive
+                        ? 'text-[var(--comfort-accent)] font-semibold'
+                        : isAnalysisReady
+                        ? 'text-[var(--comfort-success)]'
+                        : 'text-[var(--comfort-text-muted)]'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+                {item.needsDataHint && !isActive && (
+                  <span
+                    data-testid="step3-readiness-dot"
+                    className="font-mono text-2xs text-[var(--comfort-warning)] shrink-0"
+                    aria-hidden="true"
+                  >
+                    ▲
+                  </span>
+                )}
+              </span>
+            </motion.button>
+            {idx < steps.length - 1 && (
+              <span
+                className="relative w-4 h-[2px] rounded-full bg-[var(--comfort-border)]/80 shrink-0 hidden xl:block overflow-hidden"
+                aria-hidden="true"
+              >
+                <motion.span
+                  initial={false}
+                  animate={{ scaleX: connectorFilled ? 1 : 0 }}
+                  transition={{ duration: 0.24, ease: EASE_STUDIO }}
+                  style={{ transformOrigin: 'left center' }}
+                  className="absolute inset-0 rounded-full bg-[var(--comfort-accent)]"
+                />
+              </span>
+            )}
+          </React.Fragment>
         );
       })}
     </nav>

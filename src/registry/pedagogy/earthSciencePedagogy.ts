@@ -300,4 +300,131 @@ export const EARTH_SCIENCE_PEDAGOGY: Record<string, ModulePedagogyBundle> = {
       },
     ],
   },
+
+  'earth-plate-volcano': {
+    keyTakeaways: [
+      'Di zona subduksi, lempeng samudra yang lebih rapat menunjam ke bawah lempeng benua dan melepaskan air yang menurunkan titik leleh mantel membentuk magma.',
+      'Kandungan silika (SiO₂) adalah pengendali utama kekentalan magma: magma kaya silika (> 65%) sangat kental dan memerangkap gas sehingga memicu letusan eksplosif tinggi.',
+      'Skala VEI (Volcanic Explosivity Index) bersifat logaritmik sehingga kenaikan 1 tingkat VEI berarti volume tefra lontaran meningkat sekitar 10 kali lipat.',
+    ],
+    everydayAnalogy: {
+      title: 'Mengocok Botol Soda vs Memanaskan Bubur Kental',
+      scenario:
+        'Air mendidih melepaskan gelembung uap dengan tenang, tetapi bubur kental atau saus tomat pekat menahan uap panas hingga akhirnya meletup kuat menyembur keluar dari panci.',
+      connection:
+        'Magma basaltik rendah silika mengalir encer seperti air mendidih, sedangkan magma andesitik-riolitik kaya silika berperilaku seperti bubur kental yang memerangkap tekanan gas hingga meletus hebat.',
+    },
+    formulaBreakdown: [
+      { symbol: 'SiO₂', name: 'Kadar silika magma', unit: '%', role: 'bebas', explanation: 'Rantai polimer silikat dalam lelehan magma yang menaikkan viskositas secara eksponensial.' },
+      { symbol: 'H₂O', name: 'Gas terlarut magma', unit: '%', role: 'bebas', explanation: 'Fraksi volatil pendorong tekanan kantong magma yang mengembang pesat saat naik ke permukaan.' },
+      { symbol: 'H', name: 'Tinggi kolom abu vulkanik', unit: 'km', role: 'terikat', explanation: 'Ketinggian letusan vertikal ke troposfer atau stratosfer (sebanding dengan daya erupsi pangkat seperempat).' },
+      { symbol: 'VEI', name: 'Indeks eksplosivitas vulkanik', unit: 'skala 0–7', role: 'terikat', explanation: 'Klasifikasi kekuatan letusan gunung api dari efusif tenang (VEI 0–1) hingga plinian kataklismik (VEI 5–7).' },
+    ],
+    workedExample: {
+      question:
+        'Lempeng samudra menunjam pada sudut θ = 45° hingga kedalaman zona leleh h = 110 km di bawah busur vulkanik. Berapakah jarak horizontal palung laut ke deretan gunung api di permukaan?',
+      given: ['θ = 45°', 'h = 110 km', 'tan(45°) = 1,00'],
+      steps: [
+        'Gunakan geometri segitiga subduksi: tan(θ) = h / d.',
+        'Susun ulang untuk jarak horizontal: d = h / tan(θ).',
+        'Substitusikan nilai: d = 110 / tan(45°) = 110 km.',
+      ],
+      answer: 'd = 110 km dari sumbu palung samudra',
+      physicalMeaning:
+        'Semakin landai sudut penunjaman lempeng, semakin jauh jarak deretan gunung api dari palung samudra di lepas pantai.',
+    },
+    glossary: [
+      { term: 'Zona Subduksi', definition: 'Batas lempeng konvergen tempat lempeng samudra rapat menunjam masuk ke dalam mantel Bumi.' },
+      { term: 'Viskositas Magma', definition: 'Kekentalan atau hambatan aliran fluida magma yang dikendalikan oleh persentase silika SiO₂ dan suhu.' },
+      { term: 'Skala VEI', definition: 'Volcanic Explosivity Index, skala logaritmik 0 sampai 8 untuk mengukur kedahsyatan letusan gunung api.' },
+      { term: 'Busur Vulkanik (Ring of Fire)', definition: 'Rangkaian gunung api aktif sejajar palung samudra yang membentang dari Sumatra, Jawa, hingga Maluku.' },
+    ],
+    deepDiveContent: {
+      historicalContext:
+        'Letusan Tambora (1815, VEI 7) dan Krakatau (1883, VEI 6) di Nusantara menjadi tonggak sejarah vulkanologi modern serta menunjukkan dampak aerosol vulkanik terhadap iklim global.',
+      derivationLatex: [
+        'd_{\\text{busur}} = \\frac{h_{\\text{leleh}}}{\\tan\\theta}, \\qquad H_{\\text{kolom}} \\propto \\dot{M}^{1/4}',
+      ],
+      advancedConcept:
+        'Tekanan uap air (H₂O) yang terlepas dari mineral terhidrasi lempeng samudra menurunkan suhu solidus batuan peridotit mantel (flux melting) sehingga magma terbentuk tanpa kenaikan suhu ekstrem.',
+    },
+    extraPreLabQuestions: [
+      {
+        id: 'q-volc-2',
+        question: 'Gunung api di sepanjang Sumatra dan Jawa sering menghasilkan letusan eksplosif dibanding gunung api perisai di Hawaii. Apa penyebab utamanya?',
+        options: [
+          'Magma zona subduksi di Indonesia lebih kaya silika dan gas volatil sehingga jauh lebih kental dan bertekanan tinggi',
+          'Gunung api di Indonesia tidak memiliki kantong magma di bawah tanah',
+          'Suhu air laut di Samudra Hindia selalu mendidih',
+          'Sudut subduksi lempeng Indo-Australia bernilai tepat 0 derajat',
+        ],
+        correctIndex: 0,
+        explanation: 'Magma subduksi bersifat andesitik-dasitik (SiO₂ 58–70%) dengan kandungan gas air tinggi sehingga sangat kental dan meletus eksplosif.',
+      },
+    ],
+  },
+
+  'earth-tsunami-shoaling': {
+    keyTakeaways: [
+      'Tsunami di laut dalam adalah gelombang air dangkal karena panjang gelombangnya (puluhan hingga ratusan km) jauh melampaui kedalaman samudra.',
+      'Cepat rambat tsunami hanya bergantung pada kedalaman air (c = √(g·h)): di samudra sedalam 4000 m kecepatannya mendekati pesawat jet (~713 km/jam).',
+      'Saat mendekati pantai dangkal, kecepatan dan panjang gelombang menyusut drastis sementara amplitudo gelombang menjulang naik mengikuti Hukum Green (H ∝ h^(−1/4)).',
+    ],
+    everydayAnalogy: {
+      title: 'Rombongan Pelari Maraton yang Memasuki Lorong Sempit',
+      scenario:
+        'Ketika pelari di barisan depan tiba-tiba melambat karena memasuki jalan menanjak, pelari di belakang terus menyusul sehingga kerumunan menumpuk padat ke atas.',
+      connection:
+        'Bagian depan gelombang tsunami melambat lebih dulu saat menyentuh dasar pantai dangkal sementara energi dari laut dalam terus mendorong dari belakang, memaksa muka air menjulang tinggi (efek shoaling).',
+    },
+    formulaBreakdown: [
+      { symbol: 'h₀', name: 'Kedalaman laut dalam', unit: 'm', role: 'bebas', explanation: 'Kedalaman dasar samudra di zona sumber gempa yang menetapkan kecepatan awal c₀ = √(g·h₀).' },
+      { symbol: 'hₛ', name: 'Kedalaman pantai tujuan', unit: 'm', role: 'bebas', explanation: 'Kedalaman batimetri dekat pesisir tempat gelombang mengalami pendangkalan dan amplifikasi.' },
+      { symbol: 'H₀', name: 'Amplitudo tsunami laut dalam', unit: 'm', role: 'bebas', explanation: 'Tinggi gelombang awal di tengah samudra yang tampak landai (sering hanya 0,5–1,5 m).' },
+      { symbol: 'Hₛ', name: 'Tinggi gelombang di pantai', unit: 'm', role: 'terikat', explanation: 'Tinggi gelombang teramplifikasi akibat konservasi fluks energi berdasarkan Hukum Green.' },
+    ],
+    workedExample: {
+      question:
+        'Tsunami bermplitudo awal H₀ = 1,0 m terbentuk di laut dalam berkedalaman h₀ = 4000 m. Hitung cepat rambat tsunami di laut dalam dan tinggi gelombangnya saat tiba di perairan pantai berkedalaman hₛ = 16 m!',
+      given: ['H₀ = 1,0 m', 'h₀ = 4000 m', 'hₛ = 16 m', 'g = 9,81 m/s²'],
+      steps: [
+        'Hitung cepat rambat laut dalam: c₀ = √(9,81 × 4000) = √39240 ≈ 198,1 m/s ≈ 713 km/jam.',
+        'Hitung rasio kedalaman: h₀ / hₛ = 4000 / 16 = 250.',
+        'Terapkan Hukum Green: Hₛ = H₀ × (250)^(1/4) ≈ 1,0 × 3,98 ≈ 3,98 m.',
+      ],
+      answer: 'c₀ ≈ 713 km/jam; tinggi gelombang pantai Hₛ ≈ 3,98 m',
+      physicalMeaning:
+        'Gelombang setinggi 1 meter yang hampir tak terasa oleh kapal di tengah laut dapat menjulang menjadi dinding air setinggi 4 meter (bahkan run-up lebih tinggi di teluk sempit) saat mencapai pantai.',
+    },
+    glossary: [
+      { term: 'Efek Shoaling', definition: 'Fenomena pemendekan panjang gelombang dan pembesaran tinggi gelombang saat merambat menuju perairan dangkal.' },
+      { term: 'Hukum Green', definition: 'Hukum konservasi fluks energi gelombang yang menyatakan tinggi gelombang berbanding terbalik dengan akar pangkat empat kedalaman air.' },
+      { term: 'Batimetri', definition: 'Peta topografi kedalaman dasar laut dari palung samudra hingga lereng benua dan pantai.' },
+      { term: 'Buoy DART', definition: 'Pelampung sensor tekanan dasar laut (Deep-ocean Assessment and Reporting of Tsunamis) untuk mendeteksi tsunami sejak dini di laut terbuka.' },
+    ],
+    deepDiveContent: {
+      historicalContext:
+        'George Green (1837) menurunkan hukum amplifikasi gelombang saluran berpenampang berubah yang hingga kini digunakan sistem peringatan dini InaTEWS BMKG untuk memprediksi tinggi gelombang tsunami.',
+      derivationLatex: [
+        'c = \\sqrt{g h}, \\qquad \\lambda = c \\cdot T, \\qquad H_s = H_0 \\left(\\frac{h_0}{h_s}\\right)^{1/4}',
+      ],
+      advancedConcept:
+        'Saat gelombang memasuki pantai berlereng curam atau teluk berbentuk huruf V, pantulan dan penyempitan lebar saluran dapat menggandakan ketinggian rayapan darat (run-up) jauh di atas prediksi Hukum Green 1D.',
+    },
+    extraPreLabQuestions: [
+      {
+        id: 'q-tsu-2',
+        question: 'Jika kapal nelayan berada di tengah laut berkedalaman 3500 m saat tsunami melintas, mengapa penumpang kapal sering tidak menyadari adanya tsunami?',
+        options: [
+          'Di laut dalam amplitudo tsunami hanya sekitar 0,5–1,5 m dengan panjang gelombang ratusan kilometer sehingga kemiringan permukaannya sangat landai',
+          'Tsunami hanya merambat di atas daratan dan tidak melewati laut dalam',
+          'Kecepatan tsunami di laut dalam adalah nol',
+          'Air laut dalam terlalu padat untuk membentuk gelombang',
+        ],
+        correctIndex: 0,
+        explanation: 'Di laut dalam, energi tsunami tersebar pada panjang gelombang sangat lebar sehingga tinggi permukaannya rendah dan baru menjulang curam saat memasuki perairan dangkal.',
+      },
+    ],
+  },
 };
+

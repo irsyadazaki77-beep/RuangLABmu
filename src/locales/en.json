@@ -1,11 +1,11 @@
 {
   "nav": {
-    "backToCatalog": "← Catalog",
+    "backToCatalog": "← Home",
     "virtualScienceLab": "Virtual Science Lab",
-    "step1": "1. Safety & Hypothesis",
-    "step2": "2. 3D Simulation",
-    "step3": "3. Charts & Worksheet",
-    "step4": "4. Lab Report",
+    "step1": "Prepare",
+    "step2": "Experiment",
+    "step3": "Results & Sheet",
+    "step4": "Report",
     "syncActive": "Sync",
     "syncLocal": "Local",
     "roleStudent": "Student",

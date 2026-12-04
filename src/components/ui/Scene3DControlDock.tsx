@@ -1,9 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Camera,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Contrast,
   Glasses,
@@ -13,6 +11,7 @@ import {
   Minimize2,
   Moon,
   RotateCcw,
+  SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -55,17 +54,17 @@ export interface Scene3DControlDockProps {
 }
 
 const ACCENT_ACTIVE: Record<NonNullable<Scene3DControlDockProps['accentTone']>, string> = {
-  sky: 'bg-sky-600 text-white font-bold',
-  teal: 'bg-teal-600 text-white font-bold',
-  emerald: 'bg-emerald-600 text-white font-bold',
-  indigo: 'bg-indigo-600 text-white font-bold',
-  rose: 'bg-rose-600 text-white font-bold',
+  sky: 'bg-sky-600 text-white font-semibold',
+  teal: 'bg-teal-600 text-white font-semibold',
+  emerald: 'bg-emerald-600 text-white font-semibold',
+  indigo: 'bg-indigo-600 text-white font-semibold',
+  rose: 'bg-rose-600 text-white font-semibold',
 };
 
 /**
- * Unified, collapsible bottom 3D control dock positioned strictly inside the
- * unobstructed center corridor between the left and right spatial HUD drawers.
- * Uses zero backdrop-filter so WebGL rendering stays fast on all GPUs.
+ * Clean, collapsible bottom 3D camera dock positioned inside the open center
+ * corridor. Secondary tools (instruments, labels, lighting, post-processing,
+ * inspector, VR) live inside a tidy "Alat 3D" popover to keep the viewport calm.
  */
 export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
   accentTone = 'sky',
@@ -100,47 +99,18 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
 
   const embedMode = useSceneEmbedMode();
   const [collapsed, setCollapsed] = useState(false);
-  const toolbarScrollRef = useRef<HTMLDivElement | null>(null);
-  const [scrollState, setScrollState] = useState({ left: false, right: false });
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   const isLeftOpen = !zenMode && leftDrawerOpen;
   const isRightOpen = !zenMode && rightTelemetryOpen;
   const isMobileSheetOpen = mobileTab === 'variables' || mobileTab === 'telemetry';
 
-  const syncScrollState = useCallback(() => {
-    const el = toolbarScrollRef.current;
-    if (!el) {
-      setScrollState({ left: false, right: false });
-      return;
-    }
-    const canLeft = el.scrollLeft > 4;
-    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-    setScrollState((prev) =>
-      prev.left === canLeft && prev.right === canRight
-        ? prev
-        : { left: canLeft, right: canRight }
-    );
-  }, []);
-
-  useEffect(() => {
-    if (collapsed) return;
-    syncScrollState();
-    const el = toolbarScrollRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', syncScrollState);
-      return () => window.removeEventListener('resize', syncScrollState);
-    }
-    const ro = new ResizeObserver(syncScrollState);
-    ro.observe(el);
-    window.addEventListener('resize', syncScrollState);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', syncScrollState);
-    };
-  }, [collapsed, isLeftOpen, isRightOpen, tools.length, syncScrollState]);
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && toolsOpen) {
+        setToolsOpen(false);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -157,11 +127,8 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [toolsOpen]);
 
-  // Strictly constrained inside the open center corridor on lg (1024px+) and xl (1280px+)
-  // Left drawer: left-3 (12px) + w-[296px] = right 308px (lg), w-[316px] = right 328px (xl)
-  // Right drawer: right-3 (12px) + w-[304px] = left edge 316px from right (lg), w-[324px] = 336px (xl)
   const corridorClass = [
     'left-2.5 right-2.5 sm:left-3 sm:right-3',
     isLeftOpen ? 'lg:left-[320px] xl:left-[340px]' : 'lg:left-3',
@@ -170,7 +137,13 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
 
   const activeBtnClass = ACCENT_ACTIVE[accentTone];
   const idleBtnClass =
-    'text-[var(--comfort-hud-text)]/80 hover:text-[var(--comfort-hud-text)] hover:bg-sky-500/12 font-medium';
+    'text-[var(--comfort-hud-text)]/80 hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium';
+
+  const activeToolsCount =
+    tools.filter((t) => t.active).length +
+    (snapActive ? 1 : 0) +
+    (inspectorActive ? 1 : 0) +
+    (isVRActive ? 1 : 0);
 
   if (embedMode !== 'full') {
     return null;
@@ -179,7 +152,7 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
   return (
     <div
       data-testid="scene-3d-control-dock"
-      className={`pointer-events-none absolute bottom-[54px] lg:bottom-[58px] z-20 justify-center transition-[left,right,bottom] duration-200 ${
+      className={`pointer-events-none absolute bottom-[54px] lg:bottom-[56px] z-20 justify-center transition-[left,right,bottom] duration-200 ${
         isMobileSheetOpen ? 'hidden lg:flex' : 'flex'
       } ${corridorClass}`}
     >
@@ -191,36 +164,191 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
             labSound.playClick(620);
             setCollapsed(false);
           }}
-          title="Tampilkan Dok Kontrol Kamera & Alat 3D (H)"
-          className="pointer-events-auto studio-hud-surface px-3 py-1 rounded-xl text-2xs font-semibold text-[var(--comfort-hud-text)] shadow-md flex items-center gap-1.5 cursor-pointer hover:border-sky-500/50 transition-colors"
+          title="Tampilkan Kontrol Kamera & Alat 3D (H)"
+          className="pointer-events-auto studio-hud-surface px-3 py-1 rounded-xl text-2xs font-semibold text-[var(--comfort-hud-text)] shadow-sm flex items-center gap-1.5 cursor-pointer hover:border-[var(--comfort-accent-border)] transition-colors"
         >
-          <Camera className="w-3.5 h-3.5 text-sky-500 shrink-0" aria-hidden="true" />
-          <span>Kontrol 3D</span>
-          <ChevronUp className="w-3.5 h-3.5 opacity-75 shrink-0" aria-hidden="true" />
+          <Camera className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+          <span>Kamera 3D</span>
+          <ChevronUp className="w-3.5 h-3.5 opacity-70 shrink-0" aria-hidden="true" />
         </button>
       ) : (
-        <div className="pointer-events-auto studio-hud-surface max-w-full rounded-xl px-1.5 py-1 shadow-md flex items-center gap-0.5">
-          {scrollState.left && (
-            <button
-              type="button"
-              onClick={() => {
-                toolbarScrollRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
-              }}
-              aria-label="Geser kontrol 3D ke kiri"
-              className="p-1 rounded-lg text-[var(--comfort-hud-text)] hover:bg-sky-500/15 cursor-pointer shrink-0"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+        <div className="pointer-events-auto relative studio-hud-surface rounded-xl px-1.5 py-1 shadow-sm flex items-center gap-0.5">
+          {/* Secondary Tools Popover */}
+          {toolsOpen && (
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => setToolsOpen(false)} />
+              <div
+                data-testid="scene-3d-tools-popover"
+                className="absolute bottom-11 right-0 z-40 w-[264px] rounded-xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] shadow-xl p-3 space-y-2.5 animate-fade-in"
+              >
+                <div className="flex items-center justify-between pb-1.5 border-b border-[var(--comfort-border)]/70">
+                  <span className="text-xs font-semibold text-[var(--comfort-text)]">
+                    Alat &amp; Tampilan 3D
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="scene-3d-orientation-gimbal"
+                    onClick={() => {
+                      labSound.playClick(640);
+                      const nextCycle: 'isometric' | 'front' | 'top' | 'focus' =
+                        activePreset === 'isometric'
+                          ? 'front'
+                          : activePreset === 'front' || activePreset === 'ecliptic'
+                          ? 'top'
+                          : activePreset === 'top'
+                          ? 'focus'
+                          : 'isometric';
+                      onSelectPreset(nextCycle);
+                    }}
+                    title="Putar sudut kamera berikutnya"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--comfort-surface-subtle)] text-2xs font-mono font-semibold text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer"
+                  >
+                    <span>
+                      {activePreset === 'top'
+                        ? 'Y-Atas'
+                        : activePreset === 'front' || activePreset === 'ecliptic'
+                        ? 'Z-Depan'
+                        : activePreset === 'focus'
+                        ? 'Zoom'
+                        : 'XYZ'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Module-specific instrument tools */}
+                {(extraControl || tools.length > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {extraControl}
+                    {tools.map((tool) => (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        data-testid={tool.testId}
+                        onClick={tool.onClick}
+                        aria-pressed={tool.active}
+                        title={tool.title || tool.label}
+                        className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                          tool.active
+                            ? tool.activeClass || activeBtnClass
+                            : 'bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] hover:bg-[var(--comfort-border)]/60'
+                        }`}
+                      >
+                        {tool.icon}
+                        <span>{tool.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Common 3D helpers */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--comfort-border)]/60">
+                  {onSnapApparatus && (
+                    <button
+                      type="button"
+                      data-testid="snap-dock-apparatus-btn"
+                      onClick={onSnapApparatus}
+                      title="Rapatkan dan pusatkan alat praktikum di meja"
+                      className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        snapActive
+                          ? 'bg-emerald-600 text-white font-semibold'
+                          : 'bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] hover:bg-[var(--comfort-border)]/60'
+                      }`}
+                    >
+                      <Magnet className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Rapatkan Alat</span>
+                    </button>
+                  )}
+
+                  {showConceptLabelsToggle && (
+                    <ConceptLabelToggleButton accentClass={activeBtnClass} />
+                  )}
+
+                  {onOpenInspector && (
+                    <button
+                      type="button"
+                      data-testid="toggle-3d-inspector-btn"
+                      onClick={() => {
+                        labSound.playClick(650);
+                        onOpenInspector();
+                        setToolsOpen(false);
+                      }}
+                      aria-pressed={inspectorActive}
+                      title="Inspeksi konsep dan rumus alat 3D aktif"
+                      className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        inspectorActive
+                          ? activeBtnClass
+                          : 'bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] hover:bg-[var(--comfort-border)]/60'
+                      }`}
+                    >
+                      <Info className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Info Alat</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid="scene-3d-lighting-toggle-btn"
+                    onClick={() => {
+                      labSound.playClick(610);
+                      const nextTheme =
+                        comfortTheme === 'light'
+                          ? 'sepia'
+                          : comfortTheme === 'sepia'
+                          ? 'dark'
+                          : 'light';
+                      setComfortPrefs({ theme: nextTheme });
+                    }}
+                    title="Ubah Pencahayaan Kanvas 3D"
+                    className="px-2 py-1 text-2xs rounded-lg bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] hover:bg-[var(--comfort-border)]/60 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    {comfortTheme === 'dark' ? (
+                      <Moon className="w-3 h-3 text-indigo-400 shrink-0" aria-hidden="true" />
+                    ) : comfortTheme === 'sepia' ? (
+                      <Contrast className="w-3 h-3 text-amber-500 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Sun className="w-3 h-3 text-amber-500 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {comfortTheme === 'dark'
+                        ? 'Gelap'
+                        : comfortTheme === 'sepia'
+                        ? 'Hangat'
+                        : 'Terang'}
+                    </span>
+                  </button>
+
+                  <PostProcessingPopoverButton
+                    activeClass={activeBtnClass}
+                    idleClass="bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] hover:bg-[var(--comfort-border)]/60"
+                  />
+
+                  {isVRSupported && onEnterVR && (
+                    <button
+                      type="button"
+                      data-testid="enter-vr-lab-btn"
+                      onClick={onEnterVR}
+                      title="Masuk ke mode Imersif WebXR / VR"
+                      className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        isVRActive
+                          ? 'bg-indigo-600 text-white font-semibold'
+                          : 'bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] hover:bg-[var(--comfort-border)]/60'
+                      }`}
+                    >
+                      <Glasses className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{isVRActive ? 'Keluar VR' : 'Mode VR'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
           )}
+
+          {/* Essential Camera Controls */}
           <div
-            ref={toolbarScrollRef}
-            onScroll={syncScrollState}
             role="toolbar"
-            aria-label="Kontrol Kamera dan Instrumen 3D"
-            className="min-w-0 flex-1 flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar"
+            aria-label="Kontrol Kamera 3D"
+            className="flex items-center gap-0.5"
           >
-          {/* Group 1: Camera Reset & Presets */}
-          <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
               data-testid="camera-reset-btn"
@@ -229,8 +357,8 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 onResetCamera();
               }}
               aria-label="Reset View Kamera 3D"
-              title="Reset sudut pandang kamera ke posisi standar"
-              className="px-1.5 py-1 rounded-lg text-2xs font-medium text-[var(--comfort-hud-text)] hover:bg-sky-500/15 transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+              title="Reset sudut pandang kamera"
+              className={`px-1.5 py-1 rounded-lg text-2xs transition-colors cursor-pointer flex items-center ${idleBtnClass}`}
             >
               <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
             </button>
@@ -241,7 +369,7 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 labSound.playClick(600);
                 onSelectPreset('isometric');
               }}
-              className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
+              className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
                 activePreset === 'isometric' ? activeBtnClass : idleBtnClass
               }`}
             >
@@ -254,7 +382,7 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 labSound.playClick(600);
                 onSelectPreset('front');
               }}
-              className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
+              className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
                 activePreset === 'front' || activePreset === 'ecliptic'
                   ? activeBtnClass
                   : idleBtnClass
@@ -269,7 +397,7 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 labSound.playClick(600);
                 onSelectPreset('top');
               }}
-              className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
+              className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
                 activePreset === 'top' ? activeBtnClass : idleBtnClass
               }`}
             >
@@ -282,175 +410,34 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
                 labSound.playClick(600);
                 onSelectPreset('focus');
               }}
-              className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
+              className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer shrink-0 ${
                 activePreset === 'focus' ? activeBtnClass : idleBtnClass
               }`}
             >
               Fokus
             </button>
 
-            {/* Interactive 3D Orientation Gimbal (X/Y/Z Axis Compass Widget) */}
+            <span className="h-3.5 w-px bg-[var(--comfort-border)] mx-0.5 shrink-0" aria-hidden="true" />
+
             <button
               type="button"
-              data-testid="scene-3d-orientation-gimbal"
+              data-testid="scene-3d-tools-popover-btn"
               onClick={() => {
-                labSound.playClick(640);
-                const nextCycle: 'isometric' | 'front' | 'top' | 'focus' =
-                  activePreset === 'isometric'
-                    ? 'front'
-                    : activePreset === 'front' || activePreset === 'ecliptic'
-                    ? 'top'
-                    : activePreset === 'top'
-                    ? 'focus'
-                    : 'isometric';
-                onSelectPreset(nextCycle);
+                labSound.playClick(600);
+                setToolsOpen((prev) => !prev);
               }}
-              title="Kompas Sumbu 3D (X/Y/Z) — Klik untuk memutar sudut kamera (3D → Depan → Atas → Fokus)"
-              aria-label="Kompas Orientasi Sumbu 3D"
-              className="px-1.5 py-0.5 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] hover:border-sky-500/50 transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+              aria-expanded={toolsOpen}
+              title="Alat 3D, Label Konsep, Inspektor & Pencahayaan"
+              className={`px-2 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${
+                toolsOpen || activeToolsCount > 0 ? activeBtnClass : idleBtnClass
+              }`}
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                {/* Y Axis (Vertical - Emerald) */}
-                <line x1="12" y1="12" x2="12" y2="3" stroke="#10b981" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="12" cy="3" r="2" fill="#10b981" />
-                {/* X Axis (Right-Down - Rose) */}
-                <line x1="12" y1="12" x2="20" y2="17" stroke="#f43f5e" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="20" cy="17" r="2" fill="#f43f5e" />
-                {/* Z Axis (Left-Down - Sky) */}
-                <line x1="12" y1="12" x2="4" y2="17" stroke="#0ea5e9" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="4" cy="17" r="2" fill="#0ea5e9" />
-                <circle cx="12" cy="12" r="2" fill="currentColor" />
-              </svg>
-              <span className="font-mono text-2xs font-bold text-[var(--comfort-hud-text)] uppercase hidden 2xl:inline">
-                {activePreset === 'top'
-                  ? 'Y-Atas'
-                  : activePreset === 'front' || activePreset === 'ecliptic'
-                  ? 'Z-Depan'
-                  : activePreset === 'focus'
-                  ? 'Zoom'
-                  : 'XYZ'}
-              </span>
-            </button>
-          </div>
-
-          <span className="h-4 w-px bg-[var(--comfort-border)] shrink-0" aria-hidden="true" />
-
-          {/* Group 2: Lab Instruments, Inspector & Labels */}
-          <div className="flex items-center gap-0.5 flex-nowrap shrink-0">
-            {extraControl}
-
-            {tools.map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                data-testid={tool.testId}
-                onClick={tool.onClick}
-                aria-pressed={tool.active}
-                title={tool.title || tool.label}
-                className={`px-1 xl:px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${
-                  tool.active ? tool.activeClass || activeBtnClass : idleBtnClass
-                }`}
-              >
-                {tool.icon}
-                <span className="hidden 2xl:inline">{tool.label}</span>
-              </button>
-            ))}
-
-            {onSnapApparatus && (
-              <button
-                type="button"
-                data-testid="snap-dock-apparatus-btn"
-                onClick={onSnapApparatus}
-                title="Rapatkan dan pusatkan alat praktikum di meja"
-                className={`hidden sm:flex px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer items-center gap-1 shrink-0 ${
-                  snapActive ? 'bg-emerald-600 text-white font-bold' : idleBtnClass
-                }`}
-              >
-                <Magnet className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="hidden 2xl:inline">Snap</span>
-              </button>
-            )}
-
-            {showConceptLabelsToggle && (
-              <ConceptLabelToggleButton accentClass={activeBtnClass} />
-            )}
-
-            {onOpenInspector && (
-              <button
-                type="button"
-                data-testid="toggle-3d-inspector-btn"
-                onClick={() => {
-                  labSound.playClick(650);
-                  onOpenInspector();
-                }}
-                aria-pressed={inspectorActive}
-                title="Inspeksi konsep dan rumus alat 3D aktif"
-                className={`px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${
-                  inspectorActive ? activeBtnClass : idleBtnClass
-                }`}
-              >
-                <Info className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="hidden 2xl:inline">Info Alat</span>
-              </button>
-            )}
-
-            {/* Lab Lighting & Contrast Switcher (Studio / Hangat / Gelap) */}
-            <button
-              type="button"
-              data-testid="scene-3d-lighting-toggle-btn"
-              onClick={() => {
-                labSound.playClick(610);
-                const nextTheme =
-                  comfortTheme === 'light'
-                    ? 'sepia'
-                    : comfortTheme === 'sepia'
-                    ? 'dark'
-                    : 'light';
-                setComfortPrefs({ theme: nextTheme });
-              }}
-              title="Ubah Pencahayaan Kanvas 3D (Studio Terang / Hangat Sepia / Gelap Observatorium)"
-              aria-label="Ubah Pencahayaan Kanvas 3D"
-              className={`hidden sm:flex px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer items-center gap-1 shrink-0 ${idleBtnClass}`}
-            >
-              {comfortTheme === 'dark' ? (
-                <Moon className="w-3 h-3 text-indigo-400 shrink-0" aria-hidden="true" />
-              ) : comfortTheme === 'sepia' ? (
-                <Contrast className="w-3 h-3 text-amber-500 shrink-0" aria-hidden="true" />
-              ) : (
-                <Sun className="w-3 h-3 text-amber-500 shrink-0" aria-hidden="true" />
+              <SlidersHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Alat</span>
+              {activeToolsCount > 0 && (
+                <span className="font-mono text-2xs opacity-90">{activeToolsCount}</span>
               )}
-              <span className="hidden 2xl:inline">
-                {comfortTheme === 'dark'
-                  ? 'Gelap'
-                  : comfortTheme === 'sepia'
-                  ? 'Hangat'
-                  : 'Studio'}
-              </span>
             </button>
-
-            <PostProcessingPopoverButton activeClass={activeBtnClass} idleClass={idleBtnClass} />
-
-            {isVRSupported && onEnterVR && (
-              <button
-                type="button"
-                data-testid="enter-vr-lab-btn"
-                onClick={onEnterVR}
-                title="Masuk ke mode Imersif WebXR / VR"
-                className={`hidden md:flex px-1.5 py-1 text-2xs rounded-lg transition-colors cursor-pointer items-center gap-1 shrink-0 ${
-                  isVRActive ? 'bg-indigo-600 text-white font-bold' : idleBtnClass
-                }`}
-              >
-                <Glasses className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="hidden 2xl:inline">{isVRActive ? 'Keluar VR' : 'VR'}</span>
-              </button>
-            )}
 
             {onToggleFullscreen && (
               <button
@@ -473,28 +460,16 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
               data-testid="toggle-3d-dock-btn"
               onClick={() => {
                 labSound.playClick(500);
+                setToolsOpen(false);
                 setCollapsed(true);
               }}
               aria-label="Sembunyikan Dok Kontrol 3D"
-              title="Sembunyikan dok kontrol agar kanvas lebih lapang (H)"
+              title="Sembunyikan dok kamera (H)"
               className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${idleBtnClass}`}
             >
               <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
-          </div>
-          {scrollState.right && (
-            <button
-              type="button"
-              onClick={() => {
-                toolbarScrollRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
-              }}
-              aria-label="Geser kontrol 3D ke kanan"
-              className="p-1 rounded-lg text-[var(--comfort-hud-text)] hover:bg-sky-500/15 cursor-pointer shrink-0"
-            >
-              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          )}
         </div>
       )}
     </div>

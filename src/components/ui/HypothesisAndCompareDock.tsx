@@ -305,36 +305,34 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
   };
 
   return (
-    <div className="rounded-2xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] p-4 space-y-3 text-xs shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--comfort-border)] pb-2.5">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-            <Lightbulb className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="font-bold text-[var(--comfort-text)] text-xs leading-tight">
-              Buku Catatan Hipotesis &amp; Refleksi Ilmiah
+    <div className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] p-4 sm:p-5 space-y-3.5 text-xs">
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--comfort-border)]/70">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Lightbulb className="w-4 h-4 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <h3 className="font-semibold text-[var(--comfort-text)] text-xs leading-tight truncate">
+              Catatan Hipotesis &amp; Prediksi
             </h3>
-            <p className="text-2xs text-[var(--comfort-text-muted)] truncate max-w-[260px]">
-              {moduleTitle} · Tersimpan otomatis ke Laporan Resmi
+            <p className="text-2xs text-[var(--comfort-text-muted)] truncate">
+              {moduleTitle} · Tersimpan otomatis
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {savedToast && (
-            <span className="inline-flex items-center gap-1 text-2xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <Check className="w-3.5 h-3.5" /> Tersimpan
+            <span className="inline-flex items-center gap-1 text-2xs font-semibold text-[var(--comfort-success)]">
+              <Check className="w-3.5 h-3.5" aria-hidden="true" /> Tersimpan
             </span>
           )}
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer"
+              className="p-1.5 rounded-lg text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] cursor-pointer"
               title="Tutup Panel Hipotesis"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -343,61 +341,56 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
       {/* Independent & Dependent Variables Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label className="block text-2xs font-semibold text-[var(--comfort-text)] mb-1">
-            Variabel Bebas (Diubah di Slider)
+          <label className="block text-2xs font-medium text-[var(--comfort-text-muted)] mb-1">
+            Variabel Bebas (X)
           </label>
           <input
             type="text"
             value={note.independentVar}
             onChange={(e) => onChangeNote({ ...note, independentVar: e.target.value })}
             placeholder={defaultIndependentVar}
-            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs focus:outline-none focus:border-sky-500"
+            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--comfort-surface-subtle)]/70 border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs focus:outline-none focus:border-[var(--comfort-accent)]"
           />
         </div>
         <div>
-          <label className="block text-2xs font-semibold text-[var(--comfort-text)] mb-1">
-            Variabel Terikat (Respons Terukur)
+          <label className="block text-2xs font-medium text-[var(--comfort-text-muted)] mb-1">
+            Variabel Terikat (Y)
           </label>
           <input
             type="text"
             value={note.dependentVar}
             onChange={(e) => onChangeNote({ ...note, dependentVar: e.target.value })}
             placeholder={defaultDependentVar}
-            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs focus:outline-none focus:border-sky-500"
+            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--comfort-surface-subtle)]/70 border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs focus:outline-none focus:border-[var(--comfort-accent)]"
           />
         </div>
       </div>
 
       {/* Quick Hypothesis Templates */}
-      <div className="space-y-1">
-        <div className="text-2xs text-[var(--comfort-text-muted)] flex items-center justify-between">
-          <span>Templat Perumusan Cepat:</span>
-          <span className="font-mono text-2xs">Klik untuk mengisi</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { label: '∝ Meningkat Linier', val: 'meningkat linier' },
-              { label: '1/x Menurun Terbalik', val: 'menurun terbalik' },
-              { label: 'x² Berubah Kuadratik', val: 'berubah kuadratik' },
-            ] as const
-          ).map((tpl) => (
-            <button
-              key={tpl.val}
-              type="button"
-              onClick={() => handleInsertTemplate(tpl.val)}
-              className="px-2.5 py-1 rounded-lg bg-[var(--comfort-surface-subtle)] hover:bg-sky-500/20 text-[var(--comfort-text)] hover:text-sky-600 dark:hover:text-sky-300 border border-[var(--comfort-border)] font-medium text-2xs transition-colors cursor-pointer"
-            >
-              {tpl.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-2xs text-[var(--comfort-text-muted)] mr-1">Templat:</span>
+        {(
+          [
+            { label: '∝ Meningkat Linier', val: 'meningkat linier' },
+            { label: '1/x Menurun Terbalik', val: 'menurun terbalik' },
+            { label: 'x² Kuadratik', val: 'berubah kuadratik' },
+          ] as const
+        ).map((tpl) => (
+          <button
+            key={tpl.val}
+            type="button"
+            onClick={() => handleInsertTemplate(tpl.val)}
+            className="px-2 py-1 rounded-md bg-[var(--comfort-surface-subtle)] hover:bg-[var(--comfort-accent-soft)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] font-medium text-2xs transition-colors cursor-pointer"
+          >
+            {tpl.label}
+          </button>
+        ))}
       </div>
 
       {/* Hypothesis Textarea */}
       <div>
-        <label className="block text-2xs font-semibold text-[var(--comfort-text)] mb-1">
-          Hipotesis Awal Siswa (Sebelum / Saat Eksperimen):
+        <label className="block text-2xs font-medium text-[var(--comfort-text-muted)] mb-1">
+          Hipotesis Awal
         </label>
         <textarea
           rows={compact ? 2 : 3}
@@ -413,19 +406,19 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
             })
           }
           placeholder="Contoh: Jika gaya dorong F diperbesar pada massa tetap, maka percepatan a meningkat sebanding lurus sesuai F = m·a..."
-          className="w-full px-3 py-2 rounded-xl bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs leading-relaxed focus:outline-none focus:border-sky-500"
+          className="w-full px-3 py-2 rounded-lg bg-[var(--comfort-surface-subtle)]/70 border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs leading-relaxed focus:outline-none focus:border-[var(--comfort-accent)]"
         />
       </div>
 
-      {/* POE Quantitative Prediction Box */}
-      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+      {/* POE Quantitative Prediction Section (Calm Neutral Surface) */}
+      <div className="p-3 rounded-lg bg-[var(--comfort-surface-subtle)]/65 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-2xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5 text-amber-500" />
-            <span>Tantangan Prediksi Kuantitatif (Metode POE: Predict–Observe–Explain)</span>
+          <div className="text-2xs font-semibold text-[var(--comfort-text)] flex items-center gap-1.5">
+            <Target className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+            <span>Prediksi Kuantitatif (POE)</span>
           </div>
-          <span className="text-2xs font-mono text-amber-700 dark:text-amber-400">
-            Ditampilkan di Grafik Analitik
+          <span className="text-2xs text-[var(--comfort-text-muted)]">
+            Ditampilkan di grafik analitik
           </span>
         </div>
 
@@ -433,9 +426,9 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
           <div className="min-w-0">
             <label
               title="Tren Kurva Prediksi"
-              className="block text-2xs font-semibold text-[var(--comfort-text-muted)] mb-1 truncate"
+              className="block text-2xs font-medium text-[var(--comfort-text-muted)] mb-1"
             >
-              Tren Kurva Prediksi
+              Tren Kurva
             </label>
             <select
               value={note.predictedTrend || 'naik-linier'}
@@ -445,20 +438,20 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
                   predictedTrend: e.target.value as HypothesisNote['predictedTrend'],
                 })
               }
-              className="w-full h-9 px-2.5 rounded-lg bg-[var(--comfort-surface)] border border-amber-400/50 text-[var(--comfort-text)] text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
+              className="w-full h-9 px-2.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs focus:outline-none focus:border-[var(--comfort-accent)] cursor-pointer"
             >
-              <option value="naik-linier">↗ Naik Linier (Proporsional)</option>
-              <option value="naik-kurva">⤴ Naik Melengkung (Non-Linier)</option>
+              <option value="naik-linier">↗ Naik Linier</option>
+              <option value="naik-kurva">⤴ Naik Kurva</option>
               <option value="turun">↘ Menurun Terbalik</option>
-              <option value="konstan">→ Konstan / Stasioner</option>
+              <option value="konstan">→ Konstan</option>
             </select>
           </div>
           <div className="min-w-0">
             <label
               title={`Titik Uji X (${note.independentVar || defaultIndependentVar})`}
-              className="block text-2xs font-semibold text-[var(--comfort-text-muted)] mb-1 truncate"
+              className="block text-2xs font-medium text-[var(--comfort-text-muted)] mb-1 leading-snug"
             >
-              Titik Uji X ({note.independentVar || defaultIndependentVar})
+              Titik Uji X
             </label>
             <input
               type="number"
@@ -471,15 +464,15 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
                 })
               }
               placeholder="Misal: 30"
-              className="w-full h-9 px-2.5 rounded-lg bg-[var(--comfort-surface)] border border-amber-400/50 text-[var(--comfort-text)] text-xs font-mono focus:outline-none focus:border-amber-500"
+              className="w-full h-9 px-2.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs font-mono focus:outline-none focus:border-[var(--comfort-accent)]"
             />
           </div>
           <div className="min-w-0">
             <label
               title={`Prediksi Output Y (${note.dependentVar || defaultDependentVar})`}
-              className="block text-2xs font-semibold text-[var(--comfort-text-muted)] mb-1 truncate"
+              className="block text-2xs font-medium text-[var(--comfort-text-muted)] mb-1 leading-snug"
             >
-              Prediksi Output Y ({note.dependentVar || defaultDependentVar})
+              Prediksi Output Y
             </label>
             <input
               type="number"
@@ -492,7 +485,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
                 })
               }
               placeholder="Misal: 7.5"
-              className="w-full h-9 px-2.5 rounded-lg bg-[var(--comfort-surface)] border border-amber-400/50 text-[var(--comfort-text)] text-xs font-mono focus:outline-none focus:border-amber-500"
+              className="w-full h-9 px-2.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text)] text-xs font-mono focus:outline-none focus:border-[var(--comfort-accent)]"
             />
           </div>
         </div>

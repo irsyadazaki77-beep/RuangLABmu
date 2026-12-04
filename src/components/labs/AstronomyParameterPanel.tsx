@@ -316,6 +316,65 @@ export const AstronomyParameterPanel: React.FC<AstronomyParameterPanelProps> = (
                 onChange={(v) => onParamPatch({ binaryInclinationDeg: v })}
               />
             </>
+          ) : params.mode === 'gravitational-lensing' ? (
+            <>
+              <TactileParameterControl
+                paramKey="lensMass12Solar"
+                label="Massa Galaksi Lensa (M)"
+                unit="×10¹² M☉"
+                value={params.lensMass12Solar ?? 8.0}
+                min={0.5}
+                max={50.0}
+                step={0.5}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getAstronomyParameterFeedback(params.mode, 'lensMass12Solar', v, lvl)
+                }
+                onChange={(v) => onParamPatch({ lensMass12Solar: v })}
+              />
+              <TactileParameterControl
+                paramKey="sourceAlignmentArcsec"
+                label="Offset Sudut Sumber (β)"
+                unit="arcsec"
+                value={params.sourceAlignmentArcsec ?? 0.35}
+                min={0.02}
+                max={3.0}
+                step={0.02}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getAstronomyParameterFeedback(params.mode, 'sourceAlignmentArcsec', v, lvl)
+                }
+                onChange={(v) => onParamPatch({ sourceAlignmentArcsec: v })}
+              />
+              <TactileParameterControl
+                paramKey="lensDistanceGpc"
+                label="Jarak Galaksi Lensa (DL)"
+                unit="Gpc"
+                value={params.lensDistanceGpc ?? 1.0}
+                min={0.2}
+                max={3.0}
+                step={0.1}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getAstronomyParameterFeedback(params.mode, 'lensDistanceGpc', v, lvl)
+                }
+                onChange={(v) => onParamPatch({ lensDistanceGpc: v })}
+              />
+              <TactileParameterControl
+                paramKey="sourceDistanceGpc"
+                label="Jarak Kuasar Sumber (DS)"
+                unit="Gpc"
+                value={params.sourceDistanceGpc ?? 2.4}
+                min={0.6}
+                max={6.0}
+                step={0.1}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getAstronomyParameterFeedback(params.mode, 'sourceDistanceGpc', v, lvl)
+                }
+                onChange={(v) => onParamPatch({ sourceDistanceGpc: v })}
+              />
+            </>
           ) : (
             <>
               <TactileParameterControl

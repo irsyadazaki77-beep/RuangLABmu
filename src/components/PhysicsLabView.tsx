@@ -34,6 +34,7 @@ import { useLabStore } from '../stores/useLabStore';
 import { useSimulationWorker } from '../hooks/useSimulationWorker';
 import { normalizeEducationLevel } from '../utils/pedagogicalHelpers';
 import { useTimelineRecorder } from '../hooks/useTimelineRecorder';
+import { useSimulationClock } from '../hooks/useSimulationClock';
 import { DualRealityLabViewport } from './ui/DualRealityLabViewport';
 import { PrecisionSlider } from './controls/PrecisionSlider';
 import { filterRecordsForModule } from '../utils/spatialHudHelpers';
@@ -114,9 +115,19 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
   onCapture3DSnapshot,
   snapshotCount = 0,
 }) => {
+  const { playbackSpeed, academicLevel: storeAcademicLevel, isTimeTraveling } = useLabStore(
+    useShallow((s) => ({
+      playbackSpeed: s.playbackSpeed,
+      academicLevel: s.academicLevel,
+      isTimeTraveling: s.isTimeTraveling,
+    }))
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [simTime, setSimTime] = useState<number>(0);
-  const simTimeRef = useRef<number>(0);
+  const { simTime, simTimeRef, setSimTimeImmediate } = useSimulationClock({
+    isPlaying,
+    isTimeTraveling,
+    playbackSpeed,
+  });
   const [activeCameraPreset, setActiveCameraPreset] = useState<string>('isometric');
   const [showVectorOverlay, setShowVectorOverlay] = useState<boolean>(true);
   const [hazardModalDismissed, setHazardModalDismissed] = useState<boolean>(false);
@@ -147,6 +158,11 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
         return { ...base, waveFrequency: Math.min(120, Math.round((base.waveFrequency ?? 50) + 25)) };
       case 'faraday-induction':
         return { ...base, coilTurnsN: Math.min(400, Math.round((base.coilTurnsN ?? 120) * 1.5)) };
+      case 'archimedes-buoyancy':
+        return {
+          ...base,
+          fluidDensity: (base.fluidDensity ?? 1000) < 1100 ? 1260 : 800,
+        };
       default:
         return { ...base, mass: Math.min(30, Number((base.mass * 2).toFixed(1))) };
     }
@@ -161,13 +177,6 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
     }
   }, [params]);
 
-  const { playbackSpeed, academicLevel: storeAcademicLevel, isTimeTraveling } = useLabStore(
-    useShallow((s) => ({
-      playbackSpeed: s.playbackSpeed,
-      academicLevel: s.academicLevel,
-      isTimeTraveling: s.isTimeTraveling,
-    }))
-  );
   const effectiveEducationLevel = normalizeEducationLevel(
     academicLevel ?? storeAcademicLevel
   );
@@ -175,7 +184,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
   // Web Worker for determinism
   const simWorker = useSimulationWorker(params.mode, params as any);
 
-  const metrics = calculatePhysicsMetrics(params);
+  const metrics = useMemo(() => calculatePhysicsMetrics(params), [params]);
   const instant = evaluateKinematicsAtTime(params, simTime);
   useLabSonification(
     {
@@ -200,7 +209,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
     }
     prevHazardRef.current = safetyHazard.isHazardous;
   }, [safetyHazard.isHazardous]);
-  const metricsB = calculatePhysicsMetrics(realityBParams);
+  const metricsB = useMemo(() => calculatePhysicsMetrics(realityBParams), [realityBParams]);
   const instantB = evaluateKinematicsAtTime(realityBParams, simTime);
 
   // Mode-adaptive Telemetry Metrics Array
@@ -259,6 +268,12 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
           { id: 'imax', label: 'Arus Induksi (Iₘₐₓ)', value: metrics.faradayPeakCurrentMa, min: 0, max: 1000, unit: 'mA', color: '#10b981' },
           { id: 'flux', label: 'Fluks Puncak (Φₘₐₓ)', value: metrics.faradayPeakFluxMwb, min: 0, max: 10, unit: 'mWb', color: '#f59e0b' },
         ]
+      : metrics.mode === 'archimedes-buoyancy'
+      ? [
+          { id: 'buoy', label: 'Gaya Apung (Fₐ)', value: metrics.archimedesBuoyantForceN, min: 0, max: 80, unit: 'N', color: '#0ea5e9' },
+          { id: 'wapp', label: 'Berat Semu (W\')', value: metrics.archimedesApparentWeightN, min: 0, max: 120, unit: 'N', color: '#10b981' },
+          { id: 'subpct', label: 'Fraksi Tercelup', value: metrics.archimedesSubmergedPct, min: 0, max: 100, unit: '%', color: '#f59e0b' },
+        ]
       : [
           { id: 'accel', label: 'Percepatan (a)', value: metrics.acceleration, min: -20, max: 35, unit: 'm/s²', color: '#0ea5e9' },
           { id: 'netf', label: 'Resultan ΣF', value: metrics.netForce, min: -150, max: 250, unit: 'N', color: '#10b981' },
@@ -277,33 +292,10 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
     },
     onRestoreFrame: (frame) => {
       setIsPlaying(false);
-      simTimeRef.current = frame.simTime;
-      setSimTime(frame.simTime);
+      setSimTimeImmediate(frame.simTime);
       onChangeParams(frame.parameters);
     },
   });
-
-  useEffect(() => {
-    let animId = 0;
-    let lastStamp = performance.now();
-
-    const loop = (stamp: number) => {
-      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
-      lastStamp = stamp;
-
-      if (isPlaying && !isTimeTraveling) {
-        setSimTime((prev) => {
-          const next = Math.max(0, prev + dt * playbackSpeed);
-          simTimeRef.current = next;
-          return next;
-        });
-      }
-      animId = requestAnimationFrame(loop);
-    };
-
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isPlaying, isTimeTraveling, playbackSpeed]);
 
   const simWorkerRef = useRef(simWorker);
   simWorkerRef.current = simWorker;
@@ -314,8 +306,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
       setIsPlaying((prev) => (data?.isSimulating !== undefined ? data.isSimulating : !prev));
     });
     const unsubReset = subscribeLabEvent(LAB_EVENTS.RESET_TRIAL, () => {
-      setSimTime(0);
-      simTimeRef.current = 0;
+      setSimTimeImmediate(0);
       simWorkerRef.current.reset();
     });
     const unsubCapture = subscribeLabEvent(LAB_EVENTS.CAPTURE_SNAPSHOT, () => {
@@ -354,6 +345,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
     'orbital-gravity': 'gravity-orbital',
     'standing-wave-melde': 'standing-wave-melde',
     'faraday-induction': 'faraday-induction',
+    'archimedes-buoyancy': 'archimedes-buoyancy',
   };
   const moduleRecords = filterRecordsForModule(records, 'Fisika', modeToCatalogId[params.mode]);
 
@@ -384,6 +376,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
       'orbital-gravity': 'Uji Gravitasi Universal Newton',
       'standing-wave-melde': 'Uji Resonansi Dawai Melde',
       'faraday-induction': 'Uji Induksi Elektromagnetik Faraday–Lenz',
+      'archimedes-buoyancy': 'Uji Hukum Archimedes & Gaya Apung',
     };
     const title = titleMap[p.mode] || 'Uji Eksperimen Fisika';
 
@@ -435,6 +428,10 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
       pSum = `N=${p.coilTurnsN ?? 120}, B=${p.magneticFieldTesla ?? 0.45}T, f=${p.magnetOscillationHz ?? 1.2}Hz`;
       numX = p.coilTurnsN ?? 120;
       numY1 = m.faradayPeakEmfV;
+    } else if (m.mode === 'archimedes-buoyancy') {
+      pSum = `ρf=${p.fluidDensity ?? 1000}kg/m³, ρb=${p.objectDensity ?? 1800}kg/m³, V=${p.objectVolumeL ?? 1.5}L`;
+      numX = p.objectDensity ?? 1800;
+      numY1 = m.archimedesBuoyantForceN;
     }
 
     const recordMetrics: Record<string, number | string> =
@@ -443,6 +440,12 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
             'GGL Puncak (εₘₐₓ)': `${m.faradayPeakEmfV} V`,
             'Arus Induksi (Iₘₐₓ)': `${m.faradayPeakCurrentMa} mA`,
             'Fluks Puncak (Φₘₐₓ)': `${m.faradayPeakFluxMwb} mWb`,
+          }
+        : m.mode === 'archimedes-buoyancy'
+        ? {
+            'Gaya Apung (Fₐ)': `${m.archimedesBuoyantForceN} N`,
+            'Berat Semu (W\')': `${m.archimedesApparentWeightN} N`,
+            'Volume Tercelup': `${m.archimedesSubmergedPct} %`,
           }
         : {
             'Percepatan (a)': `${m.acceleration} m/s²`,
@@ -458,7 +461,12 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
       {
         x: numX,
         y1: numY1,
-        y2: m.mode === 'faraday-induction' ? m.faradayPeakCurrentMa : inst.speed,
+        y2:
+          m.mode === 'faraday-induction'
+            ? m.faradayPeakCurrentMa
+            : m.mode === 'archimedes-buoyancy'
+            ? m.archimedesApparentWeightN
+            : inst.speed,
       }
     );
   };
@@ -533,6 +541,20 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
                 label: `Hukum Faraday–Lenz: ${primaryTxt} · ${secondaryTxt}`,
                 detail: `GGL induksi ε = -N·(dΦ/dt) menghasilkan arus bolak-balik yang melawan perubahan fluks magnetik.`,
               };
+            case 'archimedes-buoyancy': {
+              const rhoObj = params.objectDensity ?? 1800;
+              const rhoFlu = params.fluidDensity ?? 1000;
+              const stateText =
+                rhoObj < rhoFlu
+                  ? 'Mengapung (ρ benda < ρ fluida)'
+                  : Math.abs(rhoObj - rhoFlu) <= 25
+                  ? 'Melayang (ρ benda ≈ ρ fluida)'
+                  : 'Tenggelam (ρ benda > ρ fluida)';
+              return {
+                label: `Hukum Archimedes · ${stateText}`,
+                detail: `Gaya apung Fₐ = ρf · g · Vcelup (${metrics.archimedesBuoyantForceN} N) mengurangi berat benda di udara (${metrics.archimedesWeightN} N).`,
+              };
+            }
             default:
               return {
                 label: `ΣF = ${metrics.netForce} N (fk = ${Math.abs(metrics.frictionForce)} N)`,
@@ -640,6 +662,22 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
                 summaryA: `N=${params.coilTurnsN ?? 120} · εₘₐₓ=${metrics.faradayPeakEmfV}V`,
                 summaryB: `N=${realityBParams.coilTurnsN ?? 180} · εₘₐₓ=${metricsB.faradayPeakEmfV}V`,
                 delta: `Δε = ${(deltaEmf >= 0 ? '+' : '')}${deltaEmf.toFixed(2)} V`,
+              };
+            }
+            if (metrics.mode === 'archimedes-buoyancy' && metricsB.mode === 'archimedes-buoyancy') {
+              const deltaFa = metricsB.archimedesBuoyantForceN - metrics.archimedesBuoyantForceN;
+              return {
+                key: 'fluidDensity' as const,
+                label: 'Massa Jenis Fluida ρf (B)',
+                unit: 'kg/m³',
+                min: 600,
+                max: 2000,
+                step: 25,
+                valA: params.fluidDensity ?? 1000,
+                valB: realityBParams.fluidDensity ?? 1260,
+                summaryA: `ρf=${params.fluidDensity ?? 1000} · Fₐ=${metrics.archimedesBuoyantForceN}N`,
+                summaryB: `ρf=${realityBParams.fluidDensity ?? 1260} · Fₐ=${metricsB.archimedesBuoyantForceN}N`,
+                delta: `ΔFₐ = ${(deltaFa >= 0 ? '+' : '')}${deltaFa.toFixed(2)} N`,
               };
             }
             const deltaA = metricsB.acceleration - metrics.acceleration;
@@ -800,6 +838,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
               <option value="orbital-gravity">Gravitasi Universal &amp; Orbit Satelit</option>
               <option value="standing-wave-melde">Gelombang Berdiri &amp; Resonansi Dawai Melde</option>
               <option value="faraday-induction">Induksi Elektromagnetik Faraday–Lenz &amp; Fluks</option>
+              <option value="archimedes-buoyancy">Hukum Archimedes, Gaya Apung &amp; Hidrometer</option>
             </select>
           </div>
 

@@ -168,7 +168,33 @@ export const AstronomySchematics: React.FC<DomainSchematicProps> = ({
     );
   }
 
-  // 7. Default Astronomy: Kepler Elliptical Orbit (solar-kepler)
+  // 7. Gravitational Lensing & Einstein Ring (gravitational-lensing)
+  if (
+    moduleId === 'gravitational-lensing' ||
+    keyText.includes('lensing') ||
+    keyText.includes('lensa gravitasi') ||
+    keyText.includes('einstein')
+  ) {
+    return (
+      <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* Background Quasar (left) -> Curved Geodesic Rays -> Observer (right) */}
+        <circle cx="34" cy="54" r="4.5" fill="#38bdf8" stroke="#e0f2fe" />
+        <path d="M 38 54 Q 134 10 236 54" stroke="#38bdf8" strokeWidth="1.6" />
+        <path d="M 38 54 Q 134 98 236 54" stroke="#38bdf8" strokeWidth="1.6" />
+        <line x1="38" y1="54" x2="236" y2="54" stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.55" />
+        {/* Massive Lens Galaxy & Luminous Einstein Ring */}
+        <circle cx="134" cy="54" r="24" stroke="#7dd3fc" strokeWidth="2.2" strokeOpacity="0.85" />
+        <ellipse cx="134" cy="54" rx="11" ry="8" fill="#f59e0b" fillOpacity="0.65" stroke="#fde047" />
+        {/* Observer Eye / Telescope */}
+        <path d="M 232 48 L 246 54 L 232 60 Z" fill="#facc15" fillOpacity="0.5" stroke="#facc15" />
+        <text x="166" y="22" fill="#7dd3fc" fontSize="8.5" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          θE = √(4GM/c²·D)
+        </text>
+      </g>
+    );
+  }
+
+  // 8. Default Astronomy: Kepler Elliptical Orbit (solar-kepler)
   return (
     <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
       <line x1="38" y1="54" x2="238" y2="54" strokeDasharray="3 3" strokeOpacity="0.4" />

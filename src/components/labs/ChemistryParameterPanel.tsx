@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChemistryParams, ChemistryMetrics, ELECTROLYSIS_PRESETS } from '../../utils/scienceEngine';
+import { ChemistryParams, ChemistryMetrics, ELECTROLYSIS_PRESETS, BUFFER_PRESETS } from '../../utils/scienceEngine';
 import {
   EducationLevel,
   getChemistryParameterFeedback,
@@ -372,6 +372,130 @@ export const ChemistryParameterPanel: React.FC<ChemistryParameterPanelProps> = (
                   getChemistryParameterFeedback(params.mode, 'electrolysisValenceN', v, lvl)
                 }
                 onChange={(v) => onParamChange({ electrolysisValenceN: v })}
+              />
+            </>
+          ) : params.mode === 'buffer-henderson' ? (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-2xs font-bold text-[var(--comfort-text-muted)] uppercase tracking-wider block">
+                  Sistem Pasangan Penyangga (Buffer):
+                </label>
+                <select
+                  value={params.bufferSystemId ?? 'acetate'}
+                  onChange={(e) => {
+                    const nextId = e.target.value as NonNullable<ChemistryParams['bufferSystemId']>;
+                    const preset = BUFFER_PRESETS.find((b) => b.id === nextId) ?? BUFFER_PRESETS[0];
+                    labSound.playClick();
+                    onParamChange({
+                      bufferSystemId: preset.id,
+                      bufferPka: preset.pKa,
+                    });
+                  }}
+                  className="w-full text-xs p-2 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] font-semibold"
+                >
+                  {BUFFER_PRESETS.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} · pKa={b.pKa}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/30 space-y-1.5">
+                <span className="font-bold text-2xs text-teal-700 dark:text-teal-300 uppercase tracking-wider block">
+                  Uji Tetes Asam / Basa Kuat:
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick(640);
+                      onParamChange({
+                        addedStrongAcidMm: Math.min(60, (params.addedStrongAcidMm ?? 0) + 10),
+                      });
+                    }}
+                    className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-2xs cursor-pointer"
+                  >
+                    +10 HCl
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick(720);
+                      onParamChange({
+                        addedStrongAcidMm: Math.max(-60, (params.addedStrongAcidMm ?? 0) - 10),
+                      });
+                    }}
+                    className="flex-1 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-2xs cursor-pointer"
+                  >
+                    +10 NaOH
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick(460);
+                      onParamChange({ addedStrongAcidMm: 0 });
+                    }}
+                    className="px-2 py-1.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text)] font-bold text-2xs cursor-pointer"
+                  >
+                    0
+                  </button>
+                </div>
+              </div>
+              <TactileParameterControl
+                paramKey="addedStrongAcidMm"
+                label="Gangguan Asam (+HCl) / Basa (−NaOH)"
+                unit="mmol/L"
+                value={params.addedStrongAcidMm ?? 0}
+                min={-60}
+                max={60}
+                step={5}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getChemistryParameterFeedback(params.mode, 'addedStrongAcidMm', v, lvl)
+                }
+                onChange={(v) => onParamChange({ addedStrongAcidMm: v })}
+              />
+              <TactileParameterControl
+                paramKey="bufferAcidConcM"
+                label="Konsentrasi Asam Lemah [HA]"
+                unit="M"
+                value={params.bufferAcidConcM ?? 0.2}
+                min={0.05}
+                max={1.0}
+                step={0.05}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getChemistryParameterFeedback(params.mode, 'bufferAcidConcM', v, lvl)
+                }
+                onChange={(v) => onParamChange({ bufferAcidConcM: v })}
+              />
+              <TactileParameterControl
+                paramKey="bufferSaltConcM"
+                label="Konsentrasi Basa Konjugat [A⁻]"
+                unit="M"
+                value={params.bufferSaltConcM ?? 0.2}
+                min={0.05}
+                max={1.0}
+                step={0.05}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getChemistryParameterFeedback(params.mode, 'bufferSaltConcM', v, lvl)
+                }
+                onChange={(v) => onParamChange({ bufferSaltConcM: v })}
+              />
+              <TactileParameterControl
+                paramKey="bufferPka"
+                label="Konstanta Keasaman (pKa)"
+                unit=""
+                value={params.bufferPka ?? 4.76}
+                min={3.0}
+                max={10.0}
+                step={0.05}
+                educationLevel={educationLevel}
+                dynamicFeedback={(v, lvl) =>
+                  getChemistryParameterFeedback(params.mode, 'bufferPka', v, lvl)
+                }
+                onChange={(v) => onParamChange({ bufferPka: v })}
               />
             </>
           ) : (

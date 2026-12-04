@@ -8,6 +8,7 @@ import {
   calculateNeuralSynapse,
   calculateMendelDihybrid,
   calculateDnaPcrElectrophoresis,
+  calculateMicrobiologyAntibiotic,
 } from '../../utils/scienceEngine';
 
 export const BIOLOGY_MODULES: ExperimentModule[] = [
@@ -831,6 +832,108 @@ export const BIOLOGY_MODULES: ExperimentModule[] = [
       };
     },
   },
+
+  {
+    id: 'microbiology-antibiotic',
+    title: 'Pertumbuhan Bakteri & Uji Zona Hambat Antibiotik (Kirby–Bauer)',
+    domain: 'biologi',
+    subCategory: 'Mikrobiologi & Imunologi Terapan',
+    supportedTiers: ['SMP', 'SMA', 'Mahasiswa'],
+    difficulty: 2,
+    estimatedMinutes: 35,
+    objectives: {
+      SMP: [
+        'Mengamati pertumbuhan koloni bakteri pada cawan agar nutrisi selama waktu inkubasi.',
+        'Membandingkan lebar zona bening (zona hambat) di sekitar cakram antibiotik untuk menentukan kepekaan bakteri.',
+      ],
+      SMA: [
+        'Menganalisis kurva pertumbuhan logistik bakteri N(t) = K / (1 + ((K − N₀)/N₀)·e^(−r·t)) terhadap suhu inkubasi dan waktu.',
+        'Menyelidiki pengaruh dosis cakram antibiotik (µg) dan faktor resistensi bakteri terhadap diameter zona hambat Kirby–Bauer (mm).',
+      ],
+      Mahasiswa: [
+        'Mengevaluasi klasifikasi klinis CLSI (Sensitif ≥ 21 mm, Intermediet 15–20 mm, Resisten < 15 mm) berdasarkan difusi radial cakram agar Mueller–Hinton.',
+        'Memodelkan pergeseran Minimum Inhibitory Concentration (MIC) pada galur bakteri resisten terhadap persentase inhibisi populasi total.',
+      ],
+    },
+    theorySummary:
+      'Dalam media agar nutrisi tertutup, populasi bakteri tumbuh mengikuti kurva logistik sigmoid (fase lag, eksponensial, hingga stasioner pada daya dukung K) dengan laju tumbuh optimum mendekati suhu tubuh 37 °C. Pada uji difusi cakram Kirby–Bauer, antibiotik berdifusi radial membentuk gradien konsentrasi; di area tempat konsentrasi melebihi Minimum Inhibitory Concentration (MIC), pertumbuhan bakteri terhenti sehingga terbentuk lingkaran bening (zona hambat) yang diameternya mencerminkan tingkat kepekaan atau resistensi galur bakteri.',
+    keyEquations: [
+      'N(t) = \\frac{K}{1 + \\left(\\frac{K - N_0}{N_0}\\right)e^{-r(T)\\cdot t}}',
+      'D_{\\text{zona}} = D_{\\text{cakram}} + \\frac{k \\cdot \\ln(1 + \\text{Dosis}/\\text{MIC})}{R_{\\text{res}}}',
+      '\\text{Inhibisi} = \\left(1 - \\frac{N_{\\text{terpapar}}}{N_{\\text{kontrol}}}\\right) \\times 100\\%',
+    ],
+    apparatusList: [
+      'Cawan Petri kaca steril berisi media agar Mueller–Hinton dengan hamparan koloni bakteri',
+      'Cakram kertas saring antibiotik (6 mm) di pusat agar dengan difusi radial aktif',
+      'Inkubator termostatik (15–55 °C) & jangka sorong digital (vernier caliper) pengukur diameter zona bening',
+    ],
+    safetyNotes: [
+      'Lakukan seluruh teknik inokulasi secara aseptis di dekat lampu Bunsen atau Laminar Air Flow untuk mencegah kontaminasi silang.',
+      'Sterilkan cawan Petri bekas kultur bakteri menggunakan autoklaf 121 °C sebelum dibuang sebagai limbah biohazard.',
+    ],
+    parameters: [
+      { key: 'antibioticDoseUg', label: 'Dosis Cakram Antibiotik', unit: 'µg', min: 0, max: 50, step: 1, defaultValue: 20, variableRole: 'bebas' },
+      { key: 'incubationTempC', label: 'Suhu Inkubasi', unit: '°C', min: 15, max: 55, step: 1, defaultValue: 37, variableRole: 'bebas', instrumentType: 'thermometer' },
+      { key: 'incubationHours', label: 'Durasi Inkubasi (t)', unit: 'jam', min: 0, max: 24, step: 0.5, defaultValue: 16, variableRole: 'bebas', instrumentType: 'stopwatch' },
+      { key: 'bacterialResistanceFactor', label: 'Faktor Resistensi Galur', unit: '×', min: 1.0, max: 4.0, step: 0.1, defaultValue: 1.0, variableRole: 'kontrol' },
+    ],
+    outputs: [
+      { key: 'inhibitionZoneMm', label: 'Diameter Zona Hambat (D)', unit: 'mm', formulaLatex: 'D_{\\text{zona}}', precision: 1 },
+      { key: 'bacterialCountLog10', label: 'Populasi Bakteri (log₁₀ CFU)', unit: 'log₁₀', formulaLatex: '\\log_{10} N(t)', precision: 2 },
+      { key: 'growthRatePerHour', label: 'Laju Tumbuh Spesifik (r)', unit: '/jam', formulaLatex: 'r(T)', precision: 3 },
+      { key: 'inhibitionPct', label: 'Efektivitas Inhibisi', unit: '%', formulaLatex: '\\%\\text{Inhibisi}', precision: 1 },
+      { key: 'doublingTimeHours', label: 'Waktu Generasi (td)', unit: 'jam', formulaLatex: 't_d = \\ln 2 / r', precision: 2 },
+    ],
+    defaultRegressionAxes: { xKey: 'antibioticDoseUg', yKey: 'inhibitionZoneMm', expectedSlopeMeaning: 'Pertumbuhan Logaritmik Diameter Zona Hambat terhadap Dosis Antibiotik' },
+    preLabQuiz: [
+      {
+        id: 'micro-q1',
+        question: 'Apa arti terbentuknya lingkaran bening yang lebar (misalnya 24 mm) di sekeliling cakram antibiotik pada cawan agar Kirby–Bauer?',
+        options: [
+          'Bakteri tumbuh paling subur tepat di dekat antibiotik',
+          'Galur bakteri tersebut bersifat sensitif (peka) sehingga pertumbuhannya dihambat kuat oleh antibiotik',
+          'Media agar telah mencair akibat suhu ruangan',
+          'Bakteri telah bermutasi menjadi resisten penuh terhadap antibiotik',
+        ],
+        correctIndex: 1,
+        explanation: 'Lingkaran bening menunjukkan area di mana konsentrasi difusi antibiotik melampaui MIC sehingga koloni bakteri tidak dapat tumbuh. Sesuai standar CLSI, diameter 21 mm ke atas menandakan galur sensitif.',
+      },
+      {
+        id: 'micro-q2',
+        question: 'Jika galur bakteri mengalami mutasi resistensi sehingga faktor resistensinya meningkat dari 1,0× menjadi 3,5× pada dosis antibiotik yang sama, apa yang terjadi pada diameter zona hambat?',
+        options: [
+          'Diameter zona hambat melebar drastis hingga memenuhi seluruh cawan',
+          'Diameter zona hambat menyusut mendekati diameter cakram (6 mm) karena bakteri mampu bertahan di konsentrasi antibiotik lebih tinggi',
+          'Suhu inkubator otomatis turun ke 15 °C',
+          'Populasi bakteri langsung punah pada jam ke-0',
+        ],
+        correctIndex: 1,
+        explanation: 'Resistensi antibiotik meningkatkan nilai MIC bakteri secara drastis sehingga antibiotik hanya mampu menghambat pertumbuhan sangat dekat dengan tepi cakram kertas (atau bahkan tidak menghambat sama sekali).',
+      },
+    ],
+    computeStep: (params) => {
+      const res = calculateMicrobiologyAntibiotic({
+        antibioticDoseUg: params.antibioticDoseUg ?? 20,
+        incubationTempC: params.incubationTempC ?? 37,
+        incubationHours: params.incubationHours ?? 16,
+        bacterialResistanceFactor: params.bacterialResistanceFactor ?? 1.0,
+      });
+      const bacterialCountLog10 = Number(
+        Math.log10(Math.max(1, res.bacterialPopMillions * 1e6)).toFixed(2)
+      );
+      const growthRatePerHour = Number(res.effectiveGrowthRatePerHr.toFixed(3));
+      const inhibitionPct = Number(Math.max(0, Math.min(100, 100 - res.survivalFractionPct)).toFixed(1));
+      const doublingTimeHours = Number((Math.LN2 / Math.max(0.01, res.effectiveGrowthRatePerHr)).toFixed(2));
+      return {
+        inhibitionZoneMm: res.inhibitionZoneMm,
+        bacterialCountLog10,
+        growthRatePerHour,
+        inhibitionPct,
+        doublingTimeHours,
+      };
+    },
+  },
 ];
+
 
 

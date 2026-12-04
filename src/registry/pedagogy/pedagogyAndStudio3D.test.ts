@@ -28,9 +28,9 @@ function assertCleanNotation(text: string, context: string) {
   );
 }
 
-describe('40-Module Structured Pedagogy & Interactive Formula Primers', () => {
-  it('covers all 40 modules with complete structured pedagogy fields', () => {
-    assert.equal(EXPERIMENT_CATALOG.length, 40);
+describe('46-Module Structured Pedagogy & Interactive Formula Primers', () => {
+  it('covers all 46 modules with complete structured pedagogy fields', () => {
+    assert.equal(EXPERIMENT_CATALOG.length, 46);
 
     for (const mod of EXPERIMENT_CATALOG) {
       assert.ok(
@@ -432,6 +432,94 @@ describe('Scientific Accuracy & Cross-Layer Consistency Across All 28 Modules', 
     assert.equal(faceOn.binaryMaxDopplerShiftNm, 0);
     assert.ok(edgeOn.binaryMaxDopplerShiftNm > 0.05);
     assert.ok(Math.abs(edgeOn.binaryRadialVel2Kms - 2 * edgeOn.binaryRadialVel1Kms) < 0.05);
+  });
+
+  it('validates scientific formulas across the 6 newly added practicums (40 -> 46)', () => {
+    // 1. Physics: Archimedes Buoyancy (floating vs sinking)
+    const arch = getExperimentById('archimedes-buoyancy')!;
+    assert.ok(arch);
+    const floating = arch.computeStep(
+      { objectDensity: 600, fluidDensity: 1000, objectVolumeL: 1.0, gravity: 9.81 },
+      0
+    );
+    const sinking = arch.computeStep(
+      { objectDensity: 2700, fluidDensity: 1000, objectVolumeL: 1.0, gravity: 9.81 },
+      0
+    );
+    assert.ok(Math.abs(floating.archimedesSubmergedPct - 60) < 0.2);
+    assert.equal(floating.archimedesApparentWeightN, 0);
+    assert.equal(sinking.archimedesSubmergedPct, 100);
+    assert.ok(sinking.archimedesApparentWeightN > 0 && sinking.archimedesBuoyantForceN > 9.5);
+
+    // 2. Chemistry: Buffer Henderson-Hasselbalch vs Pure Water Control
+    const buf = getExperimentById('buffer-henderson')!;
+    assert.ok(buf);
+    const eqBuf = buf.computeStep(
+      { bufferPka: 4.76, bufferAcidConcM: 0.25, bufferSaltConcM: 0.25, addedStrongAcidMm: 0 },
+      0
+    );
+    const acidStress = buf.computeStep(
+      { bufferPka: 4.76, bufferAcidConcM: 0.25, bufferSaltConcM: 0.25, addedStrongAcidMm: 10 },
+      0
+    );
+    assert.ok(Math.abs(eqBuf.bufferPh - 4.76) < 0.02);
+    assert.ok(
+      Math.abs(acidStress.bufferPh - eqBuf.bufferPh) < Math.abs(acidStress.unbufferedWaterPh - 7.0),
+      'Buffer must resist pH drop dramatically better than pure water control'
+    );
+
+    // 3. Biology: Microbiology Kirby-Bauer Antibiotic Zone
+    const micro = getExperimentById('microbiology-antibiotic')!;
+    assert.ok(micro);
+    const noDose = micro.computeStep(
+      { antibioticDoseUg: 0, incubationTempC: 37, incubationHours: 18, bacterialResistanceFactor: 2.0 },
+      0
+    );
+    const highDose = micro.computeStep(
+      { antibioticDoseUg: 60, incubationTempC: 37, incubationHours: 18, bacterialResistanceFactor: 1.0 },
+      0
+    );
+    assert.equal(noDose.inhibitionZoneMm, 6);
+    assert.ok(highDose.inhibitionZoneMm > 21, 'High dose against sensitive strain must yield Sensitive zone > 21 mm');
+
+    // 4. Astronomy: Gravitational Lensing Einstein Ring & Magnification
+    const lens = getExperimentById('gravitational-lensing')!;
+    assert.ok(lens);
+    const aligned = lens.computeStep(
+      { lensMass12Solar: 5.0, sourceAlignmentArcsec: 0.1, lensDistanceGpc: 1.0, sourceDistanceGpc: 2.5 },
+      0
+    );
+    const offAxis = lens.computeStep(
+      { lensMass12Solar: 5.0, sourceAlignmentArcsec: 2.0, lensDistanceGpc: 1.0, sourceDistanceGpc: 2.5 },
+      0
+    );
+    assert.ok(aligned.einsteinRadiusArcsec > 0.5);
+    assert.ok(aligned.lensingMagnification > offAxis.lensingMagnification);
+
+    // 5. Earth Science: Subduction Volcano VEI & Plume Height
+    const volc = getExperimentById('earth-plate-volcano')!;
+    assert.ok(volc);
+    const basalt = volc.computeStep(
+      { magmaSilicaPct: 48, volatileGasPct: 1.0, subductionSpeedCmYr: 6, chamberDepthKm: 5 },
+      0
+    );
+    const rhyolite = volc.computeStep(
+      { magmaSilicaPct: 72, volatileGasPct: 6.0, subductionSpeedCmYr: 8, chamberDepthKm: 6 },
+      0
+    );
+    assert.ok(rhyolite.plumeHeightKm > basalt.plumeHeightKm);
+    assert.ok(rhyolite.veiIndex > basalt.veiIndex);
+
+    // 6. Earth Science: Tsunami Shoaling Green's Law
+    const tsun = getExperimentById('earth-tsunami-shoaling')!;
+    assert.ok(tsun);
+    const tOut = tsun.computeStep(
+      { oceanDepthM: 4000, initialWaveAmpM: 1.0, coastalDepthM: 10, shoreDistanceKm: 200 },
+      0
+    );
+    // Deep speed sqrt(9.81 * 4000) * 3.6 ~= 713.1 km/h, Green's Law Ap = 1.0 * (4000/10)^0.25 = 4.47 m
+    assert.ok(tOut.deepWaveSpeedKmh > 700 && tOut.deepWaveSpeedKmh < 725);
+    assert.ok(Math.abs(tOut.coastalAmplitudeM - 4.47) < 0.08);
   });
 });
 

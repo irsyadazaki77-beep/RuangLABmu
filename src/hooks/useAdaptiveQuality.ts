@@ -60,7 +60,10 @@ export function getPixelRatioForTier(
         : 1;
   const deviceRatio = Math.max(1, rawRatio);
   if (normalized === 'high') {
-    return Math.min(deviceRatio, 1.5);
+    return Math.min(deviceRatio, 2.0);
+  }
+  if (normalized === 'balanced') {
+    return Math.min(deviceRatio, 1.25);
   }
   return 1.0;
 }

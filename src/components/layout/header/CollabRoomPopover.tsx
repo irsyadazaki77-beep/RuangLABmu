@@ -44,12 +44,12 @@ export const CollabRoomPopover: React.FC<CollabRoomPopoverProps> = ({
           onToggle();
         }}
         aria-expanded={isOpen}
-        className={`h-8 px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+        className={`h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
           activeRoomId
-            ? 'bg-[var(--comfort-success-soft)] border-[var(--comfort-success)]/35 text-[var(--comfort-success)]'
+            ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] font-semibold'
             : isOpen
-            ? 'comfort-tab-active border-transparent'
-            : 'comfort-btn-secondary'
+            ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+            : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
         }`}
       >
         <Users className="w-3.5 h-3.5 shrink-0" />
@@ -61,7 +61,7 @@ export const CollabRoomPopover: React.FC<CollabRoomPopoverProps> = ({
             · {memberCount}
           </span>
         )}
-        <ChevronDown className="w-3 h-3 opacity-70" />
+        <ChevronDown className="w-3 h-3 opacity-60" />
       </button>
 
       <AnimatePresence>

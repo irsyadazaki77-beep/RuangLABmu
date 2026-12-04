@@ -7,6 +7,7 @@ export type BiologyMode =
   | 'osmosis-plasmolysis'
   | 'mendel-genetics-dihybrid'
   | 'dna-pcr-electrophoresis'
+  | 'microbiology-antibiotic'
   | 'anatomy-cardiovascular-heart'
   | 'anatomy-respiratory-lungs'
   | 'anatomy-neural-synapse';
@@ -764,6 +765,84 @@ export function calculateDnaPcrElectrophoresis(
     relativeMobilityRf: Number(relativeMobilityRf.toFixed(3)),
     bandFluorescencePct: Number(bandFluorescencePct.toFixed(1)),
     pcrQualityStatus,
+  };
+}
+
+export interface MicrobiologyAntibioticParams {
+  antibioticDoseUg: number; // 0 - 100 µg (Kirby-Bauer disc content)
+  incubationTempC: number; // 15 - 55 °C (optimum ~37 °C)
+  incubationHours: number; // 1 - 48 jam
+  bacterialResistanceFactor: number; // MIC index 0.5 (very sensitive) - 10.0 (resistant)
+}
+
+export interface MicrobiologyAntibioticMetrics {
+  bacterialPopMillions: number; // N(t) in 10^6 CFU/mL
+  inhibitionZoneMm: number; // Kirby-Bauer halo diameter (mm), disc = 6 mm
+  effectiveGrowthRatePerHr: number; // r_eff (jam^-1)
+  survivalFractionPct: number; // % survival outside zone
+  clsiStatus: 'Sensitif (S)' | 'Intermediet (I)' | 'Resisten (R)';
+  clsiCode: number; // 1=Resisten, 2=Intermediet, 3=Sensitif
+}
+
+/**
+ * 8. Mikrobiologi: Pertumbuhan Bakteri Logistik & Uji Zona Hambat Antibiotik (Kirby-Bauer)
+ * N(t) = K / (1 + ((K - N0)/N0) * exp(-r_eff * t))
+ * D_zona = 6 + k_d * ln(1 + C_ab / MIC_eff)
+ */
+export function calculateMicrobiologyAntibiotic(
+  params: MicrobiologyAntibioticParams
+): MicrobiologyAntibioticMetrics {
+  const doseUg = Math.max(0, Math.min(120, params.antibioticDoseUg));
+  const tempC = Math.max(10, Math.min(60, params.incubationTempC));
+  const hours = Math.max(0.5, Math.min(72, params.incubationHours));
+  const micIndex = Math.max(0.4, Math.min(12, params.bacterialResistanceFactor));
+
+  // Thermal growth modulation peaks at 37 °C (mesophilic E. coli / S. aureus)
+  const thermalFactor =
+    tempC <= 37
+      ? Math.exp(-Math.pow((37 - tempC) / 14, 2))
+      : Math.exp(-Math.pow((tempC - 37) / 7.5, 2));
+
+  // Effective antibiotic suppression ratio (Dose / MIC)
+  const doseToMic = doseUg / (micIndex * 4.5);
+  const antibioticSuppression = 1 / (1 + 0.55 * doseToMic);
+
+  const rMax = 0.68; // h^-1 (~1.0 h doubling time at optimum)
+  const effectiveGrowthRatePerHr = Math.max(0.01, rMax * thermalFactor * antibioticSuppression);
+
+  const carryingCapacityK = 950; // 950 x 10^6 CFU/mL
+  const n0 = 10; // 10 x 10^6 CFU/mL
+  const bacterialPopMillions =
+    carryingCapacityK / (1 + ((carryingCapacityK - n0) / n0) * Math.exp(-effectiveGrowthRatePerHr * hours));
+
+  // Kirby-Bauer inhibition zone diameter (standard paper disc = 6.0 mm)
+  const discDiameterMm = 6.0;
+  const diffusionTimeFactor = Math.min(1.0, Math.sqrt(hours / 18));
+  const rawZone =
+    doseUg <= 0.1
+      ? discDiameterMm
+      : discDiameterMm + 9.2 * Math.log(1 + doseToMic * 1.45) * diffusionTimeFactor;
+  const inhibitionZoneMm = Math.min(44, Math.max(discDiameterMm, rawZone));
+
+  const survivalFractionPct = Math.max(2, Math.min(100, antibioticSuppression * 100));
+
+  let clsiStatus: MicrobiologyAntibioticMetrics['clsiStatus'] = 'Resisten (R)';
+  let clsiCode = 1;
+  if (inhibitionZoneMm >= 21) {
+    clsiStatus = 'Sensitif (S)';
+    clsiCode = 3;
+  } else if (inhibitionZoneMm >= 15) {
+    clsiStatus = 'Intermediet (I)';
+    clsiCode = 2;
+  }
+
+  return {
+    bacterialPopMillions: Number(bacterialPopMillions.toFixed(1)),
+    inhibitionZoneMm: Number(inhibitionZoneMm.toFixed(1)),
+    effectiveGrowthRatePerHr: Number(effectiveGrowthRatePerHr.toFixed(3)),
+    survivalFractionPct: Number(survivalFractionPct.toFixed(1)),
+    clsiStatus,
+    clsiCode,
   };
 }
 

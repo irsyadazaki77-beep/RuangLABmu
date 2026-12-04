@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { areScene3DPropsEqual } from '../utils/simulationClockHelper';
 import {
   smoothCameraDamp,
   type CameraSyncPose,
@@ -56,7 +57,7 @@ interface BiologyScene3DProps {
 type BioCameraPreset = 'isometric' | 'front' | 'top' | 'focus';
 const BIO_ORDERED_PRESETS: readonly BioCameraPreset[] = ['isometric', 'front', 'top', 'focus'];
 
-export const BiologyScene3D: React.FC<BiologyScene3DProps> = ({
+const BiologyScene3DInner: React.FC<BiologyScene3DProps> = ({
   mode,
   params,
   remoteCursors = {},
@@ -746,5 +747,10 @@ export const BiologyScene3D: React.FC<BiologyScene3DProps> = ({
     </div>
   );
 };
+
+export const BiologyScene3D = React.memo(BiologyScene3DInner, (prev, next) =>
+  areScene3DPropsEqual(prev, next)
+);
+BiologyScene3D.displayName = 'BiologyScene3D';
 
 export default BiologyScene3D;

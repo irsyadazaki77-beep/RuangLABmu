@@ -11,6 +11,7 @@ export type SimulationMode =
   | 'photoelectric-planck'
   | 'standing-wave-melde'
   | 'faraday-induction'
+  | 'archimedes-buoyancy'
   | 'enzyme-kinetics'
   | 'predator-prey-dynamics'
   | 'cell-osmosis-tonicity'

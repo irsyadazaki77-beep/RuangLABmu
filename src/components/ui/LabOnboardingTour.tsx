@@ -28,38 +28,39 @@ export const LAB_ONBOARDING_STEPS: OnboardingTourStep[] = [
   {
     stepNumber: 1,
     id: 'canvas-3d',
-    targetSelector: '[data-onboarding="canvas-3d"]',
-    title: 'Langkah 1: Kanvas Eksperimen 3D Interaktif',
+    targetSelector: '[data-testid="quick-start-hero-bar"], [data-onboarding="canvas-3d"]',
+    title: '1. Pilih Topik & Amati Alat Praktikum',
     description:
-      'Klik dan geser alat peraga 3D secara langsung atau putar sudut pandang kamera.',
-    shortcutHint: 'Drag kiri: Putar · Scroll: Zoom · Drag alat: Pindah posisi',
+      'Di Beranda, pilih mata pelajaran lalu tekan Mulai Praktikum. Saat di ruang percobaan, Anda bisa menggeser gambar alat dengan jari atau mouse untuk melihatnya dari berbagai sisi.',
+    shortcutHint: 'Geser layar: Putar sudut pandang · Cubit atau gulir: Perbesar alat',
   },
   {
     stepNumber: 2,
     id: 'telemetry-ribbon',
-    targetSelector: '[data-onboarding="telemetry-ribbon"]',
-    title: 'Langkah 2: Pita Telemetri & Osiloskop Real-Time',
+    targetSelector: '[data-testid="spatial-left-drawer"], [data-testid="lobby-beginner-roadmap"], [data-testid="science-domain-explorer-grid"]',
+    title: '2. Geser Pengatur untuk Mencoba Percobaan',
     description:
-      'Pantau metrik real-time dan klik angka untuk membuka Osiloskop/Gauge.',
-    shortcutHint: 'Klik metrik utama di pita atas untuk melihat gelombang live',
+      'Buka panel Atur Alat di sebelah kiri (atau tombol Atur Alat di layar HP). Geser pengatur massa, sudut, suhu, atau bahan, lalu lihat alat dan angka Hasil Ukur berubah otomatis.',
+    shortcutHint: 'Tidak perlu takut salah — Anda selalu bisa menekan tombol Ulangi',
   },
   {
     stepNumber: 3,
     id: 'workflow-stepper',
-    targetSelector: '[data-onboarding="workflow-stepper"]',
-    title: 'Langkah 3: Alur Metode Ilmiah 4 Tahap',
+    targetSelector: '[data-testid="dock-record-trial-btn"], [data-onboarding="workflow-stepper"]',
+    title: '3. Catat Minimal 3 Data untuk Grafik & LKS',
     description:
-      'Ikuti 4 tahap ilmiah: Hipotesis -> Simulasi 3D -> Grafik Regresi -> Laporan.',
-    shortcutHint: 'Rekam minimal 3 titik data sebelum mengevaluasi kurva R²',
+      'Setiap kali selesai mengubah pengaturan, tekan tombol Catat Data. Setelah 3 data terkumpul, tekan Hasil & LKS untuk melihat grafik otomatis, menjawab pertanyaan, dan mencetak laporan.',
+    shortcutHint: 'Alur sederhana: 1. Persiapan → 2. Percobaan → 3. Hasil & LKS → 4. Laporan',
   },
   {
     stepNumber: 4,
     id: 'control-dock-ai',
-    targetSelector: '[data-onboarding="dr-labmu-trigger"]',
-    title: 'Langkah 4: Kontrol Cepat & Asisten AI Dr. LabMu',
+    targetSelector:
+      '[data-testid="spatial-hud-dr-labmu-btn"], [data-onboarding="dr-labmu-trigger"], [data-testid="lobby-help-guide-btn"]',
+    title: '4. Bingung? Tanya Guru AI Kapan Saja',
     description:
-      'Gunakan tombol Space untuk Play/Jeda atau tanyakan kendala Anda ke asisten AI Dr. LabMu lewat teks maupun suara.',
-    shortcutHint: '[Space] Play/Jeda · [R] Reset · [S] Snapshot · [A] Dr. LabMu',
+      'Jika ada langkah, rumus, atau tombol yang belum dipahami, tekan tombol Tanya AI (Dr. LabMu) untuk bertanya dengan bahasa sehari-hari, lewat tulisan maupun suara.',
+    shortcutHint: 'Panduan ini selalu bisa dibuka kembali lewat tombol Cara Pakai di bagian atas',
   },
 ];
 
@@ -223,16 +224,16 @@ export const LabOnboardingTour: React.FC<LabOnboardingTourProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.97 }}
             transition={{ duration: 0.18 }}
-            className="fixed bottom-6 right-6 left-6 sm:left-auto sm:w-[410px] z-50 rounded-2xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-sky-500/40 shadow-2xl p-5 space-y-4"
+            className="fixed bottom-6 right-6 left-6 sm:left-auto sm:w-[420px] z-50 rounded-2xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-accent-border)] shadow-2xl p-5 space-y-4"
           >
             {/* Top Bar */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
+                <span className="w-7 h-7 rounded-xl bg-[var(--comfort-accent-soft)] flex items-center justify-center">
                   {getStepIcon(currentStep.stepNumber)}
                 </span>
-                <span className="text-2xs font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
-                  Panduan UI · Langkah {currentStep.stepNumber} / {LAB_ONBOARDING_STEPS.length}
+                <span className="text-2xs font-mono font-bold text-[var(--comfort-accent)] tabular-nums">
+                  Panduan Cara Pakai · {currentStep.stepNumber} dari {LAB_ONBOARDING_STEPS.length}
                 </span>
               </div>
 
@@ -263,8 +264,8 @@ export const LabOnboardingTour: React.FC<LabOnboardingTourProps> = ({
             </div>
 
             {/* Shortcut / Tip Callout */}
-            <div className="rounded-xl bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] px-3 py-2 text-2xs font-mono text-sky-700 dark:text-sky-300 flex items-center gap-2">
-              <Compass className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+            <div className="rounded-xl bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] px-3 py-2 text-2xs font-medium text-[var(--comfort-text)] flex items-center gap-2">
+              <Compass className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" />
               <span>{currentStep.shortcutHint}</span>
             </div>
 

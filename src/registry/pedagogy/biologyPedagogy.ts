@@ -507,6 +507,57 @@ export const BIOLOGY_PEDAGOGY: Record<string, ModulePedagogyBundle> = {
         'Dalam qPCR (quantitative real-time PCR), kurva fluoresensi diukur tiap siklus untuk menentukan ambang siklus Ct yang berbanding terbalik secara logaritmik dengan jumlah kopi DNA awal N₀.',
     },
   },
+
+  'microbiology-antibiotic': {
+    keyTakeaways: [
+      'Bakteri dalam media agar tertutup tumbuh mengikuti kurva logistik sigmoid hingga mencapai daya dukung nutrisi maksimum K.',
+      'Pada uji difusi cakram Kirby–Bauer, makin lebar diameter zona bening di sekitar cakram, makin peka bakteri terhadap antibiotik tersebut.',
+      'Mutasi resistensi bakteri meningkatkan nilai MIC sehingga diameter zona hambat menyusut drastis meski dosis antibiotik sama.',
+    ],
+    everydayAnalogy: {
+      title: 'Lingkaran Api Unggun yang Menjauhkan Nyamuk',
+      scenario:
+        'Di perkemahan malam, asap hangat api unggun menyebar ke segala arah; makin jauh dari api, bau asap makin tipis sehingga nyamuk mulai berani mendekat di luar radius aman tertentu.',
+      connection:
+        'Antibiotik berdifusi keluar dari cakram kertas seperti asap api unggun: tepat di luar radius saat kadar antibiotik turun di bawah ambang MIC, koloni bakteri kembali mampu tumbuh membentuk tepi zona hambat.',
+    },
+    formulaBreakdown: [
+      { symbol: 'D', name: 'Diameter zona hambat', unit: 'mm', role: 'terikat', explanation: 'Lebar lingkaran bening bebas koloni di sekitar cakram 6 mm yang diukur dengan jangka sorong.' },
+      { symbol: 'T', name: 'Suhu inkubasi', unit: '°C', role: 'bebas', explanation: 'Mengendalikan laju pembelahan biner bakteri dengan puncak metabolisme di sekitar 37 °C.' },
+      { symbol: 't', name: 'Durasi inkubasi', unit: 'jam', role: 'bebas', explanation: 'Menentukan fase kurva pertumbuhan logistik dari fase lag, eksponensial, hingga stasioner.' },
+      { symbol: 'td', name: 'Waktu generasi bakteri', unit: 'jam', role: 'terikat', explanation: 'Selang waktu yang dibutuhkan populasi bakteri untuk menggandakan jumlah selnya menjadi dua kali lipat.' },
+    ],
+    workedExample: {
+      question:
+        'Kultur E. coli diinkubasi pada suhu optimum T = 37 °C sehingga laju tumbuh spesifiknya r = 0,88 /jam. Berapa waktu generasi (waktu penggandaan) td bakteri tersebut dan berapa kali lipat jumlahnya dalam 3 jam fase eksponensial?',
+      given: ['T = 37 °C', 'r = 0,88 /jam', 'ln(2) ≈ 0,693', 't = 3 jam'],
+      steps: [
+        'Hitung waktu generasi: td = ln(2) / r = 0,693 / 0,88 ≈ 0,79 jam (sekitar 47 menit).',
+        'Hitung jumlah generasi dalam 3 jam: n = 3 / 0,79 ≈ 3,8 generasi.',
+        'Hitung pelipatgandaan populasi: 2^(3,8) ≈ 14 kali lipat (atau e^(0,88 × 3) ≈ 14,0×).',
+      ],
+      answer: 'Waktu generasi td ≈ 0,79 jam (~47 menit), populasi tumbuh ~14× dalam 3 jam',
+      physicalMeaning:
+        'Pembelahan biner eksponensial yang cepat menjelaskan mengapa infeksi bakteri dapat berkembang pesat dalam hitungan jam dan mengapa konsumsi antibiotik harus tuntas sesuai resep dokter.',
+    },
+    glossary: [
+      { term: 'Uji Kirby–Bauer', definition: 'Metode standar uji kepekaan antimikroba memakai cakram kertas berisi antibiotik di atas cawan agar Mueller–Hinton.' },
+      { term: 'Zona Hambat (Inhibition Zone)', definition: 'Lingkaran bening bebas pertumbuhan bakteri di sekeliling cakram antibiotik akibat difusi zat aktif.' },
+      { term: 'MIC (Minimum Inhibitory Concentration)', definition: 'Konsentrasi terendah antibiotik yang mampu menghentikan pertumbuhan tampak mikroorganisme.' },
+      { term: 'Resistensi Antimikroba (AMR)', definition: 'Kemampuan bakteri bertahan hidup menghadapi antibiotik yang sebelumnya mematikan melalui enzim pemecah obat atau pompa efluks.' },
+    ],
+    deepDiveContent: {
+      historicalContext:
+        'Alexander Fleming (1928) menemukan penisilin secara tidak sengaja dari zona bening di sekitar jamur Penicillium pada cawan Petri Staphylococcus, lalu William Kirby dan Alfred Bauer (1966) membakukan uji difusi cakram klinis.',
+      derivationLatex: [
+        'N(t) = \\frac{K}{1 + \\left(\\frac{K - N_0}{N_0}\\right)e^{-r t}}, \\qquad t_d = \\frac{\\ln 2}{r}',
+        'D_{\\text{zona}} = 6\\,\\text{mm} + \\frac{k}{R_{\\text{res}}} \\ln\\!\\left(1 + \\frac{\\text{Dosis}}{\\text{MIC}}\\right)',
+      ],
+      advancedConcept:
+        'Penggunaan antibiotik tidak tuntas memusnahkan subpopulasi bakteri paling peka terlebih dahulu dan menyisakan mutan dengan MIC tinggi, memicu seleksi alam menuju galur superbug multi-resisten (MDR).',
+    },
+  },
 };
+
 
 

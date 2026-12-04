@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Globe, HardDrive, Wifi, X } from 'lucide-react';
+import { Cpu, Globe, HardDrive, RefreshCw, Wifi, X, Zap } from 'lucide-react';
 import { MODAL_POPOVER_VARIANTS } from '../../../styles/motionPresets';
 import { labSound } from '../../../utils/soundEngine';
+import { useUIStore } from '../../../stores/useUIStore';
+import { flushOfflineOutbox } from '../../../utils/offlineOutbox';
 
 export type ConnectivityMode = 'online-cloud' | 'lan-hotspot' | 'offline-standalone';
 
@@ -31,6 +33,11 @@ export const ConnectivityPopover: React.FC<ConnectivityPopoverProps> = ({
   isOnline,
   outboxStatus,
 }) => {
+  const livePerfStats = useUIStore((s) => s.livePerfStats);
+  const liteDeviceMode = useUIStore((s) => s.liteDeviceMode);
+  const toggleLiteDeviceMode = useUIStore((s) => s.toggleLiteDeviceMode);
+  const [isManualFlushing, setIsManualFlushing] = useState(false);
+
   const statusLabel =
     connectivityMode === 'online-cloud'
       ? 'Online'
@@ -52,6 +59,17 @@ export const ConnectivityPopover: React.FC<ConnectivityPopoverProps> = ({
       ? 'bg-[var(--comfort-accent)]'
       : 'bg-[var(--comfort-warning)]';
 
+  const handleManualFlush = async () => {
+    if (isManualFlushing) return;
+    labSound.playClick();
+    setIsManualFlushing(true);
+    try {
+      await flushOfflineOutbox({ force: true });
+    } finally {
+      setIsManualFlushing(false);
+    }
+  };
+
   return (
     <div className="relative">
       <button
@@ -63,17 +81,18 @@ export const ConnectivityPopover: React.FC<ConnectivityPopoverProps> = ({
         }}
         aria-expanded={isOpen}
         aria-label={`Status Konektivitas: ${statusLabel}`}
-        className={`h-8 px-2 flex items-center gap-1.5 rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-2xs xl:text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${statusToneClass}`}
+        title={`${statusLabel} · ${outboxStatus.label}`}
+        className={`h-8 px-2 flex items-center gap-1.5 rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${statusToneClass}`}
       >
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
-        <span className="font-medium text-[var(--comfort-text)]">{statusLabel}</span>
+        <span className="hidden sm:inline font-medium text-[var(--comfort-text-muted)]">{statusLabel}</span>
         <span
           data-testid="outbox-sync-status-label"
-          className={`${
+          className={
             outboxStatus.syncStatus === 'syncing' || outboxStatus.pendingCount > 0 || !isOnline
-              ? 'hidden sm:inline'
-              : 'hidden xl:inline'
-          } text-2xs text-[var(--comfort-text-muted)] tabular-nums`}
+              ? 'hidden sm:inline text-2xs text-[var(--comfort-warning)] tabular-nums'
+              : 'sr-only'
+          }
         >
           · {outboxStatus.label}
         </span>
@@ -136,6 +155,59 @@ export const ConnectivityPopover: React.FC<ConnectivityPopoverProps> = ({
                   ? 'Koneksi jaringan aktif. Modul simulasi tetap dicache otomatis di perangkat (PWA) untuk ketahanan sinyal 3T.'
                   : 'Berjalan 100% di memori lokal perangkat (PWA + Offline Dr. LabMu). Seluruh data pengamatan dan LKS aman tersimpan lokal.'}
               </p>
+
+              {/* 3T Device & Outbox Diagnostics */}
+              <div
+                data-testid="connectivity-3t-diagnostics"
+                className="rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] p-2.5 space-y-2"
+              >
+                <div className="flex items-center justify-between text-2xs">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--comfort-text)]">
+                    <Cpu className="w-3.5 h-3.5 text-[var(--comfort-accent)]" />
+                    Diagnostik Perangkat 3T
+                  </span>
+                  <span className="font-mono tabular-nums text-[var(--comfort-text-muted)]">
+                    {livePerfStats.fps} FPS · Tier:{' '}
+                    <strong className="text-[var(--comfort-text)] uppercase">
+                      {livePerfStats.qualityTier}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--comfort-border)]">
+                  <button
+                    type="button"
+                    data-testid="popover-toggle-lite-3t-btn"
+                    onClick={() => {
+                      labSound.playClick();
+                      toggleLiteDeviceMode();
+                    }}
+                    className={`flex-1 px-2.5 py-1.5 rounded-md text-2xs font-semibold inline-flex items-center justify-center gap-1 border transition-colors cursor-pointer ${
+                      liteDeviceMode
+                        ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)] border-[var(--comfort-warning)]'
+                        : 'bg-[var(--comfort-surface)] text-[var(--comfort-text)] border-[var(--comfort-border)] hover:border-[var(--comfort-accent)]'
+                    }`}
+                  >
+                    <Zap className="w-3 h-3" />
+                    {liteDeviceMode ? 'Mode Hemat 3T: AKTIF' : 'Aktifkan Hemat 3T'}
+                  </button>
+
+                  {outboxStatus.pendingCount > 0 && (
+                    <button
+                      type="button"
+                      data-testid="popover-manual-outbox-flush-btn"
+                      disabled={!isOnline || isManualFlushing}
+                      onClick={() => {
+                        void handleManualFlush();
+                      }}
+                      className="px-2.5 py-1.5 rounded-md text-2xs font-semibold inline-flex items-center gap-1 bg-[var(--comfort-accent)] text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isManualFlushing ? 'animate-spin' : ''}`} />
+                      Sinkronkan ({outboxStatus.pendingCount})
+                    </button>
+                  )}
+                </div>
+              </div>
             </motion.div>
           </>
         )}

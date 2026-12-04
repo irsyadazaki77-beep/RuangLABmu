@@ -19,7 +19,7 @@ export interface MysteryChallengeModalProps {
   activeChallengeId?: string | null;
 }
 
-const DOMAIN_FILTERS = ['Semua', 'Fisika', 'Kimia', 'Biologi', 'Astronomi'] as const;
+const DOMAIN_FILTERS = ['Semua', 'Fisika', 'Kimia', 'Biologi', 'Astronomi', 'Kebumian'] as const;
 
 const DIFFICULTY_BADGE_MAP: Record<MysterySampleChallenge['difficulty'], string> = {
   Mudah: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40',

@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
+  createBorosilicateGlassMaterial,
   createBrushedMetalTextures,
   createContactShadowPlane,
   createGraduatedScaleTexture,
   createInstancedParticlePool,
+  createInstrumentPanelTexture,
   createThreadedRodTextures,
   createVectorArrowGroup as createArrowGroup,
   orientAndScaleVectorArrow as orientAndScaleArrow,
+  updateInstrumentPanelTexture,
 } from '../../utils/threeStudioKit';
 import {
   PhysicsParams,
@@ -166,40 +169,50 @@ export function buildPhysicsCoreStage(
   });
 
   const brushedSteelMat = new THREE.MeshStandardMaterial({
-    color: 0xdce4ee,
+    color: 0xe2eaf2,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
     bumpScale: 0.006,
-    metalness: 0.9,
-    roughness: 0.2,
-    envMapIntensity: 1.18,
+    metalness: 0.92,
+    roughness: 0.18,
+    envMapIntensity: 1.28,
   });
   const darkFrameMat = new THREE.MeshStandardMaterial({
-    color: 0x2d3b4e,
+    color: 0x36465c,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
     bumpScale: 0.005,
-    metalness: 0.72,
-    roughness: 0.28,
-    envMapIntensity: 0.88,
+    metalness: 0.56,
+    roughness: 0.34,
+    envMapIntensity: 1.18,
   });
   const primaryMassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0369a1,
+    color: 0x0284c7,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    metalness: 0.42,
-    roughness: 0.16,
-    clearcoat: 0.96,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.05,
-  });
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xe5a524,
-    roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
-    bumpScale: 0.004,
-    metalness: 0.9,
-    roughness: 0.2,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.18, 0.18),
+    metalness: 0.44,
+    roughness: 0.14,
+    clearcoat: 0.98,
+    clearcoatRoughness: 0.06,
     envMapIntensity: 1.18,
+  });
+  const brassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xeab02a,
+    roughnessMap: metalTex?.roughnessMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.26, 0.26),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
+    bumpScale: 0.004,
+    metalness: 0.92,
+    roughness: 0.17,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 1.32,
   });
   const threadedSteelMat = new THREE.MeshStandardMaterial({
     color: 0xcbd5e1,
@@ -472,6 +485,10 @@ export function buildPhysicsCoreStage(
   frictionGlowPad.visible = false;
   blockBodyGroup.add(frictionGlowPad);
 
+  const blockTrackShadow = createContactShadowPlane(0.86, 0.8, 0.36);
+  blockTrackShadow.position.set(0, 0.008, 0);
+  blockBodyGroup.add(blockTrackShadow);
+
   // Front force-sensor tow hook eyelet
   const frontTowHook = new THREE.Mesh(
     new THREE.TorusGeometry(0.085, 0.022, 10, 20),
@@ -550,9 +567,247 @@ export function buildPhysicsCoreStage(
   }
   inclineGroup.add(supportCollar);
 
-  // 2. Projectile Gravity 3D Group + Motion Trail
+  // Shared helper: Benchtop Digital Telemetry OLED Console (reusable across upgraded physics rigs)
+  interface BenchtopOledConsole {
+    group: THREE.Group;
+    texture: THREE.CanvasTexture | null;
+    updateReadout: (title: string, primaryText: string, secondaryText: string, nowSec: number) => void;
+    dispose: () => void;
+  }
+
+  const createBenchtopOledConsole = (
+    title: string,
+    initialPrimary: string,
+    initialSecondary: string,
+    accentHex: string,
+    width = 1.38,
+    height = 0.72
+  ): BenchtopOledConsole => {
+    const group = new THREE.Group();
+    const baseFoot = new THREE.Mesh(
+      new RoundedBoxGeometry(width + 0.08, 0.09, 0.56, 2, 0.02),
+      darkFrameMat
+    );
+    baseFoot.position.set(0, 0.045, 0);
+    baseFoot.castShadow = true;
+    baseFoot.receiveShadow = true;
+    group.add(baseFoot);
+
+    const chassisPivot = new THREE.Group();
+    chassisPivot.position.set(0, 0.09 + height * 0.44, -0.02);
+    chassisPivot.rotation.x = -0.34;
+    group.add(chassisPivot);
+
+    const chassis = new THREE.Mesh(
+      new RoundedBoxGeometry(width, height, 0.24, 3, 0.03),
+      darkFrameMat
+    );
+    chassis.castShadow = true;
+    chassisPivot.add(chassis);
+
+    const bezelTrim = new THREE.Mesh(
+      new RoundedBoxGeometry(width - 0.08, height - 0.08, 0.03, 2, 0.015),
+      brushedSteelMat
+    );
+    bezelTrim.position.set(0, 0, 0.112);
+    chassisPivot.add(bezelTrim);
+
+    const texture = createInstrumentPanelTexture({
+      title,
+      primaryText: initialPrimary,
+      secondaryText: initialSecondary,
+      accentHex,
+      width: 320,
+      height: 160,
+    });
+
+    const screenMat = new THREE.MeshBasicMaterial({
+      map: texture ?? undefined,
+      color: texture ? 0xffffff : 0x0f172a,
+    });
+    const screenPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(width - 0.14, height - 0.14),
+      screenMat
+    );
+    screenPlane.position.set(0, 0, 0.13);
+    chassisPivot.add(screenPlane);
+
+    let lastKey = `${initialPrimary}|${initialSecondary}`;
+    let lastRedrawSec = -10;
+
+    return {
+      group,
+      texture,
+      updateReadout: (nextTitle, primaryText, secondaryText, nowSec) => {
+        if (!texture) return;
+        const key = `${primaryText}|${secondaryText}`;
+        if (key === lastKey || nowSec - lastRedrawSec < 0.16) return;
+        lastKey = key;
+        lastRedrawSec = nowSec;
+        updateInstrumentPanelTexture(texture, {
+          title: nextTitle,
+          primaryText,
+          secondaryText,
+          accentHex,
+          width: 320,
+          height: 160,
+        });
+      },
+      dispose: () => {
+        texture?.dispose();
+      },
+    };
+  };
+
+  // Procedural graduated protractor dial texture (-75° to +75° around vertical plumb 0°)
+  const createGraduatedProtractorTexture = (): THREE.CanvasTexture | null => {
+    if (typeof document === 'undefined') return null;
+    const w = 512;
+    const h = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h / 2;
+    const outerR = w * 0.47;
+    const innerR = w * 0.27;
+
+    // Lower semi-disc frosted acrylic arc (angle 0..PI in canvas = bottom half)
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI, false);
+    ctx.arc(cx, cy, innerR, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(217, 169, 78, 0.85)';
+    ctx.stroke();
+
+    // Fine degree ticks from -80° to +80° relative to vertical down (PI/2)
+    for (let deg = -80; deg <= 80; deg += 5) {
+      const rad = Math.PI / 2 - (deg * Math.PI) / 180;
+      const isMajor = deg % 15 === 0;
+      const isZero = deg === 0;
+      const r0 = outerR - 4;
+      const r1 = isZero ? innerR + 4 : isMajor ? outerR - 30 : outerR - 16;
+
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(rad) * r0, cy + Math.sin(rad) * r0);
+      ctx.lineTo(cx + Math.cos(rad) * r1, cy + Math.sin(rad) * r1);
+      ctx.strokeStyle = isZero ? '#34d399' : isMajor ? '#f8fafc' : 'rgba(148, 163, 184, 0.65)';
+      ctx.lineWidth = isZero ? 4 : isMajor ? 2.6 : 1.3;
+      ctx.stroke();
+
+      if (isMajor && Math.abs(deg) <= 75) {
+        const labelR = innerR + 24;
+        const lx = cx + Math.cos(rad) * labelR;
+        const ly = cy + Math.sin(rad) * labelR;
+        ctx.fillStyle = isZero ? '#34d399' : '#e2e8f0';
+        ctx.font = 'bold 17px "IBM Plex Mono", ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${Math.abs(deg)}°`, lx, ly);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  // 2. Projectile Gravity 3D Group + Calibrated Ballistic Range Track + Chronograph + OLED Console
   const projectileGroup = new THREE.Group();
   scene.add(projectileGroup);
+
+  // Calibrated Aluminum Ballistic Range Track along flight floor
+  const ballisticTrackBase = new THREE.Mesh(
+    new RoundedBoxGeometry(11.1, 0.08, 1.18, 2, 0.015),
+    darkFrameMat
+  );
+  ballisticTrackBase.position.set(0.15, 0.04, 0);
+  ballisticTrackBase.receiveShadow = true;
+  projectileGroup.add(ballisticTrackBase);
+
+  const trackCurbGeo = new THREE.BoxGeometry(10.9, 0.04, 0.06);
+  const trackCurbFront = new THREE.Mesh(trackCurbGeo, brushedSteelMat);
+  trackCurbFront.position.set(0.15, 0.095, 0.54);
+  const trackCurbBack = new THREE.Mesh(trackCurbGeo, brushedSteelMat);
+  trackCurbBack.position.set(0.15, 0.095, -0.54);
+  const trackEndBumper = new THREE.Mesh(
+    new RoundedBoxGeometry(0.18, 0.24, 1.12, 2, 0.03),
+    rubberBumperMat
+  );
+  trackEndBumper.position.set(5.62, 0.12, 0);
+  projectileGroup.add(trackCurbFront, trackCurbBack, trackEndBumper);
+
+  if (rampScaleTex) {
+    const ballisticScaleStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(10.2, 0.36),
+      new THREE.MeshBasicMaterial({ map: rampScaleTex, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    ballisticScaleStrip.rotation.x = -Math.PI / 2;
+    ballisticScaleStrip.rotation.z = -Math.PI / 2;
+    ballisticScaleStrip.position.set(0.2, 0.084, 0.34);
+    projectileGroup.add(ballisticScaleStrip);
+  }
+
+  // Open-top Dual-Gate Muzzle Velocity Chronograph (straddles corridor without blocking high-angle shots)
+  const chronoGroup = new THREE.Group();
+  chronoGroup.position.set(-3.1, 0.08, 0);
+  const chronoPostGeo = new RoundedBoxGeometry(0.11, 1.38, 0.12, 2, 0.02);
+  const chronoPostFront = new THREE.Mesh(chronoPostGeo, darkFrameMat);
+  chronoPostFront.position.set(0, 0.69, 0.62);
+  chronoPostFront.castShadow = true;
+  const chronoPostBack = new THREE.Mesh(chronoPostGeo, darkFrameMat);
+  chronoPostBack.position.set(0, 0.69, -0.62);
+  chronoPostBack.castShadow = true;
+  const chronoBaseTie = new THREE.Mesh(
+    new RoundedBoxGeometry(0.28, 0.06, 1.42, 2, 0.015),
+    brushedSteelMat
+  );
+  chronoBaseTie.position.set(0, 0.03, 0);
+  const chronoBeamMat = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    transparent: true,
+    opacity: 0.55,
+  });
+  const chronoLaserBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 1.16, 8),
+    chronoBeamMat
+  );
+  chronoLaserBeam.rotation.x = Math.PI / 2;
+  chronoLaserBeam.position.set(0, 0.96, 0);
+  const chronoCapGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.06, 12);
+  const chronoLedMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.9,
+  });
+  const chronoLedFront = new THREE.Mesh(chronoCapGeo, chronoLedMat);
+  chronoLedFront.position.set(0, 1.41, 0.62);
+  const chronoLedBack = new THREE.Mesh(chronoCapGeo, chronoLedMat);
+  chronoLedBack.position.set(0, 1.41, -0.62);
+  chronoGroup.add(chronoBaseTie, chronoPostFront, chronoPostBack, chronoLaserBeam, chronoLedFront, chronoLedBack);
+  projectileGroup.add(chronoGroup);
+
+  // Benchtop Ballistic Telemetry OLED Console beside launch tower
+  const projectileOled = createBenchtopOledConsole(
+    'BALLISTIC RADAR',
+    'R 0.0 m',
+    'v0 20 m/s  θ 45°',
+    '#38bdf8',
+    1.46,
+    0.76
+  );
+  projectileOled.group.position.set(-4.65, 0, 1.48);
+  projectileOled.group.rotation.y = 0.3;
+  projectileGroup.add(projectileOled.group);
 
   const launchTower = new THREE.Mesh(
     new RoundedBoxGeometry(1.36, 0.86, 1.36, 3, 0.05),
@@ -562,6 +817,10 @@ export function buildPhysicsCoreStage(
   launchTower.castShadow = true;
   launchTower.receiveShadow = true;
   projectileGroup.add(launchTower);
+
+  const launchTowerShadow = createContactShadowPlane(1.12, 1.12, 0.38);
+  launchTowerShadow.position.set(-5.2, 0.008, 0);
+  projectileGroup.add(launchTowerShadow);
 
   // Trunnion yoke cheeks + elevation quadrant behind cannon
   const yokeCheekGeo = new RoundedBoxGeometry(0.36, 0.54, 0.1, 2, 0.02);
@@ -676,34 +935,130 @@ export function buildPhysicsCoreStage(
   );
   projectileGroup.add(projVxArrow, projVyArrow, apexMarker);
 
-  // 3. Spring Hooke 3D Group
+  // 3. Spring Hooke 3D Group (Linear Guide Rails + Sliding Bearing Carriage + Borosilicate Viscous Dashpot + OLED Console)
   const springGroup = new THREE.Group();
   scene.add(springGroup);
 
   const springWall = new THREE.Mesh(
-    new RoundedBoxGeometry(0.42, 2.5, 2.5, 3, 0.04),
+    new RoundedBoxGeometry(0.46, 2.55, 2.55, 3, 0.04),
     darkFrameMat
   );
-  springWall.position.set(-5.2, 1.25, 0);
+  springWall.position.set(-5.2, 1.275, 0);
   springWall.castShadow = true;
   springGroup.add(springWall);
 
+  // Machined reinforcement gusset brackets bracing the anchor wall to the track bed
+  const wallGussetGeo = new RoundedBoxGeometry(0.42, 0.56, 0.14, 2, 0.02);
+  const wallGussetFront = new THREE.Mesh(wallGussetGeo, brushedSteelMat);
+  wallGussetFront.position.set(-4.82, 0.48, 0.92);
+  const wallGussetBack = new THREE.Mesh(wallGussetGeo, brushedSteelMat);
+  wallGussetBack.position.set(-4.82, 0.48, -0.92);
+  springGroup.add(wallGussetFront, wallGussetBack);
+
   const springTrackBed = new THREE.Mesh(
-    new RoundedBoxGeometry(10.8, 0.21, 2.2, 3, 0.03),
+    new RoundedBoxGeometry(10.9, 0.21, 2.3, 3, 0.03),
     darkFrameMat
   );
   springTrackBed.position.set(0.2, 0.105, 0);
   springTrackBed.receiveShadow = true;
   springGroup.add(springTrackBed);
 
+  const springBedShadow = createContactShadowPlane(5.95, 1.54, 0.34);
+  springBedShadow.position.set(0.05, 0.008, 0);
+  springGroup.add(springBedShadow);
+
+  // Twin precision chrome linear guide rails + right end-cap stanchion & rubber bumper stop
+  const guideRailGeo = new THREE.CylinderGeometry(0.042, 0.042, 10.18, 16);
+  const guideRailFront = new THREE.Mesh(guideRailGeo, brushedSteelMat);
+  guideRailFront.rotation.z = Math.PI / 2;
+  guideRailFront.position.set(0.12, 0.33, 0.48);
+  guideRailFront.castShadow = true;
+  const guideRailBack = new THREE.Mesh(guideRailGeo, brushedSteelMat);
+  guideRailBack.rotation.z = Math.PI / 2;
+  guideRailBack.position.set(0.12, 0.33, -0.48);
+  guideRailBack.castShadow = true;
+
+  const endStanchion = new THREE.Mesh(
+    new RoundedBoxGeometry(0.28, 0.72, 1.56, 2, 0.03),
+    brushedSteelMat
+  );
+  endStanchion.position.set(5.32, 0.56, 0);
+  endStanchion.castShadow = true;
+  const rightRubberStop = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.19, 0.16, 18),
+    rubberBumperMat
+  );
+  rightRubberStop.rotation.z = Math.PI / 2;
+  rightRubberStop.position.set(5.12, 0.62, 0);
+  springGroup.add(guideRailFront, guideRailBack, endStanchion, rightRubberStop);
+
+  // Borosilicate Glass Viscous Damping Dashpot Cylinder + Sliding Brass Piston (responds to springDamping)
+  const dashpotGlassMat = createBorosilicateGlassMaterial(initialLite, {
+    color: 0xdbeafe,
+    tintOpacity: 0.34,
+  });
+  const dashpotBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.2, 2.95, 22),
+    dashpotGlassMat
+  );
+  dashpotBarrel.rotation.z = Math.PI / 2;
+  dashpotBarrel.position.set(-3.48, 0.78, -0.82);
+
+  const dashpotFluidMat = new THREE.MeshStandardMaterial({
+    color: 0x0ea5e9,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.25,
+    roughness: 0.15,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const dashpotFluid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.17, 0.17, 2.75, 20),
+    dashpotFluidMat
+  );
+  dashpotFluid.rotation.z = Math.PI / 2;
+  dashpotFluid.position.set(-3.48, 0.78, -0.82);
+
+  const dashpotCapGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.12, 20);
+  const dashpotCapLeft = new THREE.Mesh(dashpotCapGeo, brassMat);
+  dashpotCapLeft.rotation.z = Math.PI / 2;
+  dashpotCapLeft.position.set(-4.94, 0.78, -0.82);
+  const dashpotCapRight = new THREE.Mesh(dashpotCapGeo, brassMat);
+  dashpotCapRight.rotation.z = Math.PI / 2;
+  dashpotCapRight.position.set(-1.98, 0.78, -0.82);
+
+  const dashpotPistonHead = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.165, 0.165, 0.18, 20),
+    brassMat
+  );
+  dashpotPistonHead.rotation.z = Math.PI / 2;
+  dashpotPistonHead.position.set(-3.2, 0.78, -0.82);
+
+  const dashpotPistonRod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.036, 0.036, 1.0, 14),
+    brushedSteelMat
+  );
+  dashpotPistonRod.rotation.z = Math.PI / 2;
+  dashpotPistonRod.position.set(-1.4, 0.78, -0.82);
+  springGroup.add(
+    dashpotFluid,
+    dashpotBarrel,
+    dashpotCapLeft,
+    dashpotCapRight,
+    dashpotPistonHead,
+    dashpotPistonRod
+  );
+
   if (rampScaleTex) {
     const springScaleStrip = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.6, 0.48),
-      new THREE.MeshBasicMaterial({ map: rampScaleTex, transparent: true, opacity: 0.82, depthWrite: false })
+      new THREE.PlaneGeometry(9.6, 0.44),
+      new THREE.MeshBasicMaterial({ map: rampScaleTex, transparent: true, opacity: 0.84, depthWrite: false })
     );
     springScaleStrip.rotation.x = -Math.PI / 2;
     springScaleStrip.rotation.z = -Math.PI / 2;
-    springScaleStrip.position.set(0.2, 0.216, 0.78);
+    springScaleStrip.position.set(0.2, 0.216, 0.86);
     springGroup.add(springScaleStrip);
   }
 
@@ -713,24 +1068,29 @@ export function buildPhysicsCoreStage(
     brassMat
   );
   wallAnchorPlate.rotation.z = Math.PI / 2;
-  wallAnchorPlate.position.set(-4.98, 0.87, 0);
+  wallAnchorPlate.position.set(-4.96, 1.02, 0);
   const eqMarker = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.03, 1.9),
+    new THREE.BoxGeometry(0.05, 0.03, 2.05),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
   );
   eqMarker.position.set(0.5, 0.22, 0);
   // Optical equilibrium photogate arch over x = 0 reference line
-  const gatePillarGeo = new RoundedBoxGeometry(0.12, 1.85, 0.14, 2, 0.02);
+  const gatePillarGeo = new RoundedBoxGeometry(0.12, 2.05, 0.14, 2, 0.02);
   const gateLeft = new THREE.Mesh(gatePillarGeo, darkFrameMat);
-  gateLeft.position.set(0.5, 1.12, 0.96);
+  gateLeft.position.set(0.5, 1.22, 1.04);
   const gateRight = new THREE.Mesh(gatePillarGeo, darkFrameMat);
-  gateRight.position.set(0.5, 1.12, -0.96);
+  gateRight.position.set(0.5, 1.22, -1.04);
+  const gateCrossBeamMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981,
+    transparent: true,
+    opacity: 0.65,
+  });
   const gateCrossBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.018, 0.018, 1.88, 10),
-    new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.72 })
+    new THREE.CylinderGeometry(0.018, 0.018, 2.04, 10),
+    gateCrossBeamMat
   );
   gateCrossBeam.rotation.x = Math.PI / 2;
-  gateCrossBeam.position.set(0.5, 0.92, 0);
+  gateCrossBeam.position.set(0.5, 1.04, 0);
   springGroup.add(wallAnchorPlate, eqMarker, gateLeft, gateRight, gateCrossBeam);
 
   // Continuous 3D Helical Steel Coil built via zero-allocation InstancedMesh segments
@@ -749,6 +1109,44 @@ export function buildPhysicsCoreStage(
   const _hxMat4 = new THREE.Matrix4();
   const _hxYAxis = new THREE.Vector3(0, 1, 0);
 
+  // Low-friction sliding carriage cradle with 4 brass linear bushings riding the twin chrome rails
+  const springCarriage = new THREE.Group();
+  const carriagePlate = new THREE.Mesh(
+    new RoundedBoxGeometry(1.56, 0.11, 1.32, 2, 0.02),
+    brushedSteelMat
+  );
+  carriagePlate.position.set(0, 0.39, 0);
+  carriagePlate.castShadow = true;
+  carriagePlate.receiveShadow = true;
+  springCarriage.add(carriagePlate);
+
+  const bushingGeo = new THREE.CylinderGeometry(0.088, 0.088, 0.28, 16);
+  const bushingCoords: [number, number][] = [
+    [-0.52, 0.48],
+    [0.52, 0.48],
+    [-0.52, -0.48],
+    [0.52, -0.48],
+  ];
+  for (const [bx, bz] of bushingCoords) {
+    const bushing = new THREE.Mesh(bushingGeo, brassMat);
+    bushing.rotation.z = Math.PI / 2;
+    bushing.position.set(bx, 0.33, bz);
+    springCarriage.add(bushing);
+  }
+
+  // Rear linkage arm connecting sliding carriage to viscous dashpot piston rod
+  const dashpotArm = new THREE.Mesh(
+    new RoundedBoxGeometry(0.14, 0.46, 0.42, 2, 0.02),
+    darkFrameMat
+  );
+  dashpotArm.position.set(-0.62, 0.62, -0.68);
+  springCarriage.add(dashpotArm);
+  springGroup.add(springCarriage);
+
+  const springBlockShadow = createContactShadowPlane(1.18, 1.02, 0.28);
+  springBlockShadow.position.set(0.5, 0.214, 0);
+  springGroup.add(springBlockShadow);
+
   const springMassBlock = new THREE.Mesh(
     new RoundedBoxGeometry(1.32, 1.32, 1.32, 4, 0.07),
     primaryMassMat
@@ -766,17 +1164,38 @@ export function buildPhysicsCoreStage(
   const springForceArrow = createArrowGroup(0x10b981);
   springGroup.add(springForceArrow);
 
-  // 4. Pendulum Harmonic 3D Group + Motion Trail
+  // Benchtop Hooke Force & Oscillation OLED Console
+  const springOled = createBenchtopOledConsole(
+    'HOOKE DYNAMOMETER',
+    'Fp 0.0 N',
+    'x 0.00 m  T 0.00 s',
+    '#10b981',
+    1.52,
+    0.76
+  );
+  springOled.group.position.set(3.85, 0, 1.62);
+  springOled.group.rotation.y = -0.34;
+  springGroup.add(springOled.group);
+
+  // 4. Pendulum Harmonic 3D Group + Graduated Protractor Dial + Optical Photogate Fork + Chronometer Console
   const pendulumGroup = new THREE.Group();
   scene.add(pendulumGroup);
 
   const pendStandBase = new THREE.Mesh(
-    new RoundedBoxGeometry(2.6, 0.22, 2.4, 3, 0.04),
+    new RoundedBoxGeometry(2.85, 0.22, 2.5, 3, 0.04),
     darkFrameMat
   );
-  pendStandBase.position.set(0, 0.11, 0);
+  pendStandBase.position.set(0.05, 0.11, 0);
   pendStandBase.receiveShadow = true;
   pendulumGroup.add(pendStandBase);
+
+  const pendStandShadow = createContactShadowPlane(1.88, 1.72, 0.36);
+  pendStandShadow.position.set(0.05, 0.008, 0);
+  pendulumGroup.add(pendStandShadow);
+
+  const pendBobGroundShadow = createContactShadowPlane(0.55, 0.55, 0.24);
+  pendBobGroundShadow.position.set(0.6, 0.224, 0);
+  pendulumGroup.add(pendBobGroundShadow);
 
   const pendBaseFlange = new THREE.Mesh(
     new THREE.CylinderGeometry(0.22, 0.26, 0.12, 20),
@@ -822,6 +1241,53 @@ export function buildPhysicsCoreStage(
   pendPivotCollar.position.set(0.6, 4.2, 0);
   pendulumGroup.add(pendPivotCollar);
 
+  // Equilibrium Optical Infrared Photogate Fork on Stand Base (flashes when bob crosses θ = 0°)
+  const pendPhotogateGroup = new THREE.Group();
+  pendPhotogateGroup.position.set(0.6, 0.22, 0);
+  const pgBase = new THREE.Mesh(
+    new RoundedBoxGeometry(0.24, 0.08, 1.26, 2, 0.02),
+    brushedSteelMat
+  );
+  pgBase.position.set(0, 0.04, 0);
+  const pgArmGeo = new RoundedBoxGeometry(0.11, 0.72, 0.11, 2, 0.02);
+  const pgArmFront = new THREE.Mesh(pgArmGeo, darkFrameMat);
+  pgArmFront.position.set(0, 0.4, 0.56);
+  const pgArmBack = new THREE.Mesh(pgArmGeo, darkFrameMat);
+  pgArmBack.position.set(0, 0.4, -0.56);
+  const pgBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0.45,
+  });
+  const pgLaserBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, 1.06, 10),
+    pgBeamMat
+  );
+  pgLaserBeam.rotation.x = Math.PI / 2;
+  pgLaserBeam.position.set(0, 0.62, 0);
+  const pgLedMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.7,
+  });
+  const pgLedCap = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), pgLedMat);
+  pgLedCap.position.set(0, 0.79, 0.56);
+  pendPhotogateGroup.add(pgBase, pgArmFront, pgArmBack, pgLaserBeam, pgLedCap);
+  pendulumGroup.add(pendPhotogateGroup);
+
+  // Benchtop Digital Period Chronometer OLED Console on Stand Base
+  const pendulumOled = createBenchtopOledConsole(
+    'PERIOD CHRONOMETER',
+    'T 2.20 s',
+    'θ 0.0°  g 9.81',
+    '#f59e0b',
+    1.34,
+    0.68
+  );
+  pendulumOled.group.position.set(-0.62, 0.22, 0.86);
+  pendulumOled.group.rotation.y = 0.28;
+  pendulumGroup.add(pendulumOled.group);
+
   const pendPivotGroup = new THREE.Group();
   pendPivotGroup.position.set(0.6, 4.2, 0);
   pendulumGroup.add(pendPivotGroup);
@@ -853,13 +1319,20 @@ export function buildPhysicsCoreStage(
   const pendTensionArrow = createArrowGroup(0x22d3ee);
   pendulumGroup.add(pendRestoringArrow, pendGravityArrow, pendTensionArrow);
 
-  const protractorGeo = new THREE.RingGeometry(0.52, 0.74, 36, 1, 0, Math.PI);
-  protractorGeo.rotateZ(Math.PI);
+  // Calibrated Graduated Protractor Dial (-75° to +75°) behind pivot collar
+  const protractorTex = createGraduatedProtractorTexture();
   const protractor = new THREE.Mesh(
-    protractorGeo,
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+    new THREE.PlaneGeometry(1.78, 1.78),
+    new THREE.MeshBasicMaterial({
+      map: protractorTex ?? undefined,
+      color: protractorTex ? 0xffffff : 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: protractorTex ? 0.96 : 0.45,
+      depthWrite: false,
+    })
   );
-  protractor.position.set(0.6, 4.2, 0.05);
+  protractor.position.set(0.6, 4.2, -0.07);
   pendulumGroup.add(protractor);
 
   const ARC_SAMPLES = 41;
@@ -969,7 +1442,8 @@ export function buildPhysicsCoreStage(
       p.mode === 'optics-young-slit' ||
       p.mode === 'photoelectric-planck' ||
       p.mode === 'standing-wave-melde' ||
-      p.mode === 'faraday-induction';
+      p.mode === 'faraday-induction' ||
+      p.mode === 'archimedes-buoyancy';
 
     inclineGroup.visible = p.mode === 'newton-incline' || !isKnownSpecialMode;
     projectileGroup.visible = p.mode === 'projectile-gravity' || (p.mode as string) === 'projectile-motion';
@@ -1125,7 +1599,21 @@ export function buildPhysicsCoreStage(
       const curY = 0.25 + loopInst.positionY * scaleY;
       projectileBall.position.set(curX, curY, 0);
       projectileMotionTrail.pushSample(projectileBall.position);
-      targetRing.position.set(-5.2 + m.projectileRange * scaleX, 0.03, 0);
+      targetRing.position.set(-5.2 + m.projectileRange * scaleX, 0.085, 0);
+
+      // Flash muzzle velocity chronograph beam as projectile passes gate plane (x ≈ -3.1)
+      const nearChrono = Math.abs(curX - -3.1) < 0.42;
+      chronoBeamMat.color.setHex(nearChrono ? 0x34d399 : 0x22d3ee);
+      chronoBeamMat.opacity = nearChrono ? 0.95 : 0.48;
+      chronoLedMat.emissive.setHex(nearChrono ? 0x10b981 : 0x0ea5e9);
+      chronoLedMat.emissiveIntensity = nearChrono ? 2.2 : 0.85;
+
+      projectileOled.updateReadout(
+        'BALLISTIC RADAR',
+        `R ${m.projectileRange.toFixed(1)} m`,
+        `v0 ${p.initialVelocity.toFixed(0)} m/s  θ ${p.launchAngle.toFixed(0)}°  H ${m.maxProjectileHeight.toFixed(1)}m`,
+        nowSec
+      );
 
       if (showVec) {
         _arrowOrigin.set(curX, curY, 0);
@@ -1157,10 +1645,40 @@ export function buildPhysicsCoreStage(
     } else if (p.mode === 'spring-hooke') {
       const spState = computeSpringVisualKinematics(p, t);
       const liveX = spState.displacementM;
-      const massX = 0.5 + liveX * 2.1;
-      const blockY = 0.21 + 0.66 * spState.blockScale;
+      const massX = THREE.MathUtils.clamp(0.5 + liveX * 1.95, -2.15, 3.85);
+      const blockY = 0.445 + 0.66 * spState.blockScale;
       springMassBlock.scale.setScalar(spState.blockScale);
       springMassBlock.position.set(massX, blockY, 0);
+      springCarriage.position.set(massX, 0, 0);
+      springBlockShadow.position.set(massX, 0.214, 0);
+
+      // Viscous dashpot piston tracking + fluid glow proportional to damping coefficient (0..5 N·s/m)
+      const dampingNorm = THREE.MathUtils.clamp((p.dampingCoeff ?? 0) / 3.0, 0, 1);
+      dashpotFluidMat.color.setHex(dampingNorm > 0.05 ? 0xf59e0b : 0x0ea5e9);
+      dashpotFluidMat.emissive.setHex(dampingNorm > 0.05 ? 0xd97706 : 0x0284c7);
+      dashpotFluidMat.emissiveIntensity = 0.18 + dampingNorm * 0.65;
+      dashpotFluidMat.opacity = 0.3 + dampingNorm * 0.32;
+
+      const pistonX = THREE.MathUtils.clamp(-3.35 + (massX - 0.5) * 0.38, -4.55, -2.35);
+      dashpotPistonHead.position.set(pistonX, 0.78, -0.82);
+      const armAnchorX = massX - 0.62;
+      const rodLen = Math.max(0.4, armAnchorX - pistonX);
+      dashpotPistonRod.scale.set(1, rodLen, 1);
+      dashpotPistonRod.position.set((pistonX + armAnchorX) * 0.5, 0.78, -0.82);
+
+      // Flash equilibrium photogate beam when carriage crosses x = 0
+      const atEquilibrium = Math.abs(liveX) < 0.09;
+      gateCrossBeamMat.color.setHex(atEquilibrium ? 0x34d399 : 0x10b981);
+      gateCrossBeamMat.opacity = atEquilibrium ? 0.96 : 0.46;
+
+      const springPeriodSec =
+        2 * Math.PI * Math.sqrt(Math.max(0.1, p.mass) / Math.max(1, p.springConstantK));
+      springOled.updateReadout(
+        'HOOKE DYNAMOMETER',
+        `Fp ${spState.restoringForceN.toFixed(1)} N`,
+        `x ${liveX.toFixed(2)} m  T ${springPeriodSec.toFixed(2)} s`,
+        nowSec
+      );
 
       // Update continuous 3D helical spring wire segments with coil stiffness thickness ∝ sqrt(k)
       const startX = -4.92;
@@ -1169,7 +1687,7 @@ export function buildPhysicsCoreStage(
       const turns = 11.0;
       const coilR = 0.34;
       const wireRatio = spState.coilWireRadius / 0.046;
-      const anchorY = 0.87;
+      const anchorY = 1.02;
       for (let i = 0; i < HELIX_SEGMENTS; i++) {
         const u0 = i / HELIX_SEGMENTS;
         const u1 = (i + 1) / HELIX_SEGMENTS;
@@ -1217,6 +1735,33 @@ export function buildPhysicsCoreStage(
       pendBob.position.set(0, -visualLen, 0);
       pendBob.getWorldPosition(pendBobWorldPos);
       pendulumMotionTrail.pushSample(pendBobWorldPos);
+      const bobHeightFactor = Math.max(0.45, Math.min(1.05, 1.15 - (pendBobWorldPos.y - 0.5) * 0.18));
+      pendBobGroundShadow.position.set(
+        THREE.MathUtils.clamp(pendBobWorldPos.x, -1.1, 1.1),
+        0.224,
+        0
+      );
+      pendBobGroundShadow.scale.setScalar(bobHeightFactor);
+
+      // Flash equilibrium photogate fork when bob crosses θ = 0°
+      const passingGate = Math.abs(thetaRad) < 0.075;
+      pgBeamMat.color.setHex(passingGate ? 0x34d399 : 0xf59e0b);
+      pgBeamMat.opacity = passingGate ? 0.96 : 0.42;
+      pgLedMat.color.setHex(passingGate ? 0x34d399 : 0xf59e0b);
+      pgLedMat.emissive.setHex(passingGate ? 0x10b981 : 0xd97706);
+      pgLedMat.emissiveIntensity = passingGate ? 2.1 : 0.65;
+
+      const thetaDeg = (thetaRad * 180) / Math.PI;
+      const pendPeriodSec =
+        m.mode === 'pendulum-harmonic'
+          ? m.pendulumPeriod
+          : 2 * Math.PI * Math.sqrt(L / Math.max(0.1, p.gravity));
+      pendulumOled.updateReadout(
+        'PERIOD CHRONOMETER',
+        `T ${pendPeriodSec.toFixed(2)} s`,
+        `θ ${thetaDeg.toFixed(1)}°  L ${L.toFixed(2)}m  g ${p.gravity.toFixed(1)}`,
+        nowSec
+      );
 
       // Update dashed swing sweep arc across [-maxAngleRad, +maxAngleRad]
       const arcAttr = arcGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -1430,6 +1975,19 @@ export function buildPhysicsCoreStage(
       _reusableConceptEntries[3].worldPos.set(2.75, 1.75, 0.35);
       _reusableConceptEntries[3].text = `Iₘₐₓ = ${curM.faradayPeakCurrentMa.toFixed(1)} mA · P = ${curM.faradayAvgPowerW.toFixed(2)} W`;
       _reusableConceptEntries[3].active = true;
+    } else if (curM.mode === 'archimedes-buoyancy') {
+      const bp = specialRigs.archimedesBlock.position;
+      _reusableConceptEntries[0].worldPos.set(-0.45, 4.75, 0);
+      _reusableConceptEntries[0].text = `Dinamometer W' = ${curM.archimedesApparentWeightN.toFixed(1)} N`;
+      _reusableConceptEntries[0].active = true;
+
+      _reusableConceptEntries[2].worldPos.set(bp.x - 0.5, bp.y + 0.65, bp.z);
+      _reusableConceptEntries[2].text = `Gaya Apung Fₐ = ${curM.archimedesBuoyantForceN.toFixed(1)} N (${curM.archimedesSubmergedPct.toFixed(0)}%)`;
+      _reusableConceptEntries[2].active = true;
+
+      _reusableConceptEntries[3].worldPos.set(1.75, 1.95, 0);
+      _reusableConceptEntries[3].text = `Fluida Tumpah = ${curM.archimedesDisplacedVolumeL.toFixed(2)} L`;
+      _reusableConceptEntries[3].active = true;
     }
 
     return _reusableConceptEntries;
@@ -1445,6 +2003,10 @@ export function buildPhysicsCoreStage(
       threadedTex?.dispose();
       rampScaleTex?.dispose();
       airTrackScaleTex?.dispose();
+      protractorTex?.dispose();
+      projectileOled.dispose();
+      springOled.dispose();
+      pendulumOled.dispose();
       specialRigs.dispose();
     },
   };

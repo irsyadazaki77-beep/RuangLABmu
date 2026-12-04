@@ -34,6 +34,7 @@ import {
   normalizeEducationLevel,
 } from '../utils/pedagogicalHelpers';
 import { useTimelineRecorder } from '../hooks/useTimelineRecorder';
+import { useSimulationClock } from '../hooks/useSimulationClock';
 import { DualRealityLabViewport } from './ui/DualRealityLabViewport';
 import { PrecisionSlider } from './controls/PrecisionSlider';
 import { filterRecordsForModule } from '../utils/spatialHudHelpers';
@@ -116,8 +117,11 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
   const [activeCameraPreset, setActiveCameraPreset] = useState<string>('isometric');
   const [shutterFlash, setShutterFlash] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [simTime, setSimTime] = useState<number>(0);
-  const simTimeRef = useRef<number>(0);
+  const { simTime, simTimeRef, setSimTimeImmediate } = useSimulationClock({
+    isPlaying,
+    isTimeTraveling,
+    playbackSpeed,
+  });
   const [isDualRealityMode, setIsDualRealityMode] = useState<boolean>(false);
 
   const currentModule = useMemo(() => {
@@ -178,16 +182,49 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
 
   const moduleRecords = filterRecordsForModule(records, 'Biologi', currentModule.id);
 
-  const telemetryMetrics = currentModule.outputs.map((out, idx) => ({
-    id: out.key,
-    label: out.label,
-    value: currentOutputs[out.key] ?? 0,
-    unit: out.unit,
-    min: 0,
-    max: Math.max(10, Math.ceil((currentOutputs[out.key] ?? 10) * 1.8)),
-    precision: out.precision,
-    color: idx === 0 ? '#10b981' : idx === 1 ? '#38bdf8' : '#f59e0b',
-  }));
+  const BIO_GAUGE_RANGES: Record<string, [number, number]> = {
+    bubbleRate: [0, 80],
+    oxygenRate: [0, 80],
+    relativeEfficiency: [0, 100],
+    reactionRate: [0, 120],
+    denaturationPct: [0, 100],
+    turgorPressure: [0, 15],
+    cellVolumePct: [40, 130],
+    waterFlux: [-10, 10],
+    preyCount: [0, 140],
+    predatorCount: [0, 60],
+    equilibriumPrey: [0, 120],
+    chiSquareStat: [0, 20],
+    dominantRatioPct: [0, 100],
+    heartRateBpm: [40, 200],
+    cardiacOutputLMin: [0, 25],
+    minuteVentilationLMin: [0, 60],
+    bloodOxygenSatPct: [70, 100],
+    actionPotentialMv: [-90, 50],
+    conductionVelocityMs: [0, 120],
+    ampliconCopiesLog10: [0, 12],
+    pcrYieldPercent: [0, 100],
+    inhibitionZoneMm: [0, 40],
+    colonyDensityPct: [0, 100],
+  };
+  const telemetryMetrics = currentModule.outputs.map((out, idx) => {
+    const val = currentOutputs[out.key] ?? 0;
+    const range = BIO_GAUGE_RANGES[out.key];
+    const min = range ? range[0] : 0;
+    const max = range
+      ? Math.max(range[1], val * 1.1)
+      : Math.max(10, Math.pow(10, Math.ceil(Math.log10(Math.max(1, Math.abs(val) + 1)))));
+    return {
+      id: out.key,
+      label: out.label,
+      value: val,
+      unit: out.unit,
+      min,
+      max,
+      precision: out.precision,
+      color: idx === 0 ? '#10b981' : idx === 1 ? '#38bdf8' : '#f59e0b',
+    };
+  });
 
   useTimelineRecorder<Record<string, number>, { primary: number; secondary?: number }>({
     domain: 'biology',
@@ -201,30 +238,10 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
     },
     onRestoreFrame: (frame) => {
       setIsPlaying(false);
-      simTimeRef.current = frame.simTime;
-      setSimTime(frame.simTime);
+      setSimTimeImmediate(frame.simTime);
       setParamsState(frame.parameters);
     },
   });
-
-  useEffect(() => {
-    let animId = 0;
-    let lastStamp = performance.now();
-    const loop = (stamp: number) => {
-      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
-      lastStamp = stamp;
-      if (isPlaying && !isTimeTraveling) {
-        setSimTime((prev) => {
-          const next = Math.max(0, prev + dt * playbackSpeed);
-          simTimeRef.current = next;
-          return next;
-        });
-      }
-      animId = requestAnimationFrame(loop);
-    };
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isPlaying, isTimeTraveling, playbackSpeed]);
 
   const prevBioSig = useRef('');
   const bioSig = `${currentModule.id}:${JSON.stringify(paramsState)}`;
@@ -247,8 +264,7 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
       setIsPlaying((prev) => (data?.isSimulating !== undefined ? data.isSimulating : !prev));
     });
     const unsubReset = subscribeLabEvent(LAB_EVENTS.RESET_TRIAL, () => {
-      setSimTime(0);
-      simTimeRef.current = 0;
+      setSimTimeImmediate(0);
       setIsPlaying(false);
     });
     const unsubCapture = subscribeLabEvent(LAB_EVENTS.CAPTURE_SNAPSHOT, () => {
@@ -541,12 +557,16 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
           <CollapsibleLabSection title="Rumus & Kalkulator Interaktif" defaultOpen={false}>
             <InteractiveFormulaCard
               title={currentModule.title}
-              tokens={currentModule.parameters.slice(0, 3).map((p) => ({
-                symbol: p.label.split(' ')[0],
-                value: paramsState[p.key] ?? p.defaultValue,
-                unit: p.unit,
-                description: p.label,
-              }))}
+              tokens={currentModule.parameters.slice(0, 3).map((p) => {
+                const symMatch = p.label.match(/\(([^)]+)\)/);
+                const symbol = symMatch ? symMatch[1].trim() : p.unit || p.label.split(' ')[0];
+                return {
+                  symbol,
+                  value: paramsState[p.key] ?? p.defaultValue,
+                  unit: p.unit,
+                  description: p.label,
+                };
+              })}
             />
           </CollapsibleLabSection>
         </>

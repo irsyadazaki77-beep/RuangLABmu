@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { areScene3DPropsEqual } from '../utils/simulationClockHelper';
 import { smoothCameraDamp, type CameraSyncPose } from '../utils/threeStudioKit';
 import { initThreeStudioHost, startStudioRenderLoop } from '../utils/threeStudioHost';
 import { ThreeInteractionManager } from '../utils/threeInteractionHelper';
@@ -14,6 +15,7 @@ import {
   AstronomyRigHandle,
   buildBinaryDopplerRig,
   buildExoplanetTransitRig,
+  buildGravitationalLensingRig,
   buildHubbleExpansionRig,
   buildMilkyWayRig,
   buildPlanetaryGreenhouseRig,
@@ -81,9 +83,13 @@ const PARAM_UNIT_MAP: Record<string, string> = {
   binaryMass2Solar: 'M☉',
   binarySeparationAu: 'AU',
   binaryInclinationDeg: '°',
+  lensMass12Solar: '×10¹² M☉',
+  sourceAlignmentArcsec: '"',
+  lensDistanceGpc: 'Gpc',
+  sourceDistanceGpc: 'Gpc',
 };
 
-export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
+const AstronomyScene3DInner: React.FC<AstronomyScene3DProps> = ({
   params,
   metrics,
   activePlanet,
@@ -264,12 +270,12 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
     );
     scene.add(ambientLight);
 
-    const centralStarLight = new THREE.PointLight(0xfffbeb, 65.0, 140, 2.0);
+    const centralStarLight = new THREE.PointLight(0xfffbeb, 28.0, 140, 2.0);
     centralStarLight.position.set(0, 0, 0);
     scene.add(centralStarLight);
 
-    const astroShadowSize = isSoftwareGl ? 512 : 1024;
-    const astroKeyLight = new THREE.DirectionalLight(0xfff7ed, 1.5);
+    const astroShadowSize = isSoftwareGl ? 512 : 2048;
+    const astroKeyLight = new THREE.DirectionalLight(0xfff7ed, 1.12);
     astroKeyLight.position.set(8, 14, 10);
     astroKeyLight.castShadow = true;
     astroKeyLight.shadow.mapSize.width = astroShadowSize;
@@ -324,6 +330,23 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
       coreGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
       ctx.fillStyle = coreGlow;
       ctx.fillRect(-240, -360, 1040, 720);
+
+      // Delicate teal & rose-violet emission nebula wisps along Milky Way arm
+      const nebulaClouds: Array<[number, number, number, string]> = [
+        [-420, -45, 210, 'rgba(45, 212, 191, 0.08)'],
+        [520, 38, 195, 'rgba(192, 132, 252, 0.075)'],
+        [-110, 62, 165, 'rgba(244, 114, 182, 0.06)'],
+        [760, -28, 220, 'rgba(56, 189, 248, 0.07)'],
+      ];
+      nebulaClouds.forEach(([nx, ny, nr, col]) => {
+        const ng = ctx.createRadialGradient(nx, ny, nr * 0.08, nx, ny, nr);
+        ng.addColorStop(0, col);
+        ng.addColorStop(1, 'rgba(2, 6, 18, 0)');
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.arc(nx, ny, nr, 0, Math.PI * 2);
+        ctx.fill();
+      });
 
       // Delicate dark interstellar dust rift along the galactic equator
       for (let i = 0; i < 28; i++) {
@@ -397,6 +420,48 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
     };
     const starSpriteTex = createStarSpriteTexture();
 
+    // Subtle 4-point optical telescope diffraction spike sprite for bright hero observatory stars
+    const createHeroStarSpriteTexture = (): THREE.CanvasTexture | null => {
+      if (typeof document === 'undefined') return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = 96;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const c = 48;
+      const g = ctx.createRadialGradient(c, c, 0.5, c, c, 34);
+      g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      g.addColorStop(0.14, 'rgba(224, 242, 254, 0.92)');
+      g.addColorStop(0.36, 'rgba(148, 163, 184, 0.16)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 96, 96);
+
+      // Horizontal & vertical Newtonian telescope vane diffraction spikes
+      const hSpike = ctx.createLinearGradient(6, c, 90, c);
+      hSpike.addColorStop(0, 'rgba(255,255,255,0)');
+      hSpike.addColorStop(0.45, 'rgba(224,242,254,0.45)');
+      hSpike.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+      hSpike.addColorStop(0.55, 'rgba(224,242,254,0.45)');
+      hSpike.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = hSpike;
+      ctx.fillRect(6, c - 1, 84, 2);
+
+      const vSpike = ctx.createLinearGradient(c, 6, c, 90);
+      vSpike.addColorStop(0, 'rgba(255,255,255,0)');
+      vSpike.addColorStop(0.45, 'rgba(224,242,254,0.45)');
+      vSpike.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+      vSpike.addColorStop(0.55, 'rgba(224,242,254,0.45)');
+      vSpike.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = vSpike;
+      ctx.fillRect(c - 1, 6, 2, 84);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+    const heroStarSpriteTex = createHeroStarSpriteTexture();
+
     // Multi-Layer Parallax Starfield (fog: false so distant stars stay razor sharp)
     const spectralPalette = [
       new THREE.Color(0x93c5fd), // O/B blue-white
@@ -410,7 +475,8 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
       minR: number,
       maxR: number,
       pointSize: number,
-      opacity = 0.94
+      opacity = 0.94,
+      spriteTex: THREE.CanvasTexture | null = starSpriteTex
     ) => {
       const pos = new Float32Array(count * 3);
       const cols = new Float32Array(count * 3);
@@ -433,7 +499,7 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
       geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       const mat = new THREE.PointsMaterial({
         size: pointSize,
-        map: starSpriteTex,
+        map: spriteTex,
         vertexColors: true,
         transparent: true,
         opacity,
@@ -445,9 +511,9 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
       return new THREE.Points(geo, mat);
     };
 
-    const nearStarLayer = createStarfieldLayer(460, 40, 74, 0.48, 0.92);
-    const deepStarLayer = createStarfieldLayer(920, 78, 148, 0.34, 0.85);
-    const heroStarLayer = createStarfieldLayer(90, 58, 120, 0.86, 0.96);
+    const nearStarLayer = createStarfieldLayer(460, 40, 74, 0.48, 0.92, starSpriteTex);
+    const deepStarLayer = createStarfieldLayer(920, 78, 148, 0.34, 0.85, starSpriteTex);
+    const heroStarLayer = createStarfieldLayer(96, 58, 120, 1.32, 0.96, heroStarSpriteTex ?? starSpriteTex);
     scene.add(nearStarLayer, deepStarLayer, heroStarLayer);
 
     // Modular Per-Experiment Rigs
@@ -459,6 +525,7 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
       'hubble-expansion': buildHubbleExpansionRig(),
       'planetary-atmosphere-greenhouse': buildPlanetaryGreenhouseRig(),
       'doppler-redshift-binary': buildBinaryDopplerRig(),
+      'gravitational-lensing': buildGravitationalLensingRig(),
     };
     (Object.values(rigs) as AstronomyRigHandle[]).forEach((rig) => scene.add(rig.group));
 
@@ -684,6 +751,9 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
       cursorManager.dispose();
       cameraSyncHandleRef.current = null;
       (Object.values(rigs) as AstronomyRigHandle[]).forEach((rig) => rig.dispose());
+      skyDomeTex?.dispose();
+      starSpriteTex?.dispose();
+      heroStarSpriteTex?.dispose();
       host.dispose();
     };
   }, [sceneKey]);
@@ -798,5 +868,10 @@ export const AstronomyScene3D: React.FC<AstronomyScene3DProps> = ({
     </div>
   );
 };
+
+export const AstronomyScene3D = React.memo(AstronomyScene3DInner, (prev, next) =>
+  areScene3DPropsEqual(prev, next)
+);
+AstronomyScene3D.displayName = 'AstronomyScene3D';
 
 export default AstronomyScene3D;

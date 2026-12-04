@@ -25,6 +25,7 @@ import {
 } from './utils/examSubmissionQueue';
 import { buildSubmissionTelemetryTimeline } from './utils/telemetryRecorder';
 import { computeRecordsRegressionSummary } from './utils/labTelemetryHelpers';
+import { filterRecordsForModule } from './utils/spatialHudHelpers';
 
 const GlobalModalPortal = React.lazy(() =>
   import('./components/layout/GlobalModalPortal').then((m) => ({ default: m.GlobalModalPortal }))
@@ -320,7 +321,9 @@ export default function App() {
           {/* 1. Unified 3-Zone Studio Header */}
           <TopNavigationHeader
             experimentModule={currentExperimentModule}
-            recordsCount={records.length}
+            recordsCount={
+              filterRecordsForModule(records, activeScienceDomain, currentExperimentModule.id).length
+            }
             lksGraded={lksGraded}
             notificationsCount={notifications.length}
             hasLowR2Alert={recordsRegression.isLowR2Alert}

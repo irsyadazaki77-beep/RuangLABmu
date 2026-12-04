@@ -226,6 +226,7 @@ export function useLabSession() {
     lksGraded: telemetry.lksGraded,
     setLksGraded: telemetry.setLksGraded,
     latestLksScore: telemetry.latestLksScore,
+    latestLksEvaluation: telemetry.latestLksEvaluation,
     capturedSnapshots: telemetry.capturedSnapshots,
     setCapturedSnapshots: telemetry.setCapturedSnapshots,
     completedChallengeIds: telemetry.completedChallengeIds,

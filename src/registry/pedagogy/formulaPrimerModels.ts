@@ -1724,6 +1724,258 @@ export const FORMULA_PRIMER_MODELS: Record<string, FormulaPrimerModel> = {
     buildIntuitiveSentence: (_activeVar, v, outcome) =>
       `Setelah t = ${v.t} kyr dengan waktu paruh T½ = ${v.th} kyr, proporsi atom radioaktif induk yang tersisa ialah ${outcome}%.`,
   },
+
+  'archimedes-buoyancy': {
+    moduleId: 'archimedes-buoyancy',
+    title: 'Intuisi Gaya Apung Hukum Archimedes',
+    outcomeSymbol: 'Fₐ',
+    outcomeLabel: 'Gaya Apung Fluida',
+    outcomeUnit: 'N',
+    variables: [
+      {
+        key: 'rhof',
+        symbol: 'ρf',
+        label: 'Massa Jenis Fluida',
+        unit: 'kg/m³',
+        min: 700,
+        max: 1400,
+        step: 25,
+        defaultValue: 1000,
+        role: 'independent',
+        colorClass: 'text-sky-600 dark:text-sky-400 border-sky-500/40 bg-sky-500/10',
+        paramKey: 'fluidDensity',
+      },
+      {
+        key: 'rhob',
+        symbol: 'ρb',
+        label: 'Massa Jenis Benda',
+        unit: 'kg/m³',
+        min: 300,
+        max: 3000,
+        step: 50,
+        defaultValue: 750,
+        role: 'independent',
+        colorClass: 'text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10',
+        paramKey: 'objectDensity',
+      },
+    ],
+    computeOutcome: (v) => {
+      const frac = Math.min(1, v.rhob / Math.max(100, v.rhof));
+      return Number((v.rhof * 0.0012 * frac * 9.81).toFixed(2));
+    },
+    buildIntuitiveSentence: (_activeVar, v, outcome) => {
+      const status = v.rhob < v.rhof ? `mengapung (${Math.round((v.rhob / v.rhof) * 100)}% tercelup)` : v.rhob === v.rhof ? 'melayang setimbang' : 'tenggelam penuh (100% tercelup)';
+      return `Benda bermassa jenis ${v.rhob} kg/m³ di dalam fluida ${v.rhof} kg/m³ akan ${status} dengan gaya apung Fₐ = ${outcome} N (V = 1,2 L).`;
+    },
+  },
+
+  'buffer-henderson': {
+    moduleId: 'buffer-henderson',
+    title: 'Intuisi Persamaan Henderson–Hasselbalch',
+    outcomeSymbol: 'pH',
+    outcomeLabel: 'pH Larutan Buffer',
+    outcomeUnit: 'pH',
+    variables: [
+      {
+        key: 'salt',
+        symbol: '[A⁻]',
+        label: 'Basa Konjugasi',
+        unit: 'M',
+        min: 0.05,
+        max: 0.6,
+        step: 0.05,
+        defaultValue: 0.2,
+        role: 'independent',
+        colorClass: 'text-indigo-600 dark:text-indigo-400 border-indigo-500/40 bg-indigo-500/10',
+        paramKey: 'bufferSaltConcM',
+      },
+      {
+        key: 'acid',
+        symbol: '[HA]',
+        label: 'Asam Lemah',
+        unit: 'M',
+        min: 0.05,
+        max: 0.6,
+        step: 0.05,
+        defaultValue: 0.2,
+        role: 'inverse',
+        colorClass: 'text-rose-600 dark:text-rose-400 border-rose-500/40 bg-rose-500/10',
+        paramKey: 'bufferAcidConcM',
+      },
+    ],
+    computeOutcome: (v) => Number((4.76 + Math.log10(Math.max(0.01, v.salt) / Math.max(0.01, v.acid))).toFixed(2)),
+    buildIntuitiveSentence: (_activeVar, v, outcome) =>
+      `Pada buffer asetat (pKₐ = 4,76) dengan rasio [A⁻]/[HA] = ${(v.salt / Math.max(0.01, v.acid)).toFixed(2)}, larutan terjaga stabil di pH ${outcome}.`,
+  },
+
+  'microbiology-antibiotic': {
+    moduleId: 'microbiology-antibiotic',
+    title: 'Intuisi Uji Zona Hambat Kirby–Bauer',
+    outcomeSymbol: 'D',
+    outcomeLabel: 'Diameter Zona Hambat',
+    outcomeUnit: 'mm',
+    variables: [
+      {
+        key: 'dose',
+        symbol: 'Dosis',
+        label: 'Dosis Antibiotik',
+        unit: 'µg',
+        min: 0,
+        max: 50,
+        step: 2,
+        defaultValue: 20,
+        role: 'independent',
+        colorClass: 'text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10',
+        paramKey: 'antibioticDoseUg',
+      },
+      {
+        key: 'res',
+        symbol: 'R',
+        label: 'Faktor Resistensi',
+        unit: '×',
+        min: 1.0,
+        max: 4.0,
+        step: 0.2,
+        defaultValue: 1.0,
+        role: 'inverse',
+        colorClass: 'text-rose-600 dark:text-rose-400 border-rose-500/40 bg-rose-500/10',
+        paramKey: 'bacterialResistanceFactor',
+      },
+    ],
+    computeOutcome: (v) => {
+      if (v.dose <= 0) return 6.0;
+      return Number(Math.min(44, 6 + (9.4 * Math.log(1 + v.dose / (2.5 * v.res))) / Math.pow(v.res, 0.55)).toFixed(1));
+    },
+    buildIntuitiveSentence: (_activeVar, v, outcome) => {
+      const cat = outcome >= 21 ? 'Sensitif (CLSI)' : outcome >= 15 ? 'Intermediet' : 'Resisten';
+      return `Pada dosis cakram ${v.dose} µg dan resistensi galur ${v.res}×, terbentuk zona bening ${outcome} mm dengan status klinis ${cat}.`;
+    },
+  },
+
+  'gravitational-lensing': {
+    moduleId: 'gravitational-lensing',
+    title: 'Intuisi Radius Cincin Einstein',
+    outcomeSymbol: 'θₑ',
+    outcomeLabel: 'Radius Cincin Einstein',
+    outcomeUnit: '″',
+    variables: [
+      {
+        key: 'mass',
+        symbol: 'M',
+        label: 'Massa Galaksi Lensa',
+        unit: '×10¹² M☉',
+        min: 0.2,
+        max: 6.0,
+        step: 0.2,
+        defaultValue: 1.5,
+        role: 'independent',
+        colorClass: 'text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10',
+        paramKey: 'lensMass12Solar',
+      },
+      {
+        key: 'dl',
+        symbol: 'Dₗ',
+        label: 'Jarak Galaksi Lensa',
+        unit: 'Gpc',
+        min: 0.3,
+        max: 1.8,
+        step: 0.1,
+        defaultValue: 1.0,
+        role: 'inverse',
+        colorClass: 'text-sky-600 dark:text-sky-400 border-sky-500/40 bg-sky-500/10',
+        paramKey: 'lensDistanceGpc',
+      },
+    ],
+    computeOutcome: (v) => {
+      const ds = Math.max(v.dl + 0.4, 2.2);
+      const dls = ds - v.dl;
+      return Number((0.902 * Math.sqrt(v.mass * 10) * Math.sqrt(dls / (v.dl * ds))).toFixed(2));
+    },
+    buildIntuitiveSentence: (_activeVar, v, outcome) =>
+      `Galaksi pelensa bermassa ${v.mass} × 10¹² M☉ pada jarak ${v.dl} Gpc melengkungkan cahaya kuasar latar belakang membentuk Cincin Einstein beradius θₑ = ${outcome} detik busur.`,
+  },
+
+  'earth-plate-volcano': {
+    moduleId: 'earth-plate-volcano',
+    title: 'Intuisi Kolom Erupsi & Viskositas Magma',
+    outcomeSymbol: 'H',
+    outcomeLabel: 'Tinggi Kolom Abu',
+    outcomeUnit: 'km',
+    variables: [
+      {
+        key: 'silica',
+        symbol: 'SiO₂',
+        label: 'Kadar Silika Magma',
+        unit: '%',
+        min: 48,
+        max: 74,
+        step: 1,
+        defaultValue: 62,
+        role: 'independent',
+        colorClass: 'text-rose-600 dark:text-rose-400 border-rose-500/40 bg-rose-500/10',
+        paramKey: 'silicaContentPct',
+      },
+      {
+        key: 'gas',
+        symbol: 'H₂O',
+        label: 'Kadar Gas Volatil',
+        unit: '%',
+        min: 0.5,
+        max: 6.5,
+        step: 0.5,
+        defaultValue: 3.5,
+        role: 'independent',
+        colorClass: 'text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10',
+        paramKey: 'volatileGasPct',
+      },
+    ],
+    computeOutcome: (v) => {
+      const idx = Math.max(0.05, ((v.silica - 46) / 28) * 0.65 + (v.gas / 6.5) * 0.55);
+      return Number((1.2 + Math.pow(idx, 1.85) * 28).toFixed(1));
+    },
+    buildIntuitiveSentence: (_activeVar, v, outcome) =>
+      `Magma berkadar silika ${v.silica}% dan gas volatil ${v.gas}% memerangkap tekanan kuat hingga melontarkan kolom abu setinggi ${outcome} km.`,
+  },
+
+  'earth-tsunami-shoaling': {
+    moduleId: 'earth-tsunami-shoaling',
+    title: 'Intuisi Pendangkalan Tsunami Hukum Green',
+    outcomeSymbol: 'Hₛ',
+    outcomeLabel: 'Tinggi Tsunami Pantai',
+    outcomeUnit: 'm',
+    variables: [
+      {
+        key: 'h0',
+        symbol: 'h₀',
+        label: 'Kedalaman Laut Dalam',
+        unit: 'm',
+        min: 1000,
+        max: 6000,
+        step: 250,
+        defaultValue: 4000,
+        role: 'independent',
+        colorClass: 'text-sky-600 dark:text-sky-400 border-sky-500/40 bg-sky-500/10',
+        paramKey: 'deepOceanDepthM',
+      },
+      {
+        key: 'hs',
+        symbol: 'hₛ',
+        label: 'Kedalaman Pantai',
+        unit: 'm',
+        min: 4,
+        max: 60,
+        step: 2,
+        defaultValue: 12,
+        role: 'inverse',
+        colorClass: 'text-teal-600 dark:text-teal-400 border-teal-500/40 bg-teal-500/10',
+        paramKey: 'coastalDepthM',
+      },
+    ],
+    computeOutcome: (v) => Number((1.2 * Math.pow(v.h0 / Math.max(2, v.hs), 0.25)).toFixed(2)),
+    buildIntuitiveSentence: (_activeVar, v, outcome) =>
+      `Gelombang tsunami awal 1,2 m dari laut dalam ${v.h0} m yang memasuki pantai dangkal ${v.hs} m teramplifikasi menurut Hukum Green hingga setinggi ${outcome} m.`,
+  },
 };
+
 
 

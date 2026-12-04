@@ -65,6 +65,30 @@ describe('Server Utils: LAN Network Detection & Port Fallback', () => {
     }
   });
 
+  it('retries preferredPort when it is momentarily occupied during a restart before falling back', async () => {
+    const blocker = http.createServer((_req, res) => res.end('old-server'));
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+
+    const addr = blocker.address();
+    assert.ok(addr && typeof addr === 'object');
+    const targetPort = addr.port;
+
+    setTimeout(() => {
+      blocker.close();
+    }, 60);
+
+    const appServer = http.createServer((_req, res) => res.end('new-server'));
+    try {
+      const boundPort = await listenWithPortFallback(appServer, targetPort, '127.0.0.1', 0, {
+        retryPreferredAttempts: 10,
+        retryDelayMs: 30,
+      });
+      assert.equal(boundPort, targetPort, 'Server must rebind exact preferredPort once released');
+    } finally {
+      await new Promise<void>((resolve) => appServer.close(() => resolve()));
+    }
+  });
+
   it('resolves adjacent dist/ directory for standalone portable 3T binaries and builds valid compilation plans', async () => {
     const { resolvePortableDistDir } = await import('./lanNetwork');
     const { resolvePortableBuildPlan } = await import('../../scripts/build-portable');

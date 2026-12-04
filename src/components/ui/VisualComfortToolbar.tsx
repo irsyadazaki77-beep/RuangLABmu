@@ -68,24 +68,24 @@ export function getComfortChartPalette(
       secondary: '#009E73',
       warning: '#E69F00',
       critical: '#D55E00',
-      canvasBg: isDark ? '#111620' : isSepia ? '#F7F1E3' : '#FCFBF7',
-      gridStroke: isDark ? '#243044' : isSepia ? '#DDD2BE' : '#E2DDD1',
-      axisStroke: isDark ? '#4B5C78' : isSepia ? '#8C7B65' : '#64748B',
-      labelFill: isDark ? '#9AA8BD' : isSepia ? '#5C4E3F' : '#475569',
-      pointStroke: isDark ? '#182030' : '#FCFBF7',
+      canvasBg: isDark ? '#121A26' : isSepia ? '#FCF8F0' : '#FFFFFF',
+      gridStroke: isDark ? '#223044' : isSepia ? '#DDD2BE' : '#E2E8F0',
+      axisStroke: isDark ? '#475569' : isSepia ? '#8C7B65' : '#94A3B8',
+      labelFill: isDark ? '#94A3B8' : isSepia ? '#665848' : '#64748B',
+      pointStroke: isDark ? '#121A26' : '#FFFFFF',
     };
   }
 
   return {
-    primary: isDark ? '#56C5D1' : isSepia ? '#135D66' : '#0F6B75',
-    secondary: isDark ? '#52C493' : '#2D7D63',
-    warning: isDark ? '#E5A952' : '#B8731E',
-    critical: isDark ? '#E87A86' : '#B83B4B',
-    canvasBg: isDark ? '#11161F' : isSepia ? '#F7F1E4' : '#FCFBF8',
-    gridStroke: isDark ? '#243044' : isSepia ? '#DDD2BE' : '#E2DDD1',
-    axisStroke: isDark ? '#4B5C78' : isSepia ? '#8C7B65' : '#64748B',
-    labelFill: isDark ? '#97A5BA' : isSepia ? '#5C4E3F' : '#4E5868',
-    pointStroke: isDark ? '#18202E' : '#FCFBF8',
+    primary: isDark ? '#2DD4BF' : isSepia ? '#115E59' : '#0F766E',
+    secondary: isDark ? '#4ADE80' : '#15803D',
+    warning: isDark ? '#FBBF24' : '#B45309',
+    critical: isDark ? '#FB7185' : '#BE123C',
+    canvasBg: isDark ? '#121A26' : isSepia ? '#FCF8F0' : '#FFFFFF',
+    gridStroke: isDark ? '#223044' : isSepia ? '#DDD2BE' : '#E2E8F0',
+    axisStroke: isDark ? '#475569' : isSepia ? '#8C7B65' : '#94A3B8',
+    labelFill: isDark ? '#94A3B8' : isSepia ? '#665848' : '#64748B',
+    pointStroke: isDark ? '#121A26' : '#FFFFFF',
   };
 }
 
@@ -150,50 +150,50 @@ export function getSceneThemeColors(
   if (comfortTheme === 'light') {
     return {
       theme: 'light',
-      backgroundHex: 0xdce4ee,
-      fogHex: 0xdce4ee,
-      floorHex: 0xc8d2df,
-      tableHex: 0x6b7c90,
-      trimHex: 0x94a3b8,
-      gridPrimaryHex: 0x8ea0b5,
-      gridSecondaryHex: 0xb6c3d2,
-      ambientSkyHex: 0xf1f5f9,
+      backgroundHex: 0xe6edf6,
+      fogHex: 0xe6edf6,
+      floorHex: 0xd2dce8,
+      tableHex: 0x45566c,
+      trimHex: 0xcbd5e1,
+      gridPrimaryHex: 0x94a3b8,
+      gridSecondaryHex: 0xc4d0de,
+      ambientSkyHex: 0xf8fafc,
       ambientGroundHex: 0x475569,
-      ambientIntensity: 0.48,
-      containerBgClass: 'bg-[#DCE4EE]',
+      ambientIntensity: 0.52,
+      containerBgClass: 'bg-[#E6EDF6]',
     };
   }
 
   if (comfortTheme === 'sepia') {
     return {
       theme: 'sepia',
-      backgroundHex: 0xe1d7c6,
-      fogHex: 0xe1d7c6,
-      floorHex: 0xd0c3ac,
-      tableHex: 0x766959,
-      trimHex: 0xa69682,
+      backgroundHex: 0xebe2d2,
+      fogHex: 0xebe2d2,
+      floorHex: 0xd8ccb8,
+      tableHex: 0x5c5145,
+      trimHex: 0xb8a892,
       gridPrimaryHex: 0x96856e,
-      gridSecondaryHex: 0xc2b49d,
-      ambientSkyHex: 0xfef6e6,
+      gridSecondaryHex: 0xc8baa3,
+      ambientSkyHex: 0xfff8eb,
       ambientGroundHex: 0x5c4f42,
-      ambientIntensity: 0.48,
-      containerBgClass: 'bg-[#E1D7C6]',
+      ambientIntensity: 0.52,
+      containerBgClass: 'bg-[#EBE2D2]',
     };
   }
 
   return {
     theme: 'dark',
-    backgroundHex: 0x0e1420,
-    fogHex: 0x0e1420,
-    floorHex: 0x131b2b,
-    tableHex: 0x243144,
-    trimHex: 0x475569,
+    backgroundHex: 0x0b1220,
+    fogHex: 0x0b1220,
+    floorHex: 0x111a2c,
+    tableHex: 0x1f2c40,
+    trimHex: 0x64748b,
     gridPrimaryHex: 0x384866,
     gridSecondaryHex: 0x1e293b,
-    ambientSkyHex: 0xcbd5e1,
+    ambientSkyHex: 0xdbeafe,
     ambientGroundHex: 0x0f172a,
-    ambientIntensity: 0.44,
-    containerBgClass: 'bg-[#0E1420]',
+    ambientIntensity: 0.48,
+    containerBgClass: 'bg-[#0B1220]',
   };
 }
 
@@ -451,21 +451,21 @@ export const VisualComfortToolbar: React.FC<VisualComfortToolbarProps> = ({
                     [
                       {
                         id: 'light',
-                        label: 'Terang Hangat',
-                        sub: 'Kertas #F6F3EC',
-                        swatch: 'bg-[#F6F3EC] text-slate-900 border-[#DCD5C6]',
+                        label: 'Terang Bersih',
+                        sub: 'Studio #F8FAFC',
+                        swatch: 'bg-[#F8FAFC] text-slate-900 border-[#CBD5E1]',
                       },
                       {
                         id: 'sepia',
                         label: 'Sepia Kertas',
-                        sub: 'Baca LKS #EFE7D7',
-                        swatch: 'bg-[#EFE7D7] text-[#2B231B] border-[#D5C8B1]',
+                        sub: 'Baca LKS #F4EFE4',
+                        swatch: 'bg-[#F4EFE4] text-[#29221A] border-[#DDD2BE]',
                       },
                       {
                         id: 'dark',
-                        label: 'Gelap Redup',
-                        sub: 'Fokus 3D #11161F',
-                        swatch: 'bg-[#11161F] text-slate-100 border-[#2B384F]',
+                        label: 'Gelap Fokus',
+                        sub: 'Fokus 3D #0B111A',
+                        swatch: 'bg-[#0B111A] text-slate-100 border-[#223044]',
                       },
                     ] as const
                   ).map((mode) => {

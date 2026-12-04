@@ -225,7 +225,6 @@ export function createAiRouter({
           const existingRoom = state.activeLabRooms.get(check.data.roomId);
           if (
             existingRoom &&
-            existingRoom.roomId !== 'LAB-ALPHA' &&
             (existingRoom.schoolId || 'default-school') !== session.schoolId
           ) {
             res.status(403).json({
@@ -299,7 +298,6 @@ export function createAiRouter({
       const existingRoom = state.activeLabRooms.get(roomId);
       if (
         existingRoom &&
-        existingRoom.roomId !== 'LAB-ALPHA' &&
         (existingRoom.schoolId || 'default-school') !== session.schoolId
       ) {
         res.status(403).json({
@@ -376,7 +374,6 @@ export function createAiRouter({
           const existingRoom = state.activeLabRooms.get(check.data.missionInput.roomId);
           if (
             existingRoom &&
-            existingRoom.roomId !== 'LAB-ALPHA' &&
             (existingRoom.schoolId || 'default-school') !== session.schoolId
           ) {
             res.status(403).json({
@@ -760,9 +757,24 @@ ${activeQuery.slice(0, 600)}
       const ai = getSharedGeminiClient();
       if (ai) {
         try {
-          const base64Data = image.replace(/^data:image\/\w+;base64,/, '');
+          const dataUrlMatch = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(
+            image.trim()
+          );
+          if (!dataUrlMatch) {
+            res.status(400).json({
+              error: 'VALIDATION_ERROR',
+              code: 'INVALID_IMAGE_FORMAT',
+              message: 'Format gambar harus berupa data URL base64 JPEG, PNG, atau WebP.',
+            });
+            return;
+          }
+          const normalizedMime =
+            dataUrlMatch[1].toLowerCase() === 'image/jpg'
+              ? 'image/jpeg'
+              : dataUrlMatch[1].toLowerCase();
+          const base64Data = dataUrlMatch[2].replace(/\s+/g, '');
           const imagePart = {
-            inlineData: { mimeType: 'image/jpeg', data: base64Data },
+            inlineData: { mimeType: normalizedMime, data: base64Data },
           };
 
           const visionPrompt = `Anda adalah Dr. LabMu, mentor laboratorium sains cerdas di RuangLABmu.

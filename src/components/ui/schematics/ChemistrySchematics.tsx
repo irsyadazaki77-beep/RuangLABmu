@@ -222,7 +222,44 @@ export const ChemistrySchematics: React.FC<DomainSchematicProps> = ({
     );
   }
 
-  // 6. Acid-Base Titration & Sigmoidal pH Curve (acid-base-titration)
+  // 6. Buffer Solution & Henderson-Hasselbalch Comparator (buffer-henderson)
+  if (
+    moduleId === 'buffer-henderson' ||
+    keyText.includes('buffer') ||
+    keyText.includes('penyangga') ||
+    keyText.includes('henderson')
+  ) {
+    return (
+      <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* Left Beaker: Buffer HA/A- (stable pH) */}
+        <path d="M 46 34 L 46 88 L 98 88 L 98 34" />
+        <rect x="48" y="54" width="48" height="33" fill="#14b8a6" fillOpacity="0.28" stroke="none" />
+        <text x="54" y="74" fill="#14b8a6" fontSize="8.5" fontWeight="bold" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          HA/A⁻
+        </text>
+        <text x="52" y="101" fill="#10b981" fontSize="8" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          ΔpH ≈ 0.1
+        </text>
+        {/* Right Beaker: Pure Water Control (sharp pH jump) */}
+        <path d="M 122 34 L 122 88 L 174 88 L 174 34" />
+        <rect x="124" y="54" width="48" height="33" fill="#f43f5e" fillOpacity="0.26" stroke="none" />
+        <text x="136" y="74" fill="#f43f5e" fontSize="8.5" fontWeight="bold" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          H₂O
+        </text>
+        <text x="126" y="101" fill="#f43f5e" fontSize="8" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          ΔpH ≈ 5.0
+        </text>
+        {/* Henderson-Hasselbalch flat buffer region graph */}
+        <path d="M 192 84 C 204 82, 208 60, 224 58 C 240 56, 246 34, 258 26" stroke="#14b8a6" strokeWidth="1.8" />
+        <circle cx="224" cy="58" r="3" fill="#f59e0b" stroke="none" />
+        <text x="188" y="20" fill={accent} fontSize="8" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          pH = pKa+log(A⁻/HA)
+        </text>
+      </g>
+    );
+  }
+
+  // 7. Acid-Base Titration & Sigmoidal pH Curve (acid-base-titration)
   return (
     <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* Burette tip */}

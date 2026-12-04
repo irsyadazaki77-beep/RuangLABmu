@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { KeyRound, QrCode as QrCodeIcon, Wifi, X } from 'lucide-react';
 import { labSound } from '../../utils/soundEngine';
+import { apiFetch } from '../../utils/apiClient';
 import { generateRandomRoomId, generateRandomRoomPin } from '../../utils/collabProtocol';
 import { UserRole } from '../../stores/useLabStore';
 
@@ -98,7 +99,7 @@ export const RoomCollabModal: React.FC<RoomCollabModalProps> = ({
       setFormRoomId('');
       setFormPin('');
     }
-    fetch('/api/rooms')
+    apiFetch('/api/rooms')
       .then((r) => r.json())
       .then((data) => {
         if (Array.isArray(data?.rooms)) {

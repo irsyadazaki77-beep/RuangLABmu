@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { Atom, CheckCircle2, Zap } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Atom, Award, CheckCircle2, HelpCircle, X, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { ExperimentModule } from '../../registry/experimentRegistry';
@@ -203,19 +204,33 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
     loadGamificationProfile()
   );
   const [isBadgeModalOpen, setIsBadgeModalOpen] = useState(false);
+  const [badgeToastVisible, setBadgeToastVisible] = useState(false);
   const [newlyUnlockedBadge, setNewlyUnlockedBadge] = useState<ScientificBadge | null>(null);
   const [recentXpDelta, setRecentXpDelta] = useState<number>(0);
+  const badgeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setGamificationProfile(loadGamificationProfile());
-    return subscribeGamification((updatedProfile, latestBadge, xpDelta) => {
+    const unsub = subscribeGamification((updatedProfile, latestBadge, xpDelta) => {
       setGamificationProfile(updatedProfile);
       if (latestBadge) {
         setNewlyUnlockedBadge(latestBadge);
         setRecentXpDelta(xpDelta);
-        setIsBadgeModalOpen(true);
+        setBadgeToastVisible(true);
+        if (badgeToastTimerRef.current) clearTimeout(badgeToastTimerRef.current);
+        badgeToastTimerRef.current = setTimeout(() => {
+          badgeToastTimerRef.current = null;
+          setBadgeToastVisible(false);
+        }, 4800);
       }
     });
+    return () => {
+      unsub();
+      if (badgeToastTimerRef.current) {
+        clearTimeout(badgeToastTimerRef.current);
+        badgeToastTimerRef.current = null;
+      }
+    };
   }, []);
 
   const [isOnline, setIsOnline] = useState<boolean>(() =>
@@ -304,7 +319,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
     <>
       {!isFullBleedActiveLab && (
         <header
-          className="sticky top-0 shrink-0 h-14 comfort-header-surface flex flex-nowrap items-center justify-between gap-x-2.5 lg:gap-3 px-3 sm:px-5 backdrop-blur-md border-b border-[var(--comfort-border)] text-[var(--comfort-text)] z-40 select-none transition-colors duration-200"
+          className="sticky top-0 shrink-0 h-14 comfort-header-surface flex flex-nowrap items-center justify-between gap-x-2.5 lg:gap-3 px-3 sm:px-5 border-b border-[var(--comfort-border)] text-[var(--comfort-text)] z-40 select-none transition-colors duration-200"
         >
           {/* Zone 1: Brand Wordmark + Concise Module Breadcrumb */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
@@ -317,7 +332,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
               aria-label="Kembali ke RuangLABmu Lobby"
               className="flex items-center gap-2 min-h-[36px] shrink-0 cursor-pointer hover:opacity-85 transition-opacity rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] whitespace-nowrap"
             >
-              <span className="w-7 h-7 rounded-lg bg-[var(--comfort-accent-solid)] flex items-center justify-center shrink-0 shadow-2xs">
+              <span className="w-7 h-7 rounded-lg bg-[var(--comfort-accent-solid)] flex items-center justify-center shrink-0 shadow-sm ring-1 ring-inset ring-white/25">
                 <Atom className="w-4 h-4 text-white" aria-hidden="true" />
               </span>
               <span className="font-bold text-sm sm:text-base tracking-tight whitespace-nowrap">
@@ -366,8 +381,23 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
             </div>
           )}
 
-          {/* Zone 3: Connectivity · Meja Bersama · Profile & Settings */}
+          {/* Zone 3: Cara Pakai · Connectivity · Meja Bersama · Profile & Settings */}
           <div className="flex items-center gap-1.5 shrink-0 relative">
+            <button
+              type="button"
+              data-testid="lobby-help-guide-btn"
+              onClick={() => {
+                labSound.playClick(620);
+                setOnboardingTourOpen(true);
+              }}
+              aria-label="Buka Panduan Cara Pakai RuangLABmu"
+              title="Lihat panduan singkat cara menggunakan laboratorium"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+            >
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Cara Pakai</span>
+            </button>
+
             <ConnectivityPopover
               isOpen={isConnectivityTooltipOpen}
               onToggle={() => setIsConnectivityTooltipOpen((prev) => !prev)}
@@ -435,6 +465,21 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
         </header>
       )}
 
+      {/* Mobile Compact Workflow Stepper for Stages 1, 3, 4 so phone users always see their stage */}
+      {!isFullBleedActiveLab && !isLobbyMode && userRole === 'siswa' && (
+        <div
+          aria-label="Tahapan Praktikum Mobile"
+          className="md:hidden sticky top-14 z-30 comfort-header-surface border-b border-[var(--comfort-border)] px-3 py-1.5 flex items-center justify-center overflow-x-auto no-scrollbar"
+        >
+          <StudentWorkflowStepper
+            workflowStep={workflowStep}
+            setWorkflowStep={setWorkflowStep}
+            recordsCount={recordsCount}
+            lksGraded={lksGraded}
+          />
+        </div>
+      )}
+
       {shareToastVisible && (
         <div
           role="status"
@@ -486,6 +531,54 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
           />
         </Suspense>
       )}
+
+      {/* Calm Non-Blocking Badge Toast positioned bottom-left so it never overlaps Stage 2 HUD drawers or bottom dock */}
+      <AnimatePresence>
+        {badgeToastVisible && newlyUnlockedBadge && !isBadgeModalOpen && (
+          <motion.div
+            key="badge-unlocked-toast"
+            role="status"
+            aria-live="polite"
+            data-testid="badge-unlocked-toast"
+            initial={{ opacity: 0, y: 12, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed bottom-16 lg:bottom-3 left-3 sm:left-4 z-50 max-w-[calc(100vw-24px)] sm:max-w-[300px] rounded-xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-accent-border)] shadow-lg px-3 py-2 flex items-center gap-2.5"
+          >
+            <span className="w-7 h-7 rounded-lg bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] flex items-center justify-center shrink-0">
+              <Award className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold truncate">
+                Lencana: {newlyUnlockedBadge.title}
+              </div>
+              <div className="text-2xs text-[var(--comfort-text-muted)] font-mono tabular-nums">
+                +{recentXpDelta} XP · Klik Lihat
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                labSound.playClick();
+                setBadgeToastVisible(false);
+                setIsBadgeModalOpen(true);
+              }}
+              className="px-2 py-1 rounded-lg bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] text-2xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Lihat
+            </button>
+            <button
+              type="button"
+              onClick={() => setBadgeToastVisible(false)}
+              aria-label="Tutup notifikasi lencana"
+              className="p-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {isBadgeModalOpen && (
         <Suspense fallback={null}>

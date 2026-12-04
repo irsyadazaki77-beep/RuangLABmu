@@ -181,17 +181,17 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
       onMouseLeave={() => setActiveAdjustedParam(null)}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
-      className={`rounded-xl border transition-all select-none touch-pan-y ${
-        compact ? 'p-1.5' : 'p-2.5'
+      className={`rounded-lg transition-colors select-none touch-pan-y ${
+        compact ? 'px-2 py-1.5' : 'px-2 py-2'
       } ${
         isHighlighted
-          ? 'border-amber-400 bg-amber-500/10 ring-2 ring-amber-400/50 shadow-sm'
+          ? 'bg-amber-500/10 ring-1 ring-amber-400/60'
           : isLockedByCollaborator
-            ? 'border-amber-500/50 bg-amber-950/15 opacity-85'
-            : 'border-[var(--comfort-border)] bg-[var(--comfort-surface)] hover:border-slate-400 dark:hover:border-slate-600'
+            ? 'bg-amber-950/10 opacity-85 ring-1 ring-amber-500/35'
+            : 'border-b border-[var(--comfort-border)]/55 last:border-b-0 rounded-none first:rounded-t-lg last:rounded-b-lg hover:bg-[var(--comfort-surface-subtle)]/45'
       } ${palette.ring}`}
     >
-      {/* Top Row: Label + Lock Indicator + Value Badge + Reset */}
+      {/* Top Row: Label + Lock Indicator + Value Chip + Reset */}
       <div className={`flex items-center justify-between gap-2 ${compact ? 'mb-1' : 'mb-1.5'}`}>
         <div className="flex items-center gap-1.5 min-w-0">
           <span className={`${compact ? 'text-2xs' : 'text-xs'} font-semibold text-[var(--comfort-text)] truncate`}>
@@ -200,22 +200,20 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
           {lockedBy && (
             <span
               data-testid="collaborator-lock-pill"
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 shrink-0"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-2xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0"
               title={`Parameter sedang diatur oleh ${lockedBy.userName} (${roleLabel})`}
             >
               <Lock className="w-2.5 h-2.5 shrink-0" />
-              <span className="truncate max-w-[96px]">
+              <span className="truncate max-w-[90px]">
                 {lockedBy.userName} · {roleLabel}
               </span>
             </span>
           )}
         </div>
 
-        {/* Inline Editable Numeric Badge + Unit + Reset */}
+        {/* Inline Editable Numeric Chip + Unit + Reset */}
         <div className="flex items-center gap-1 shrink-0">
-          <div
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-xs font-bold tabular-nums focus-within:ring-2 focus-within:ring-sky-400 ${palette.badge}`}
-          >
+          <div className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/80 text-[var(--comfort-text)] font-mono text-xs font-bold tabular-nums focus-within:border-[var(--comfort-accent)] focus-within:bg-[var(--comfort-surface)] transition-colors">
             <input
               type="text"
               inputMode="decimal"
@@ -244,10 +242,10 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
                   e.currentTarget.blur();
                 }
               }}
-              className="w-14 bg-transparent text-right focus:outline-none tabular-nums disabled:cursor-not-allowed"
+              className="w-12 bg-transparent text-right focus:outline-none tabular-nums disabled:cursor-not-allowed"
             />
             {unit && (
-              <span className="text-2xs opacity-80 font-semibold select-none">
+              <span className="text-2xs text-[var(--comfort-text-muted)] font-normal select-none">
                 {unit}
               </span>
             )}
@@ -264,15 +262,15 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
             }}
             aria-label={`Reset ${label} ke nilai bawaan`}
             title={`Reset ke bawaan (${resolvedDefault.toFixed(decimals)}${unit ? ` ${unit}` : ''})`}
-            className="w-6 h-6 rounded-md border border-[var(--comfort-border)] bg-[var(--comfort-bg)] flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            className="w-6 h-6 rounded-md flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
           </motion.button>
         </div>
       </div>
 
-      {/* Bottom Row: Fine Step (-) + Animated Progress Track + Range Slider + Fine Step (+) */}
-      <div className="flex items-center gap-2">
+      {/* Bottom Row: Fine Step (-) + Slim Progress Track + Range Slider + Fine Step (+) */}
+      <div className="flex items-center gap-1.5">
         <motion.button
           type="button"
           whileTap={{ scale: 0.92 }}
@@ -284,14 +282,14 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
           }}
           aria-label={`Kurangi ${label}`}
           title={`Kurangi ${step}${unit ? ` ${unit}` : ''}`}
-          className="w-7 h-7 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-bg)] flex items-center justify-center text-[var(--comfort-text)] hover:bg-slate-200/60 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          className="w-6 h-6 rounded-md bg-[var(--comfort-surface-subtle)]/80 border border-[var(--comfort-border)]/50 flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:border-[var(--comfort-accent-border)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
-          <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+          <Minus className="w-3 h-3" aria-hidden="true" />
         </motion.button>
 
-        <div className="relative flex-1 flex items-center h-6">
+        <div className="relative flex-1 flex items-center h-5">
           {/* Animated Track Background & Progress Fill */}
-          <div className="pointer-events-none absolute inset-x-0 h-2 rounded-full bg-slate-300/80 dark:bg-slate-800 overflow-hidden">
+          <div className="pointer-events-none absolute inset-x-0 h-1.5 rounded-full bg-[var(--comfort-border)]/90 overflow-hidden">
             <motion.div
               className={`h-full rounded-full ${palette.fill}`}
               animate={{ width: `${fillPercent}%` }}
@@ -331,7 +329,7 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
             }}
             onTouchStart={(e) => e.stopPropagation()}
             onChange={(e) => applyValue(Number(e.target.value))}
-            className={`relative z-10 w-full h-2 appearance-none bg-transparent touch-none cursor-pointer disabled:cursor-not-allowed rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 ${palette.sliderAccent}`}
+            className={`relative z-10 w-full h-1.5 appearance-none bg-transparent touch-none cursor-pointer disabled:cursor-not-allowed rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] focus-visible:ring-offset-1 ${palette.sliderAccent}`}
           />
         </div>
 
@@ -346,11 +344,18 @@ export const PrecisionSlider: React.FC<PrecisionSliderProps> = ({
           }}
           aria-label={`Tambah ${label}`}
           title={`Tambah ${step}${unit ? ` ${unit}` : ''}`}
-          className="w-7 h-7 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-bg)] flex items-center justify-center text-[var(--comfort-text)] hover:bg-slate-200/60 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          className="w-6 h-6 rounded-md bg-[var(--comfort-surface-subtle)]/80 border border-[var(--comfort-border)]/50 flex items-center justify-center text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:border-[var(--comfort-accent-border)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          <Plus className="w-3 h-3" aria-hidden="true" />
         </motion.button>
       </div>
+
+      {!compact && (
+        <div className="mt-1 flex items-center justify-between px-7 text-2xs font-mono text-[var(--comfort-text-muted)]/75 tabular-nums">
+          <span>{min}</span>
+          <span>{max}{unit ? ` ${unit}` : ''}</span>
+        </div>
+      )}
     </div>
   );
 };

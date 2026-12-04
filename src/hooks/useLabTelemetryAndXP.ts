@@ -47,6 +47,17 @@ export interface UseLabTelemetryAndXPOptions {
   backendSubmitQuizScore: (studentName: string, score: number, correctCount: number) => void;
 }
 
+export interface LksEvaluationSummary {
+  score: number;
+  correctCount: number;
+  totalCount: number;
+  diagnosticItems?: Array<{
+    title: string;
+    badge: string;
+    feedback: string;
+  }>;
+}
+
 export function useLabTelemetryAndXP({
   activeDomain,
   activeScienceDomain,
@@ -70,56 +81,65 @@ export function useLabTelemetryAndXP({
 }: UseLabTelemetryAndXPOptions) {
   const [lksGraded, setLksGraded] = useState<boolean>(false);
   const [latestLksScore, setLatestLksScore] = useState<number>(0);
+  const [lksEvaluationByModule, setLksEvaluationByModule] = useState<
+    Record<string, LksEvaluationSummary>
+  >({});
   const [completedChallengeIds, setCompletedChallengeIds] = useState<string[]>([]);
   const [capturedSnapshots, setCapturedSnapshots] = useState<Lab3DSnapshot[]>([]);
+
+  const latestLksEvaluation = lksEvaluationByModule[currentExperimentModule.id] ?? null;
 
   const activeTierLabel: EducationTier =
     academicLevel === 'smp' ? 'SMP' : academicLevel === 'mahasiswa' ? 'Mahasiswa' : 'SMA';
 
-  // Sync live student telemetry to room when parameters or records change
+  // Sync live student telemetry to room when parameters or records change (debounced for smooth slider drags)
   useEffect(() => {
     const activeRoomId = useCollabStore.getState().activeRoomId;
     if (!activeRoomId || userRole !== 'siswa') return;
 
-    const currentParams: Record<string, number | string | boolean> =
-      activeDomain === 'physics'
-        ? {
-            mode: physicsParams.mode,
-            mass: physicsParams.mass,
-            appliedForce: physicsParams.appliedForce,
-            inclineAngle: physicsParams.inclineAngle,
-            gravity: physicsParams.gravity,
-          }
-        : activeDomain === 'chemistry'
-        ? {
-            mode: chemistryParams.mode,
-            initialTempC: chemistryParams.initialTempC,
-            reactantConcentration: chemistryParams.reactantConcentration,
-            titrantAddedMl: chemistryParams.titrantAddedMl,
-          }
-        : activeDomain === 'biology'
-        ? {
-            moduleId: selectedBioModuleId,
-            ...biologyContext.params,
-          }
-        : {
-            mode: astronomyParams.mode,
-            semiMajorAxis: astronomyParams.customSemiMajorAxisAu,
-            starMass: astronomyParams.centralStarMassSolar,
-          };
+    const timer = window.setTimeout(() => {
+      const currentParams: Record<string, number | string | boolean> =
+        activeDomain === 'physics'
+          ? {
+              mode: physicsParams.mode,
+              mass: physicsParams.mass,
+              appliedForce: physicsParams.appliedForce,
+              inclineAngle: physicsParams.inclineAngle,
+              gravity: physicsParams.gravity,
+            }
+          : activeDomain === 'chemistry'
+          ? {
+              mode: chemistryParams.mode,
+              initialTempC: chemistryParams.initialTempC,
+              reactantConcentration: chemistryParams.reactantConcentration,
+              titrantAddedMl: chemistryParams.titrantAddedMl,
+            }
+          : activeDomain === 'biology'
+          ? {
+              moduleId: selectedBioModuleId,
+              ...biologyContext.params,
+            }
+          : {
+              mode: astronomyParams.mode,
+              semiMajorAxis: astronomyParams.customSemiMajorAxisAu,
+              starMass: astronomyParams.centralStarMassSolar,
+            };
 
-    syncStudentTelemetry({
-      domain: activeDomain,
-      topic: currentExperimentModule.title,
-      moduleId: currentExperimentModule.id,
-      moduleTitle: currentExperimentModule.title,
-      trialsCount: records.length,
-      recordsCount: records.length,
-      currentParameters: currentParams,
-      rSquared: records.length >= 2 ? 0.985 : 0,
-      currentActivity: records.length >= 3 ? 'Selesai' : 'Aktif',
-      status: records.length >= 3 ? 'Selesai' : 'Aktif',
-    });
+      syncStudentTelemetry({
+        domain: activeDomain,
+        topic: currentExperimentModule.title,
+        moduleId: currentExperimentModule.id,
+        moduleTitle: currentExperimentModule.title,
+        trialsCount: records.length,
+        recordsCount: records.length,
+        currentParameters: currentParams,
+        rSquared: records.length >= 2 ? 0.985 : 0,
+        currentActivity: records.length >= 3 ? 'Selesai' : 'Aktif',
+        status: records.length >= 3 ? 'Selesai' : 'Aktif',
+      });
+    }, 160);
+
+    return () => window.clearTimeout(timer);
   }, [
     activeDomain,
     currentExperimentModule,
@@ -142,28 +162,32 @@ export function useLabTelemetryAndXP({
     syncStudentTelemetry,
   ]);
 
-  // Record slider parameter changes into chronological replay buffer
+  // Record slider parameter changes into chronological replay buffer (debounced to prevent drag stutter)
   useEffect(() => {
     if (userRole !== 'siswa' || isLobbyMode) return;
-    if (activeDomain === 'physics') {
-      recordTelemetryInteraction('appliedForce', physicsParams.appliedForce, workflowStep, {
-        domain: 'Fisika',
-        eventType: 'slider',
-        note: `Mengubah gaya F = ${physicsParams.appliedForce} N (θ = ${physicsParams.inclineAngle}°)`,
-      });
-    } else if (activeDomain === 'chemistry') {
-      recordTelemetryInteraction('titrantAddedMl', chemistryParams.titrantAddedMl, workflowStep, {
-        domain: 'Kimia',
-        eventType: 'titration',
-        note: `Meneteskan larutan titran (${chemistryParams.titrantAddedMl} mL, T = ${chemistryParams.initialTempC}°C)`,
-      });
-    } else if (activeDomain === 'astronomy') {
-      recordTelemetryInteraction('semiMajorAxisAu', astronomyParams.customSemiMajorAxisAu, workflowStep, {
-        domain: 'Astronomi',
-        eventType: 'slider',
-        note: `Mengubah sumbu semi-mayor orbit (${astronomyParams.customSemiMajorAxisAu} AU)`,
-      });
-    }
+    const timer = window.setTimeout(() => {
+      if (activeDomain === 'physics') {
+        recordTelemetryInteraction('appliedForce', physicsParams.appliedForce, workflowStep, {
+          domain: 'Fisika',
+          eventType: 'slider',
+          note: `Mengubah gaya F = ${physicsParams.appliedForce} N (θ = ${physicsParams.inclineAngle}°)`,
+        });
+      } else if (activeDomain === 'chemistry') {
+        recordTelemetryInteraction('titrantAddedMl', chemistryParams.titrantAddedMl, workflowStep, {
+          domain: 'Kimia',
+          eventType: 'titration',
+          note: `Meneteskan larutan titran (${chemistryParams.titrantAddedMl} mL, T = ${chemistryParams.initialTempC}°C)`,
+        });
+      } else if (activeDomain === 'astronomy') {
+        recordTelemetryInteraction('semiMajorAxisAu', astronomyParams.customSemiMajorAxisAu, workflowStep, {
+          domain: 'Astronomi',
+          eventType: 'slider',
+          note: `Mengubah sumbu semi-mayor orbit (${astronomyParams.customSemiMajorAxisAu} AU)`,
+        });
+      }
+    }, 180);
+
+    return () => window.clearTimeout(timer);
   }, [
     userRole,
     isLobbyMode,
@@ -176,17 +200,21 @@ export function useLabTelemetryAndXP({
     astronomyParams.customSemiMajorAxisAu,
   ]);
 
-  // Sync live telemetry context to Full-Duplex Voice Mentor
+  // Sync live telemetry context to Full-Duplex Voice Mentor (debounced for 60 FPS slider scrubbing)
   useEffect(() => {
-    aiVoiceAssistant.updateLiveLabContext({
-      domain: activeScienceDomain,
-      academicLevel,
-      physicsParams,
-      chemistryParams,
-      astronomyParams,
-      biologyContext,
-      records,
-    });
+    const timer = window.setTimeout(() => {
+      aiVoiceAssistant.updateLiveLabContext({
+        domain: activeScienceDomain,
+        academicLevel,
+        physicsParams,
+        chemistryParams,
+        astronomyParams,
+        biologyContext,
+        records,
+      });
+    }, 220);
+
+    return () => window.clearTimeout(timer);
   }, [
     activeScienceDomain,
     academicLevel,
@@ -275,12 +303,27 @@ export function useLabTelemetryAndXP({
   );
 
   const submitQuizScore = useCallback(
-    (studentName: string, score: number, correctCount: number) => {
+    (
+      studentName: string,
+      score: number,
+      correctCount: number,
+      totalCount?: number,
+      diagnosticItems?: Array<{ title: string; badge: string; feedback: string }>
+    ) => {
       setLatestLksScore(score);
       setLksGraded(true);
+      setLksEvaluationByModule((prev) => ({
+        ...prev,
+        [currentExperimentModule.id]: {
+          score,
+          correctCount,
+          totalCount: totalCount && totalCount > 0 ? totalCount : Math.max(correctCount, 4),
+          diagnosticItems,
+        },
+      }));
       backendSubmitQuizScore(studentName, score, correctCount);
     },
-    [backendSubmitQuizScore]
+    [backendSubmitQuizScore, currentExperimentModule.id]
   );
 
   const reportData = useMemo(() => {
@@ -325,6 +368,7 @@ export function useLabTelemetryAndXP({
     setLksGraded,
     latestLksScore,
     setLatestLksScore,
+    latestLksEvaluation,
     completedChallengeIds,
     setCompletedChallengeIds,
     capturedSnapshots,

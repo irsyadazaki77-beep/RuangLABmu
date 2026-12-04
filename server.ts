@@ -24,6 +24,7 @@ import { createHealthRouter } from './server/routes/healthRoutes';
 import {
   buildContentSecurityPolicyDirectives,
   buildFrameAncestorsList,
+  shouldRejectDisallowedOriginRequest,
   shouldRelaxHeadersForEmbeddedPreview,
 } from './server/utils/securityHeaders';
 import {
@@ -189,9 +190,17 @@ export function createGracefulShutdownHandler(deps: {
   wss: WebSocketServer;
   state: LabServerState;
   setShuttingDown?: (shuttingDown: boolean) => void;
+  onBeforeClose?: () => Promise<void> | void;
   exitFn?: (code: number) => void;
 }): (signal: string) => Promise<void> {
-  const { server, wss, state, setShuttingDown, exitFn = (code) => process.exit(code) } = deps;
+  const {
+    server,
+    wss,
+    state,
+    setShuttingDown,
+    onBeforeClose,
+    exitFn = (code) => process.exit(code),
+  } = deps;
   let inFlightPromise: Promise<void> | null = null;
 
   return (signal: string) => {
@@ -203,7 +212,10 @@ export function createGracefulShutdownHandler(deps: {
     logger.info('Graceful shutdown initiated', { signal });
 
     inFlightPromise = new Promise<void>((resolve) => {
+      let finalized = false;
       const forceExitTimer = setTimeout(() => {
+        if (finalized) return;
+        finalized = true;
         logger.warn('Forced shutdown timeout reached; flushing SQLite WAL before exit', {
           signal,
         });
@@ -228,6 +240,8 @@ export function createGracefulShutdownHandler(deps: {
       }
 
       const finalize = () => {
+        if (finalized) return;
+        finalized = true;
         clearTimeout(forceExitTimer);
         state.database.checkpointWalTruncate();
         state.dispose();
@@ -239,14 +253,26 @@ export function createGracefulShutdownHandler(deps: {
         resolve();
       };
 
-      try {
-        wss.close(() => {
-          server.close(() => {
-            finalize();
+      const closeServers = () => {
+        try {
+          wss.close(() => {
+            server.close(() => {
+              finalize();
+            });
+            server.closeIdleConnections?.();
+            server.closeAllConnections?.();
           });
-        });
-      } catch {
-        finalize();
+        } catch {
+          finalize();
+        }
+      };
+
+      if (onBeforeClose) {
+        Promise.resolve(onBeforeClose())
+          .catch(() => {})
+          .finally(closeServers);
+      } else {
+        closeServers();
       }
     });
 
@@ -320,8 +346,12 @@ async function startServer() {
 
     if (origin) {
       if (!isOriginAllowed(origin, allowedOrigins, isProduction, isPortableBinary)) {
-        if (req.method === 'OPTIONS') {
-          res.status(403).json({ error: 'Origin tidak diizinkan oleh kebijakan CORS.' });
+        if (shouldRejectDisallowedOriginRequest(req.method, req.path || req.url)) {
+          res.status(403).json({
+            error: 'FORBIDDEN_ORIGIN',
+            code: 'CORS_ORIGIN_DENIED',
+            message: 'Origin tidak diizinkan oleh kebijakan keamanan CORS.',
+          });
           return;
         }
         next();
@@ -329,7 +359,10 @@ async function startServer() {
       }
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Request-Id, X-Session-Token');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Request-Id, X-Session-Token, Idempotency-Key'
+      );
       res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
 
@@ -480,12 +513,19 @@ async function startServer() {
     }
   );
 
+  let viteServerRef: { close: () => Promise<void> } | null = null;
+
   const shutdownHandler = createGracefulShutdownHandler({
     server,
     wss,
     state,
     setShuttingDown: (val) => {
       shuttingDown = val;
+    },
+    onBeforeClose: async () => {
+      if (viteServerRef) {
+        await viteServerRef.close();
+      }
     },
   });
 
@@ -498,6 +538,15 @@ async function startServer() {
 
   const useStaticDist =
     process.env.NODE_ENV === 'production' || isPortableBinary;
+  const isManagedProxyPreview =
+    !isPortableBinary && Boolean(process.env.DEFAULT_APP_PORT && process.env.NGINX_PORT);
+  const disableViteHmr =
+    process.env.DISABLE_HMR === 'true' || isManagedProxyPreview;
+  const maxPortFallbackAttempts = isManagedProxyPreview ? 0 : 10;
+  const portRetryOptions = {
+    retryPreferredAttempts: isManagedProxyPreview ? 12 : 3,
+    retryDelayMs: 250,
+  };
 
   if (!useStaticDist) {
     let viteMiddlewares: express.RequestHandler | null = null;
@@ -507,14 +556,16 @@ async function startServer() {
       const vite = await createViteServer({
         server: {
           middlewareMode: true,
-          ...(process.env.DISABLE_HMR === 'true'
-            ? { hmr: false, ws: false }
-            : { ws: { server } }),
+          ...(disableViteHmr
+            ? { hmr: false, ws: false, watch: null }
+            : { hmr: { server }, ws: { server } }),
         },
         appType: 'spa',
       });
+      viteServerRef = vite;
       viteMiddlewares = vite.middlewares;
     })();
+    viteReadyPromise.catch(() => {});
 
     app.use(async (req, res, next) => {
       try {
@@ -532,7 +583,13 @@ async function startServer() {
     });
 
     try {
-      activePort = await listenWithPortFallback(server, preferredPort, '0.0.0.0');
+      activePort = await listenWithPortFallback(
+        server,
+        preferredPort,
+        '0.0.0.0',
+        maxPortFallbackAttempts,
+        portRetryOptions
+      );
       await viteReadyPromise;
       await printStartupDiagnostics(activePort);
     } catch (err) {
@@ -547,7 +604,13 @@ async function startServer() {
     });
 
     try {
-      activePort = await listenWithPortFallback(server, preferredPort, '0.0.0.0');
+      activePort = await listenWithPortFallback(
+        server,
+        preferredPort,
+        '0.0.0.0',
+        maxPortFallbackAttempts,
+        portRetryOptions
+      );
       await printStartupDiagnostics(activePort);
     } catch (err) {
       logger.error('Failed to start RuangLABmu production server', { error: err });

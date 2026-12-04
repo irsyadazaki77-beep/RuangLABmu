@@ -113,6 +113,24 @@ const PARAM_HUMAN_LABELS: Record<string, { label: string; unit: string }> = {
   binaryMass2Solar: { label: 'Massa Bintang M₂', unit: 'M☉' },
   binarySeparationAu: { label: 'Separasi Orbit a', unit: 'AU' },
   binaryInclinationDeg: { label: 'Inklinasi Orbit i', unit: '°' },
+  fluidDensity: { label: 'Massa Jenis Fluida ρf', unit: 'kg/m³' },
+  objectDensity: { label: 'Massa Jenis Benda ρb', unit: 'kg/m³' },
+  objectVolumeL: { label: 'Volume Benda V', unit: 'L' },
+  bufferAcidConcM: { label: 'Asam Lemah [HA]', unit: 'M' },
+  bufferSaltConcM: { label: 'Basa Konjugasi [A⁻]', unit: 'M' },
+  addedStrongAcidMm: { label: 'Tambahan Asam/Basa Kuat', unit: 'mM' },
+  antibioticDoseUg: { label: 'Dosis Antibiotik', unit: 'µg' },
+  incubationTempC: { label: 'Suhu Inkubasi T', unit: '°C' },
+  incubationHours: { label: 'Durasi Inkubasi t', unit: 'jam' },
+  bacterialResistanceFactor: { label: 'Faktor Resistensi', unit: '×' },
+  lensMass12Solar: { label: 'Massa Galaksi Lensa M', unit: '×10¹² M☉' },
+  sourceAlignmentArcsec: { label: 'Offset Sumber β', unit: '″' },
+  lensDistanceGpc: { label: 'Jarak Lensa Dₗ', unit: 'Gpc' },
+  sourceDistanceGpc: { label: 'Jarak Sumber Dₛ', unit: 'Gpc' },
+  silicaContentPct: { label: 'Kadar Silika SiO₂', unit: '%' },
+  volatileGasPct: { label: 'Kadar Gas H₂O', unit: '%' },
+  deepOceanDepthM: { label: 'Kedalaman Laut Dalam h₀', unit: 'm' },
+  coastalDepthM: { label: 'Kedalaman Pantai hₛ', unit: 'm' },
 };
 
 /**
@@ -413,6 +431,33 @@ export function getPhysicsPresetsForMode(
           patch: { coilTurnsN: 320, magneticFieldTesla: 1.1, magnetOscillationHz: 2.6, coilAreaCm2: 36, loadResistanceOhm: 8 },
         },
       ];
+    case 'archimedes-buoyancy':
+      return [
+        {
+          id: 'arch-wood-water',
+          label: 'Kayu Mengapung (Air Tawar)',
+          summary: 'ρb=650, ρf=1000 kg/m³ · 65% tercelup',
+          category: 'standard',
+          phenomenonNote: 'Karena ρb < ρf, silinder mengapung stabil dengan fraksi tercelup tepat 65%.',
+          patch: { fluidDensity: 1000, objectDensity: 650, objectVolumeL: 1.2, gravity: 9.81 },
+        },
+        {
+          id: 'arch-neutral-sea',
+          label: 'Melayang Netral (Air Laut)',
+          summary: 'ρb=1025, ρf=1025 kg/m³ · Berat semu 0 N',
+          category: 'standard',
+          phenomenonNote: 'Kesetimbangan melayang (seperti kapal selam) tercapai ketika ρb = ρf.',
+          patch: { fluidDensity: 1025, objectDensity: 1025, objectVolumeL: 1.2, gravity: 9.81 },
+        },
+        {
+          id: 'arch-steel-glycerin',
+          label: 'Logam Tenggelam di Gliserin',
+          summary: 'ρb=2700, ρf=1260 kg/m³ · Gaya apung besar',
+          category: 'extreme',
+          phenomenonNote: 'Fenomena Ekstrem: Aluminium tenggelam penuh 100%, namun berat semunya terpangkas tajam oleh gliserin padat.',
+          patch: { fluidDensity: 1260, objectDensity: 2700, objectVolumeL: 1.5, gravity: 9.81 },
+        },
+      ];
     default:
       return [
         {
@@ -580,6 +625,33 @@ export function getChemistryPresetsForMode(
           category: 'extreme',
           phenomenonNote: 'Fenomena Ekstrem: Arus listrik besar mempercepat laju reduksi kation & pelepasan gelembung O₂ secara dramatis.',
           patch: { electrolysisElectrolyteId: 'cuso4', electrolysisMolarMass: 63.55, electrolysisValenceN: 2, electrolysisCurrentA: 6.5, electrolysisTimeMin: 60 },
+        },
+      ];
+    case 'buffer-henderson':
+      return [
+        {
+          id: 'buf-acetate-std',
+          label: 'Buffer Asetat Seimbang (pH 4,76)',
+          summary: '[HA]=[A⁻]=0,20 M, +10 mM HCl',
+          category: 'standard',
+          phenomenonNote: 'Kapasitas penyangga optimal pada pH = pKₐ; ΔpH hanya ~0,04 dibanding air murni anjlok 5 unit!',
+          patch: { bufferSystemId: 'acetate', bufferPka: 4.76, bufferAcidConcM: 0.2, bufferSaltConcM: 0.2, addedStrongAcidMm: 10 },
+        },
+        {
+          id: 'buf-blood-carbonate',
+          label: 'Penyangga Darah (pH 7,40)',
+          summary: 'H₂CO₃/HCO₃⁻, rasio basa tinggi',
+          category: 'standard',
+          phenomenonNote: 'Menirukan homeostasis penyangga karbonat plasma darah manusia terhadap lonjakan asam laktat.',
+          patch: { bufferSystemId: 'carbonate', bufferPka: 6.35, bufferAcidConcM: 0.05, bufferSaltConcM: 0.55, addedStrongAcidMm: 15 },
+        },
+        {
+          id: 'buf-breakdown-extreme',
+          label: 'Uji Ambang Runtuh Buffer (Breakdown)',
+          summary: '[A⁻]=0,08 M + 120 mM HCl berlebih',
+          category: 'extreme',
+          phenomenonNote: 'Fenomena Ekstrem: Seluruh cadangan basa konjugasi A⁻ habis bereaksi sehingga pH langsung jatuh curam!',
+          patch: { bufferSystemId: 'acetate', bufferPka: 4.76, bufferAcidConcM: 0.1, bufferSaltConcM: 0.08, addedStrongAcidMm: 120 },
         },
       ];
     default:
@@ -805,6 +877,33 @@ export function getAstronomyPresetsForMode(
           patch: { binaryMass1Solar: 5.5, binaryMass2Solar: 3.2, binarySeparationAu: 0.18, binaryInclinationDeg: 90 },
         },
       ];
+    case 'gravitational-lensing':
+      return [
+        {
+          id: 'lens-einstein-ring',
+          label: 'Cincin Einstein Sempurna (β = 0″)',
+          summary: 'M=1.5×10¹² M☉, segaris presisi',
+          category: 'extreme',
+          phenomenonNote: 'Fenomena Ekstrem: Sumber tepat di belakang galaksi lensa meleburkan bayangan menjadi cincin bercahaya 360°!',
+          patch: { lensMass12Solar: 1.5, sourceAlignmentArcsec: 0.0, lensDistanceGpc: 1.0, sourceDistanceGpc: 2.2 },
+        },
+        {
+          id: 'lens-twin-arcs',
+          label: 'Busur Kembar Asimetris (β = 0.45″)',
+          summary: 'M=1.8×10¹² M☉, dua busur terang',
+          category: 'standard',
+          phenomenonNote: 'Offset sedang membelah bayangan kuasar menjadi busur utama terang dan bayangan sekunder lebih redup.',
+          patch: { lensMass12Solar: 1.8, sourceAlignmentArcsec: 0.45, lensDistanceGpc: 0.9, sourceDistanceGpc: 2.4 },
+        },
+        {
+          id: 'lens-cluster-giant',
+          label: 'Gugus Galaksi Raksasa (M = 5×10¹² M☉)',
+          summary: 'θₑ raksasa > 4″ · Pembesaran tinggi',
+          category: 'extreme',
+          phenomenonNote: 'Fenomena Ekstrem: Sumur gravitasi gugus galaksi masif melengkungkan ruang-waktu hingga radius sudut sangat lebar.',
+          patch: { lensMass12Solar: 5.0, sourceAlignmentArcsec: 0.2, lensDistanceGpc: 0.8, sourceDistanceGpc: 2.6 },
+        },
+      ];
   }
 }
 
@@ -836,6 +935,35 @@ export function getBiologyPresetsForModule(
         category: 'extreme',
         phenomenonNote: 'Fenomena Ekstrem: Pori gel agarosa rapat menahan fragmen besar, sedangkan pita pendek 300 bp bermigrasi cepat.',
         patch: { pcrCycles: 32, annealingTempC: 58, agaroseConcPct: 2.0, electrophoresisVoltageV: 150, dnaFragmentBp: 300 },
+      },
+    ];
+  }
+
+  if (mod.id === 'microbiology-antibiotic') {
+    return [
+      {
+        id: 'micro-control-no-ab',
+        label: 'Kontrol Tanpa Antibiotik (0 µg)',
+        summary: 'T=37°C, 16 jam, zona hambat 6 mm',
+        category: 'standard',
+        phenomenonNote: 'Koloni bakteri tumbuh rapat memenuhi seluruh cawan agar tanpa zona bening di sekeliling cakram kontrol.',
+        patch: { antibioticDoseUg: 0, incubationTempC: 37, incubationHours: 16, bacterialResistanceFactor: 1.0 },
+      },
+      {
+        id: 'micro-sensitive-std',
+        label: 'Galur Sensitif CLSI (30 µg)',
+        summary: 'D > 22 mm, inhibisi tinggi',
+        category: 'standard',
+        phenomenonNote: 'Difusi antibiotik membentuk lingkaran bening lebar yang membuktikan bakteri peka terhadap obat.',
+        patch: { antibioticDoseUg: 30, incubationTempC: 37, incubationHours: 18, bacterialResistanceFactor: 1.0 },
+      },
+      {
+        id: 'micro-superbug-amr',
+        label: 'Galur Resisten Superbug (3.5×)',
+        summary: 'Dosis 30 µg tetapi zona hambat menyusut',
+        category: 'extreme',
+        phenomenonNote: 'Fenomena Ekstrem: Nilai MIC melonjak akibat mutasi resistensi sehingga koloni tetap tumbuh dekat cakram antibiotik!',
+        patch: { antibioticDoseUg: 30, incubationTempC: 37, incubationHours: 18, bacterialResistanceFactor: 3.5 },
       },
     ];
   }
@@ -975,6 +1103,64 @@ export function getEarthPresetsForMode(
     ];
   }
 
+  if (moduleId === 'earth-plate-volcano') {
+    return [
+      {
+        id: 'volc-hawaii-effusive',
+        label: 'Erupsi Efusif Basaltik (VEI 1)',
+        summary: 'SiO₂=50%, Gas=1.0% · Lava encer',
+        category: 'standard',
+        phenomenonNote: 'Magma rendah silika mengalir tenang membentuk aliran lava tanpa ledakan kolom abu tinggi.',
+        patch: { subductionAngleDeg: 30, plateVelocityCmYr: 4.5, silicaContentPct: 50, volatileGasPct: 1.0 },
+      },
+      {
+        id: 'volc-merapi-andesite',
+        label: 'Busur Subduksi Jawa (Andesit)',
+        summary: 'SiO₂=62%, Gas=3.5%, θ=45°',
+        category: 'standard',
+        phenomenonNote: 'Karakteristik gunung api Cincin Api Indonesia dengan magma kental dan letusan eksplosif menengah.',
+        patch: { subductionAngleDeg: 45, plateVelocityCmYr: 7.0, silicaContentPct: 62, volatileGasPct: 3.5 },
+      },
+      {
+        id: 'volc-plinian-extreme',
+        label: 'Erupsi Plinian Riolitik (VEI 6)',
+        summary: 'SiO₂=72%, Gas=6.0% · Kolom Stratosfer',
+        category: 'extreme',
+        phenomenonNote: 'Fenomena Ekstrem: Viskositas magma sangat tinggi memerangkap tekanan gas hingga melontarkan kolom abu >25 km!',
+        patch: { subductionAngleDeg: 55, plateVelocityCmYr: 9.5, silicaContentPct: 72, volatileGasPct: 6.0 },
+      },
+    ];
+  }
+
+  if (moduleId === 'earth-tsunami-shoaling') {
+    return [
+      {
+        id: 'tsu-moderate',
+        label: 'Tsunami Sedang (H₀ = 0.8 m)',
+        summary: 'h₀=3500 m → hₛ=20 m · Hₛ ≈ 2.9 m',
+        category: 'standard',
+        phenomenonNote: 'Amplifikasi moderat Hukum Green saat gelombang memasuki landas kontinen landai.',
+        patch: { deepOceanDepthM: 3500, initialAmplitudeM: 0.8, coastalDepthM: 20, wavePeriodMin: 18 },
+      },
+      {
+        id: 'tsu-megathrust',
+        label: 'Megathrust Samudra Hindia',
+        summary: 'h₀=4500 m, H₀=1.5 m → hₛ=10 m',
+        category: 'standard',
+        phenomenonNote: 'Kecepatan laut dalam ~756 km/jam melambat drastis di pantai hingga gelombang menjulang >6 m.',
+        patch: { deepOceanDepthM: 4500, initialAmplitudeM: 1.5, coastalDepthM: 10, wavePeriodMin: 20 },
+      },
+      {
+        id: 'tsu-extreme-shoal',
+        label: 'Pendangkalan Ekstrem Teluk (hₛ = 4 m)',
+        summary: 'h₀=5500 m, H₀=2.2 m → Pantai Dangkal',
+        category: 'extreme',
+        phenomenonNote: 'Fenomena Ekstrem: Rasio kedalaman >1300× memampatkan panjang gelombang dan mendorong tinggi gelombang >13 m!',
+        patch: { deepOceanDepthM: 5500, initialAmplitudeM: 2.2, coastalDepthM: 4, wavePeriodMin: 15 },
+      },
+    ];
+  }
+
   return [
     {
       id: 'earth-decay-half1',
@@ -1028,6 +1214,7 @@ export function generateAutoSweepSeries(
     'orbital-gravity': { key: 'separationDistance', label: 'Jarak Pisah r', unit: 'm', min: 3, max: 15, dec: 1 },
     'standing-wave-melde': { key: 'mass', label: 'Massa Beban m', unit: 'kg', min: 1.0, max: 7.0, dec: 1 },
     'faraday-induction': { key: 'coilTurnsN', label: 'Jumlah Lilitan N', unit: 'lilitan', min: 40, max: 360, dec: 0 },
+    'archimedes-buoyancy': { key: 'fluidDensity', label: 'Massa Jenis Fluida ρf', unit: 'kg/m³', min: 750, max: 1350, dec: 0 },
   };
 
   const chemistryMap: Record<string, { key: string; label: string; unit: string; min: number; max: number; dec: number }> = {
@@ -1039,6 +1226,7 @@ export function generateAutoSweepSeries(
     'spectrophotometry-beer': { key: 'spectroConcMm', label: 'Konsentrasi Sampel', unit: 'mM', min: 0.04, max: 0.24, dec: 2 },
     'chemical-equilibrium-lechatelier': { key: 'equilibriumTempC', label: 'Suhu Reaktor T', unit: '°C', min: 10, max: 90, dec: 0 },
     'electrolysis-faraday': { key: 'electrolysisCurrentA', label: 'Kuat Arus DC I', unit: 'A', min: 1.0, max: 7.0, dec: 1 },
+    'buffer-henderson': { key: 'addedStrongAcidMm', label: 'Asam/Basa Kuat', unit: 'mM', min: -80, max: 80, dec: 0 },
   };
 
   const astronomyMap: Record<string, { key: string; label: string; unit: string; min: number; max: number; dec: number }> = {
@@ -1049,6 +1237,7 @@ export function generateAutoSweepSeries(
     'hubble-expansion': { key: 'galaxyDistanceMpc', label: 'Jarak Galaksi d', unit: 'Mpc', min: 50, max: 450, dec: 0 },
     'planetary-atmosphere-greenhouse': { key: 'greenhouseGasPpm', label: 'Konsentrasi CO₂', unit: 'ppm', min: 200, max: 1800, dec: 0 },
     'doppler-redshift-binary': { key: 'binaryInclinationDeg', label: 'Inklinasi Orbit i', unit: '°', min: 15, max: 90, dec: 0 },
+    'gravitational-lensing': { key: 'lensMass12Solar', label: 'Massa Lensa M', unit: '×10¹² M☉', min: 0.5, max: 5.5, dec: 2 },
   };
 
   const earthMap: Record<string, { key: string; label: string; unit: string; min: number; max: number; dec: number }> = {
@@ -1056,6 +1245,8 @@ export function generateAutoSweepSeries(
     'earth-greenhouse-radiation': { key: 'co2Concentration', label: 'Konsentrasi CO₂', unit: 'ppm', min: 220, max: 940, dec: 0 },
     'earth-hydrology-darcy': { key: 'hydraulicHeadDiff', label: 'Beda Tinggi Δh', unit: 'm', min: 4, max: 28, dec: 0 },
     'earth-radioactive-decay': { key: 'elapsedTime', label: 'Waktu Peluruhan t', unit: 'kyr', min: 0, max: 24, dec: 1 },
+    'earth-plate-volcano': { key: 'silicaContentPct', label: 'Kadar Silika SiO₂', unit: '%', min: 50, max: 72, dec: 0 },
+    'earth-tsunami-shoaling': { key: 'coastalDepthM', label: 'Kedalaman Pantai hₛ', unit: 'm', min: 6, max: 54, dec: 0 },
   };
 
   let spec: { key: string; label: string; unit: string; min: number; max: number; dec: number } | undefined;

@@ -551,6 +551,107 @@ export const ASTRONOMY_MODULES: ExperimentModule[] = [
       };
     },
   },
+
+  {
+    id: 'gravitational-lensing',
+    title: 'Lensa Gravitasi Einstein & Cincin Relativitas Umum',
+    domain: 'astronomi',
+    subCategory: 'Relativitas Umum & Kosmologi',
+    chapterNumber: 8,
+    chapterTitle: 'Astrofisika Observasional & Kosmologi Modern',
+    competencyLevel: 'Olimpiade',
+    supportedTiers: ['SMA', 'Mahasiswa'],
+    difficulty: 3,
+    estimatedMinutes: 30,
+    objectives: {
+      SMP: [
+        'Mengamati bagaimana gravitasi galaksi bermassa superbesar mampu membelokkan lintasan cahaya kuasar di belakangnya seperti lensa kaca raksasa.',
+      ],
+      SMA: [
+        'Menghitung radius sudut Cincin Einstein θₑ berdasarkan massa galaksi lensa M dan jarak kosmologis Dₗ serta Dₛ.',
+        'Menyelidiki transformasi cincin cahaya simetris menjadi busur ganda asimetris saat kesejajaran sumber β bergeser.',
+      ],
+      Mahasiswa: [
+        'Mengevaluasi faktor magnifikasi fotometrik μ = (u² + 2) / [u√(u² + 4)] sebagai fungsi parameter dampak ternormalisasi u = β / θₑ.',
+        'Menentukan massa total galaksi (termasuk halo materi gelap) dan radius Schwarzschild ekuivalen dari separasi bayangan Δθ = √(β² + 4θₑ²).',
+      ],
+    },
+    theorySummary:
+      'Teori Relativitas Umum Einstein memprediksi bahwa massa besar melengkungkan ruang-waktu sehingga berkas cahaya dari kuasar latar belakang dibelokkan saat melintasi galaksi lensa di depannya. Bila sumber, lensa, dan pengamat berada dalam satu garis lurus sempurna (β → 0), bayangan cahaya membentuk lingkaran terang simetris bernama Cincin Einstein berjari-jari sudut θₑ = √[(4GM/c²)·(Dₗₛ/(Dₗ·Dₛ))]. Ketika sumber bergeser sejauh β, cincin pecah menjadi dua busur melengkung dengan magnifikasi total μ = (u² + 2)/[u√(u² + 4)].',
+    keyEquations: [
+      '\\theta_E = \\sqrt{\\frac{4GM}{c^2} \\cdot \\frac{D_{LS}}{D_L D_S}}',
+      '\\mu = \\frac{u^2 + 2}{u\\sqrt{u^2 + 4}}, \\qquad u = \\frac{\\beta}{\\theta_E}',
+      '\\Delta\\theta = \\sqrt{\\beta^2 + 4\\theta_E^2}',
+    ],
+    apparatusList: [
+      'Simulasi Kelengkungan Ruang-Waktu 3D & Galaksi Lensa Elips Supermasif',
+      'Pelacak Berkas Foton Geodesik 3D dari Kuasar Latar Belakang ke Pengamat',
+      'Detektor Citra Teleskop Luar Angkasa (Cincin Einstein & Busur Ganda)',
+    ],
+    safetyNotes: [
+      'Pastikan jarak sumber kuasar Dₛ selalu lebih besar daripada jarak galaksi lensa Dₗ agar cahaya melewati medan gravitasi lensa.',
+    ],
+    parameters: [
+      { key: 'lensMass12Solar', label: 'Massa Galaksi Lensa (M)', unit: '×10¹² M☉', min: 0.5, max: 50, step: 0.5, defaultValue: 8.0, variableRole: 'bebas' },
+      { key: 'sourceAlignmentArcsec', label: 'Pergeseran Sumber (β)', unit: '″', min: 0.05, max: 3.0, step: 0.05, defaultValue: 0.25, variableRole: 'bebas' },
+      { key: 'lensDistanceGpc', label: 'Jarak Galaksi Lensa (Dₗ)', unit: 'Gpc', min: 0.2, max: 3.0, step: 0.1, defaultValue: 1.0, variableRole: 'kontrol' },
+      { key: 'sourceDistanceGpc', label: 'Jarak Kuasar Sumber (Dₛ)', unit: 'Gpc', min: 0.6, max: 6.0, step: 0.1, defaultValue: 2.5, variableRole: 'kontrol' },
+    ],
+    outputs: [
+      { key: 'einsteinRadiusArcsec', label: 'Radius Cincin Einstein (θₑ)', unit: '″', formulaLatex: '\\theta_E', precision: 3 },
+      { key: 'lensingMagnification', label: 'Magnifikasi Total (μ)', unit: '×', formulaLatex: '(u^2+2)/(u\\sqrt{u^2+4})', precision: 2 },
+      { key: 'lensingImageSeparationArcsec', label: 'Separasi Busur (Δθ)', unit: '″', formulaLatex: '\\sqrt{\\beta^2 + 4\\theta_E^2}', precision: 3 },
+      { key: 'normalizedImpactU', label: 'Parameter Dampak (u)', unit: '', formulaLatex: 'u = \\beta / \\theta_E', precision: 3 },
+    ],
+    defaultRegressionAxes: {
+      xKey: 'lensMass12Solar',
+      yKey: 'einsteinRadiusArcsec',
+      expectedSlopeMeaning: 'Pertumbuhan akar kuadrat radius Cincin Einstein θₑ terhadap massa galaksi lensa M',
+    },
+    preLabQuiz: [
+      {
+        id: 'lens-q1',
+        question: 'Apabila massa galaksi lensa M digandakan menjadi 4 kali lipat semula (jarak Dₗ dan Dₛ tetap), bagaimana perubahan radius sudut Cincin Einstein θₑ?',
+        options: [
+          'Menjadi 4 kali lipat semula',
+          'Menjadi 2 kali lipat semula karena θₑ berbanding lurus dengan √M',
+          'Tetap sama karena kecepatan cahaya c konstan',
+          'Menyusut menjadi setengahnya',
+        ],
+        correctIndex: 1,
+        explanation: 'Sesuai rumus θₑ = √[(4GM/c²)·(Dₗₛ/(DₗDₛ))], radius Cincin Einstein sebanding dengan akar kuadrat massa lensa √M, sehingga massa 4× menghasilkan θₑ sebesar 2×.',
+      },
+      {
+        id: 'lens-q2',
+        question: 'Apa yang tampak melalui teleskop ketika kuasar latar belakang bergeser semakin sejajar dengan pusat massa galaksi lensa (β mendekati nol)?',
+        options: [
+          'Cahaya kuasar meredup dan lenyap seluruhnya',
+          'Busur bayangan memanjang membentuk Cincin Einstein penuh dengan magnifikasi cahaya μ melonjak drastis',
+          'Bintang lensa berubah warna menjadi hijau',
+          'Jarak antara galaksi lensa dan Bumi memendek',
+        ],
+        correctIndex: 1,
+        explanation: 'Saat β → 0, parameter dampak u = β/θₑ mendekati nol sehingga berkas cahaya terfokus simetris dari segala arah membentuk Cincin Einstein terang bermagnifikasi sangat tinggi.',
+      },
+    ],
+    computeStep: (params) => {
+      const m12 = Math.max(0.1, params.lensMass12Solar ?? 8.0);
+      const dL = Math.max(0.1, params.lensDistanceGpc ?? 1.0);
+      const dS = Math.max(dL + 0.15, params.sourceDistanceGpc ?? 2.5);
+      const dLS = Math.max(0.05, dS - dL);
+      const beta = Math.max(0.02, params.sourceAlignmentArcsec ?? 0.25);
+      const thetaE = 2.854 * Math.sqrt((m12 * dLS) / (dL * dS));
+      const u = beta / Math.max(thetaE, 1e-4);
+      const mu = Math.min(60, (u * u + 2) / (u * Math.sqrt(u * u + 4)));
+      const sep = Math.sqrt(beta * beta + 4 * thetaE * thetaE);
+      return {
+        einsteinRadiusArcsec: Number(thetaE.toFixed(3)),
+        lensingMagnification: Number(mu.toFixed(2)),
+        lensingImageSeparationArcsec: Number(sep.toFixed(3)),
+        normalizedImpactU: Number(u.toFixed(3)),
+      };
+    },
+  },
 ];
 
 

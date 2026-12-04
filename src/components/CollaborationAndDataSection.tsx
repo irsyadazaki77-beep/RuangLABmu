@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ACCORDION_BODY_VARIANTS,
+  BANNER_SLIDE_VARIANTS,
+  CHECK_POP_VARIANTS,
+  SPRING_TACTILE,
+} from '../styles/motionPresets';
 import {
   Download,
   Trash2,
@@ -13,6 +19,9 @@ import {
   Printer,
   ArrowLeftRight,
   Camera,
+  Sparkles,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import {
   ExperimentRecord,
@@ -24,10 +33,18 @@ import { labSound } from '../utils/soundEngine';
 import {
   AcademicReportData,
   downloadAcademicReportFile,
+  exportOfficialLabReportPDF,
 } from '../utils/academicReportExporter';
+import { computeReportDataSummary } from '../utils/pdfReportEngine';
 import { computeMeasurementErrorSummary } from '../utils/uncertaintyEngine';
 import { getLabSafetyLicenseForModule } from '../services/labLicenseEngine';
+import { getStageGuidance } from '../utils/guidedFlowHelper';
 import { EducationTier, getExperimentById } from '../registry/experimentRegistry';
+import { filterRecordsForModule } from '../utils/spatialHudHelpers';
+import {
+  buildModulePresetDataset,
+  resolveModuleAxisMeta,
+} from '../utils/dynamicWorksheetEngine';
 import { AcademicReportPreviewModal } from './ui/AcademicReportPreviewModal';
 import {
   HypothesisNote,
@@ -81,6 +98,7 @@ interface CollaborationAndDataSectionProps {
   students?: StudentProgressItem[];
   moduleId?: string;
   activeTier?: EducationTier;
+  worksheetEvaluation?: AcademicReportData['worksheetScore'] | null;
 }
 
 export const CollaborationAndDataSection: React.FC<
@@ -106,6 +124,7 @@ export const CollaborationAndDataSection: React.FC<
   onReplayRecord,
   students = [],
   activeTier = 'SMA',
+  worksheetEvaluation = null,
 }) => {
   const [domainFilter, setDomainFilter] = useState<'Semua' | ScienceDomain>('Semua');
   const [newTaskTitle, setNewTaskTitle] = useState<string>('');
@@ -115,6 +134,31 @@ export const CollaborationAndDataSection: React.FC<
   const [showCompareView, setShowCompareView] = useState<boolean>(false);
   const [reportModalData, setReportModalData] =
     useState<AcademicReportData | null>(null);
+  const [studentConclusion, setStudentConclusion] = useState<string>(
+    () => hypothesisNote?.reflectionText ?? ''
+  );
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [pdfFeedback, setPdfFeedback] = useState<{
+    filename: string;
+    pageCount: number;
+    sizeKb: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (hypothesisNote?.reflectionText !== undefined) {
+      setStudentConclusion(hypothesisNote.reflectionText);
+    }
+  }, [hypothesisNote?.reflectionText]);
+
+  const handleConclusionChange = (nextVal: string) => {
+    setStudentConclusion(nextVal);
+    if (hypothesisNote && onChangeHypothesisNote) {
+      onChangeHypothesisNote({
+        ...hypothesisNote,
+        reflectionText: nextVal,
+      });
+    }
+  };
 
   const filteredRecords = records.filter((r) =>
     domainFilter === 'Semua' ? true : r.domain === domainFilter
@@ -141,16 +185,34 @@ export const CollaborationAndDataSection: React.FC<
   const buildReportData = (): AcademicReportData => {
     const activeRecs = filteredRecords.length > 0 ? filteredRecords : records;
     const firstRec = activeRecs[0];
-    const expTitle = firstRec
-      ? firstRec.experimentTitle
-      : 'Praktikum Laboratorium Terpadu';
-    const domainStr = firstRec ? firstRec.domain : 'Sains Terintegrasi';
-
-    const pts = activeRecs
-      .filter((r) => r.numericX !== undefined && r.numericY1 !== undefined)
-      .map((r, idx) => ({ x: r.numericX ?? idx + 1, y: r.numericY1 ?? 0 }));
-    const reg = pts.length >= 2 ? calculateLinearRegression(pts) : undefined;
     const resolvedModule = moduleId ? getExperimentById(moduleId) : undefined;
+    const expTitle = resolvedModule?.title || (firstRec ? firstRec.experimentTitle : 'Praktikum Laboratorium Terpadu');
+    const domainStr = resolvedModule?.domain || (firstRec ? firstRec.domain : 'Sains Terintegrasi');
+    const axisMeta = resolveModuleAxisMeta(resolvedModule);
+
+    // Scope OLS regression strictly to the active module's records (or curated module preset when < 2 distinct X points)
+    const scopedModuleRecs =
+      resolvedModule && moduleId
+        ? filterRecordsForModule(activeRecs, resolvedModule.domain, moduleId)
+        : activeRecs;
+    const scopedPoints = scopedModuleRecs
+      .filter((r) => r.numericX !== undefined && r.numericY1 !== undefined)
+      .map((r, idx) => ({
+        label: r.id || `Uji ${idx + 1}`,
+        x: r.numericX ?? idx + 1,
+        y1: r.numericY1 ?? 0,
+        y2: r.numericY2,
+      }));
+    const hasDistinctScopedX = new Set(scopedPoints.map((p) => p.x)).size >= 2;
+    const modulePreset = resolvedModule ? buildModulePresetDataset(resolvedModule, 5) : null;
+    const analysisPoints = hasDistinctScopedX
+      ? scopedPoints
+      : modulePreset
+      ? modulePreset.points.map((p) => ({ label: p.label, x: p.x, y1: p.y1, y2: p.y2 }))
+      : scopedPoints;
+
+    const pts = analysisPoints.map((p) => ({ x: p.x, y: p.y1 }));
+    const reg = pts.length >= 2 ? calculateLinearRegression(pts) : undefined;
     const simLicense = moduleId
       ? getLabSafetyLicenseForModule(moduleId)
       : null;
@@ -183,7 +245,7 @@ export const CollaborationAndDataSection: React.FC<
         : undefined;
 
     return {
-      experimentTitle: resolvedModule?.title || expTitle,
+      experimentTitle: expTitle,
       studentName: activeStudentName,
       groupId: activeGroupId,
       tier: activeTier,
@@ -199,6 +261,12 @@ export const CollaborationAndDataSection: React.FC<
       domain: domainStr,
       module: resolvedModule,
       records: activeRecs,
+      analysisPoints,
+      axisLabels: {
+        x: axisMeta.xAxisLabel,
+        y1: axisMeta.y1AxisLabel,
+        y2: axisMeta.y2AxisLabel,
+      },
       snapshots3D,
       regressionSummary: reg
         ? {
@@ -206,7 +274,7 @@ export const CollaborationAndDataSection: React.FC<
             intercept: reg.interceptC,
             rSquared: reg.rSquared,
             formula: reg.equationString,
-            modelLabel: 'Regresi Linier OLS',
+            modelLabel: 'Regresi Linier (OLS)',
             equationString: reg.equationString,
             expectedSlopeMeaning: resolvedModule?.defaultRegressionAxes?.expectedSlopeMeaning,
           }
@@ -241,7 +309,7 @@ export const CollaborationAndDataSection: React.FC<
       uncertaintySummary:
         errorStats.n > 0
           ? {
-              metricLabel: resolvedModule?.defaultRegressionAxes?.yKey || 'Metrik Utama (Y1)',
+              metricLabel: axisMeta.y1AxisLabel,
               n: errorStats.n,
               mean: errorStats.mean,
               sampleStdDev: errorStats.sampleStdDev,
@@ -254,16 +322,52 @@ export const CollaborationAndDataSection: React.FC<
               recommendedSignificantFigures: errorStats.recommendedSignificantFigures,
             }
           : undefined,
+      worksheetScore: worksheetEvaluation
+        ? {
+            score: worksheetEvaluation.score,
+            correctCount: worksheetEvaluation.correctCount,
+            totalCount: worksheetEvaluation.totalCount,
+            diagnosticItems: worksheetEvaluation.diagnosticItems,
+          }
+        : undefined,
       discussionNotes: notes.map((n) => `[${n.author}]: ${n.text}`).join('\n\n'),
       conclusionNotes:
+        studentConclusion.trim() ||
         hypothesisNote?.reflectionText?.trim() ||
-        `Praktikum kolaborasi ${activeGroupId} berhasil memverifikasi prinsip dasar sains dengan ${records.length} variasi data terukur.`,
+        '',
     };
   };
+
+  const liveStage4PdfSummary = useMemo(
+    () => computeReportDataSummary(buildReportData(), 'linear'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredRecords, records, activeStudentName, activeGroupId, activeTier, moduleId, hypothesisNote, notes, studentConclusion, snapshots3D, worksheetEvaluation]
+  );
 
   const handlePrintAcademicReport = () => {
     labSound.playClick();
     setReportModalData(buildReportData());
+  };
+
+  const handleDirectDownloadPdf = async () => {
+    if (isGeneratingPdf) return;
+    labSound.playClick(760);
+    setIsGeneratingPdf(true);
+    try {
+      const payload = buildReportData();
+      const result = await exportOfficialLabReportPDF(payload, {
+        curveModel: 'linear',
+        studentConclusion:
+          studentConclusion.trim() || liveStage4PdfSummary.autoConclusionDraft,
+      });
+      setPdfFeedback({
+        filename: result.filename,
+        pageCount: result.pageCount,
+        sizeKb: result.sizeKb,
+      });
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   const handleAddTask = (e: React.FormEvent) => {
@@ -286,43 +390,37 @@ export const CollaborationAndDataSection: React.FC<
     setNewNoteText('');
   };
 
+  const activeModuleRecordsCount = useMemo(() => {
+    const resolvedModule = moduleId ? getExperimentById(moduleId) : undefined;
+    if (resolvedModule && moduleId) {
+      return filterRecordsForModule(records, resolvedModule.domain, moduleId).length;
+    }
+    return records.length;
+  }, [records, moduleId]);
+
+  const stage4Guidance = getStageGuidance({
+    stage: 4,
+    recordsCount: activeModuleRecordsCount,
+  });
+
   return (
-    <div className="space-y-5">
-      {/* Practicum Completion Status Strip */}
-      <div
-        data-testid="stage4-completion-summary"
-        className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-2xs"
-      >
-        <span className="font-bold text-[var(--comfort-text)]">Ringkasan Ketuntasan Praktikum:</span>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
-          <span className={records.length >= 3 ? 'text-[var(--comfort-success)] font-semibold' : 'text-[var(--comfort-warning)] font-semibold'}>
-            Data Observasi: {records.length}/3 {records.length >= 3 ? '✓' : '(Disarankan ≥ 3)'}
-          </span>
-          <span className={hypothesisNote?.reflectionText?.trim() ? 'text-[var(--comfort-success)] font-semibold' : 'text-[var(--comfort-text-muted)]'}>
-            Refleksi Hipotesis: {hypothesisNote?.reflectionText?.trim() ? 'Terisi ✓' : 'Opsional'}
-          </span>
-          <span className="text-[var(--comfort-text-muted)]">
-            Tugas Kelompok: {tasks.filter((t) => t.completed).length}/{tasks.length}
-          </span>
-        </div>
-      </div>
-
-      {/* Step 4 Header & Final Export Center */}
-      <div className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <div className="text-xs font-medium text-[var(--comfort-accent)]">
-            Tahap 4 · Laporan Praktikum &amp; Kolaborasi Kelompok
+    <div className="space-y-6">
+      {/* Unified Stage 4 Editorial Header + Inline Completion Status */}
+      <header className="space-y-3.5 pb-4 border-b border-[var(--comfort-border)]">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-[var(--comfort-accent)]">
+              {stage4Guidance.title}
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--comfort-text)] tracking-tight">
+              Laporan Praktikum &amp; Diskusi Kelompok
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--comfort-text-muted)] comfort-report-prose">
+              {stage4Guidance.instruction}
+            </p>
           </div>
-          <h1 className="text-lg font-bold text-[var(--comfort-text)]">
-            Pusat Ekspor Laporan Praktikum &amp; Diskusi Kelompok
-          </h1>
-          <p className="text-[var(--comfort-text-muted)] comfort-report-prose">
-            Tinjau perbandingan percobaan, lengkapi refleksi hipotesis, lalu cetak laporan akademik A4 atau unduh data CSV.
-          </p>
-        </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {onBackToAnalysis && (
               <button
                 type="button"
@@ -330,9 +428,9 @@ export const CollaborationAndDataSection: React.FC<
                   labSound.playClick();
                   onBackToAnalysis();
                 }}
-                className="comfort-btn-secondary px-3 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[38px] text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
-                ← Grafik &amp; LKS
+                ← Hasil &amp; LKS
               </button>
             )}
             <button
@@ -341,14 +439,14 @@ export const CollaborationAndDataSection: React.FC<
                 labSound.playClick();
                 setShowCompareView((v) => !v);
               }}
-              className={`px-3 py-2 min-h-[38px] text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 showCompareView
-                  ? 'comfort-accent-soft'
-                  : 'comfort-btn-secondary'
+                  ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
               }`}
             >
               <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{showCompareView ? 'Tutup Diff' : 'Bandingkan'}</span>
+              <span>{showCompareView ? 'Tutup Perbandingan' : 'Bandingkan Data'}</span>
             </button>
             <button
               type="button"
@@ -357,19 +455,19 @@ export const CollaborationAndDataSection: React.FC<
                 downloadAcademicReportFile(buildReportData(), 'html');
               }}
               disabled={records.length === 0}
-              className="comfort-btn-secondary flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="comfort-btn-secondary flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
-              <span>.HTML</span>
+              <span>Simpan Web</span>
             </button>
             <button
               type="button"
               onClick={handleDownloadCSV}
               disabled={filteredRecords.length === 0}
-              className="comfort-btn-secondary flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+              className="comfort-btn-secondary flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
             >
               <Download className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
-              <span>CSV ({filteredRecords.length})</span>
+              <span>Unduh Tabel ({filteredRecords.length})</span>
             </button>
             {onBackToCatalog && (
               <button
@@ -378,24 +476,225 @@ export const CollaborationAndDataSection: React.FC<
                   labSound.playClick();
                   onBackToCatalog();
                 }}
-                className="comfort-btn-secondary px-3 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[38px] text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
-                Katalog
+                Pilih Topik Lain
               </button>
             )}
+            <button
+              type="button"
+              onClick={handlePrintAcademicReport}
+              disabled={records.length === 0}
+              className="comfort-btn-primary flex items-center justify-center gap-1.5 px-4 py-1.5 min-h-[38px] text-xs font-semibold disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Cetak Laporan</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Quiet Inline Completion Metrics */}
+        <div
+          data-testid="stage4-completion-summary"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs font-mono tabular-nums text-[var(--comfort-text-muted)]"
+        >
+          <span className={activeModuleRecordsCount >= 3 ? 'text-[var(--comfort-success)] font-semibold' : 'text-[var(--comfort-warning)] font-semibold'}>
+            Data Modul Ini: {activeModuleRecordsCount}/3 {activeModuleRecordsCount >= 3 ? '✓' : '(Disarankan ≥ 3)'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className={studentConclusion.trim() ? 'text-[var(--comfort-success)] font-semibold' : ''}>
+            Kesimpulan Siswa: {studentConclusion.trim() ? 'Terisi ✓' : 'Siap Otomatis'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span
+            data-testid="stage4-lks-score-status"
+            className={
+              !worksheetEvaluation
+                ? ''
+                : worksheetEvaluation.score >= 70
+                ? 'text-[var(--comfort-success)] font-semibold'
+                : 'text-[var(--comfort-warning)] font-semibold'
+            }
+          >
+            Evaluasi LKS:{' '}
+            {worksheetEvaluation
+              ? `${worksheetEvaluation.score}/100 (${worksheetEvaluation.correctCount}/${worksheetEvaluation.totalCount})${worksheetEvaluation.score >= 70 ? ' ✓' : ''}`
+              : 'Belum Dinilai'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Tugas Kelompok: {tasks.filter((t) => t.completed).length}/{tasks.length}
+          </span>
+        </div>
+      </header>
+
+      {/* Flagship Automatic PDF Practicum Report Studio Card */}
+      <section
+        data-testid="stage4-pdf-builder-card"
+        aria-label="Pembuat Laporan Praktikum PDF Otomatis"
+        className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl overflow-hidden"
+      >
+        <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--comfort-border)]">
+          <div className="space-y-1">
+            <div className="text-2xs font-mono uppercase tracking-wider font-bold text-[var(--comfort-accent)]">
+              Generator Laporan Praktikum Otomatis · jsPDF (A4)
+            </div>
+            <h2 className="text-sm sm:text-base font-bold text-[var(--comfort-text)]">
+              Ekspor PDF Lengkap: Ringkasan Data, Regresi OLS &amp; Kesimpulan Siswa
+            </h2>
+            <p className="text-xs text-[var(--comfort-text-muted)] comfort-report-prose">
+              Berkas PDF dihasilkan otomatis berisi ringkasan statistik deskriptif, grafik vektor sebaran &amp; garis regresi OLS, tabel observasi, serta kesimpulan praktikan.
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handlePrintAcademicReport}
-            disabled={records.length === 0}
-            className="comfort-btn-primary flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-bold disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
-          >
-            <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Pratinjau &amp; Cetak A4</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="stage4-preview-pdf-btn"
+              onClick={handlePrintAcademicReport}
+              disabled={records.length === 0}
+              className="comfort-btn-secondary px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+              <span>Pratinjau &amp; Kustomisasi</span>
+            </button>
+            <button
+              type="button"
+              data-testid="stage4-download-pdf-btn"
+              onClick={handleDirectDownloadPdf}
+              disabled={isGeneratingPdf || records.length === 0}
+              className="comfort-btn-primary px-4 py-2 min-h-[40px] rounded-lg text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap shadow-xs"
+            >
+              {isGeneratingPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{isGeneratingPdf ? 'Menyusun PDF...' : 'Unduh Laporan PDF'}</span>
+            </button>
+          </div>
         </div>
-      </div>
+
+        {/* Hairline 4-Column Data & OLS Regression Summary */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] border-b border-[var(--comfort-border)]">
+          <div className="px-4 py-3 space-y-0.5">
+            <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+              Ringkasan Data
+            </div>
+            <div className="font-mono text-base font-bold text-[var(--comfort-text)] tabular-nums">
+              {liveStage4PdfSummary.sampleCount} observasi
+            </div>
+            <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
+              {liveStage4PdfSummary.yStats
+                ? `Rerata Y: ${liveStage4PdfSummary.yStats.mean.toFixed(2)} (SD ${liveStage4PdfSummary.yStats.stdDev.toFixed(2)})`
+                : 'Belum ada nilai numerik'}
+            </div>
+          </div>
+
+          <div className="px-4 py-3 space-y-0.5">
+            <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+              Koefisien OLS (R²)
+            </div>
+            <div
+              className={`font-mono text-base font-bold tabular-nums ${
+                !liveStage4PdfSummary.ols.hasValidFit
+                  ? 'text-[var(--comfort-text-muted)]'
+                  : liveStage4PdfSummary.ols.rSquared >= 0.95
+                  ? 'text-[var(--comfort-success)]'
+                  : liveStage4PdfSummary.ols.rSquared >= 0.85
+                  ? 'text-[var(--comfort-accent)]'
+                  : 'text-[var(--comfort-warning)]'
+              }`}
+            >
+              {liveStage4PdfSummary.ols.hasValidFit
+                ? liveStage4PdfSummary.ols.rSquared.toFixed(4)
+                : 'N/A'}
+            </div>
+            <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
+              {liveStage4PdfSummary.ols.precisionGrade}
+            </div>
+          </div>
+
+          <div className="px-4 py-3 space-y-0.5">
+            <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+              Slope &amp; Galat RMSE
+            </div>
+            <div className="font-mono text-base font-bold text-[var(--comfort-text)] tabular-nums">
+              {liveStage4PdfSummary.ols.hasValidFit
+                ? `m = ${liveStage4PdfSummary.ols.slope.toFixed(3)}`
+                : '—'}
+            </div>
+            <div className="text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
+              RMSE: {liveStage4PdfSummary.ols.hasValidFit ? liveStage4PdfSummary.ols.rmse.toFixed(4) : '—'}
+            </div>
+          </div>
+
+          <div className="px-4 py-3 space-y-0.5">
+            <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+              Persamaan Regresi OLS
+            </div>
+            <div className="font-mono text-xs font-bold text-[var(--comfort-accent)] truncate pt-0.5">
+              {liveStage4PdfSummary.ols.equationString}
+            </div>
+            <div className="text-2xs font-mono text-[var(--comfort-text-muted)]">
+              Verifikasi: {liveStage4PdfSummary.verificationCode}
+            </div>
+          </div>
+        </div>
+
+        {/* Editable Student Conclusion Field + 1-Click Auto-Draft */}
+        <div className="p-5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="stage4-conclusion-textarea"
+              className="text-xs font-bold text-[var(--comfort-text)]"
+            >
+              Kesimpulan Siswa (Disertakan pada Bagian Kesimpulan PDF)
+            </label>
+            <button
+              type="button"
+              data-testid="stage4-auto-conclusion-btn"
+              onClick={() => {
+                labSound.playClick(640);
+                handleConclusionChange(liveStage4PdfSummary.autoConclusionDraft);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-2xs font-semibold bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border border-[var(--comfort-accent-border)] hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>Susun Kesimpulan Otomatis</span>
+            </button>
+          </div>
+          <textarea
+            id="stage4-conclusion-textarea"
+            data-testid="stage4-conclusion-textarea"
+            rows={3}
+            value={studentConclusion}
+            onChange={(e) => handleConclusionChange(e.target.value)}
+            placeholder="Tulis kesimpulan praktikum Anda di sini, atau klik 'Susun Kesimpulan Otomatis' untuk merangkum hasil data & regresi OLS secara ilmiah..."
+            className="w-full rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] px-3 py-2 text-xs text-[var(--comfort-text)] placeholder:text-[var(--comfort-text-muted)] leading-relaxed focus:outline-none focus:border-[var(--comfort-accent)]"
+          />
+          <AnimatePresence>
+            {pdfFeedback && (
+              <motion.div
+                key="stage4-pdf-success-banner"
+                variants={BANNER_SLIDE_VARIANTS}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                data-testid="stage4-pdf-success-banner"
+                className="rounded-lg px-3 py-2 bg-[var(--comfort-success-soft)] border border-[var(--comfort-success-border)] text-xs text-[var(--comfort-success)] flex flex-wrap items-center gap-2"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  PDF berhasil dibuat &amp; diunduh:{' '}
+                  <strong className="font-mono">{pdfFeedback.filename}</strong>{' '}
+                  ({pdfFeedback.pageCount} halaman · {pdfFeedback.sizeKb} KB)
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </section>
 
       {/* Primary Workspace: Group Tasks & Discussion Notes (centered & prominent) */}
       <div className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl p-5 space-y-5">
@@ -420,9 +719,11 @@ export const CollaborationAndDataSection: React.FC<
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {tasks.map((task) => (
-                <button
+                <motion.button
                   key={task.id}
                   type="button"
+                  whileTap={{ scale: 0.99 }}
+                  transition={SPRING_TACTILE}
                   onClick={() => {
                     labSound.playClick();
                     onToggleTask(task.id);
@@ -434,7 +735,15 @@ export const CollaborationAndDataSection: React.FC<
                   }`}
                 >
                   {task.completed ? (
-                    <CheckSquare className="w-4 h-4 text-[var(--comfort-success)] shrink-0 mt-0.5" />
+                    <motion.span
+                      key={`task-done-${task.id}`}
+                      variants={CHECK_POP_VARIANTS}
+                      initial="hidden"
+                      animate="visible"
+                      className="inline-flex shrink-0 mt-0.5"
+                    >
+                      <CheckSquare className="w-4 h-4 text-[var(--comfort-success)]" />
+                    </motion.span>
                   ) : (
                     <Square className="w-4 h-4 text-[var(--comfort-text-muted)] shrink-0 mt-0.5" />
                   )}
@@ -447,7 +756,7 @@ export const CollaborationAndDataSection: React.FC<
                       {task.completedBy ? ` · ${task.completedBy}` : ''}
                     </div>
                   </div>
-                </button>
+                </motion.button>
               ))}
             </div>
 
@@ -537,23 +846,34 @@ export const CollaborationAndDataSection: React.FC<
       </div>
 
       {/* Optional Side-by-Side Trial Comparator & Hypothesis (collapsed by default) */}
-      {showCompareView && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7">
-            <ExperimentTrialComparePanel records={records} />
-          </div>
-          <div className="lg:col-span-5">
-            {hypothesisNote && onChangeHypothesisNote && (
-              <HypothesisScratchpadCard
-                moduleTitle={records[0]?.experimentTitle || 'Modul Praktikum'}
-                note={hypothesisNote}
-                onChangeNote={onChangeHypothesisNote}
-                records={records}
-              />
-            )}
-          </div>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {showCompareView && (
+          <motion.div
+            key="stage4-compare-view"
+            variants={ACCORDION_BODY_VARIANTS}
+            initial="collapsed"
+            animate="expanded"
+            exit="collapsed"
+            className="overflow-hidden"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-7">
+                <ExperimentTrialComparePanel records={records} />
+              </div>
+              <div className="lg:col-span-5">
+                {hypothesisNote && onChangeHypothesisNote && (
+                  <HypothesisScratchpadCard
+                    moduleTitle={records[0]?.experimentTitle || 'Modul Praktikum'}
+                    note={hypothesisNote}
+                    onChangeNote={onChangeHypothesisNote}
+                    records={records}
+                  />
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Collapsible Secondary Archive Panels */}
       <div className="space-y-3">
@@ -714,12 +1034,49 @@ export const CollaborationAndDataSection: React.FC<
 
 
 
+      {/* Calm Bottom Completion & Navigation Bar */}
+      {(onBackToAnalysis || onBackToCatalog) && (
+        <div
+          data-testid="stage4-bottom-action-bar"
+          className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
+        >
+          {onBackToAnalysis ? (
+            <button
+              type="button"
+              onClick={() => {
+                labSound.playClick();
+                onBackToAnalysis();
+              }}
+              className="px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-semibold text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              ← Kembali ke Hasil &amp; LKS
+            </button>
+          ) : (
+            <div />
+          )}
+
+          {onBackToCatalog && (
+            <button
+              type="button"
+              onClick={() => {
+                labSound.playClick();
+                onBackToCatalog();
+              }}
+              className="comfort-btn-primary px-4 py-2 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              Selesai &amp; Pilih Topik Lain
+            </button>
+          )}
+        </div>
+      )}
+
       {/* In-App Printable A4 Academic Report Preview Modal */}
       {reportModalData && (
         <AcademicReportPreviewModal
           isOpen={Boolean(reportModalData)}
           onClose={() => setReportModalData(null)}
           reportData={reportModalData}
+          onUpdateConclusion={handleConclusionChange}
         />
       )}
     </div>

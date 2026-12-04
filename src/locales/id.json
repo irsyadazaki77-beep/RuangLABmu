@@ -1,12 +1,12 @@
 {
   "nav": {
-    "backToCatalog": "← Katalog",
+    "backToCatalog": "← Beranda",
     "virtualScienceLab": "Laboratorium Sains Virtual",
-    "step1": "1. K3 & Hipotesis",
-    "step2": "2. Simulasi 3D",
-    "step3": "3. Grafik & LKS",
-    "step4": "4. Laporan",
-    "syncActive": "Sync",
+    "step1": "Persiapan",
+    "step2": "Percobaan",
+    "step3": "Hasil & LKS",
+    "step4": "Laporan",
+    "syncActive": "Tersambung",
     "syncLocal": "Lokal",
     "roleStudent": "Siswa",
     "roleTeacher": "Guru",
@@ -19,18 +19,18 @@
     "badges": "Lencana"
   },
   "controls": {
-    "play": "Play",
+    "play": "Jalankan",
     "pause": "Jeda",
-    "reset": "Reset",
-    "snapshot": "Snapshot",
-    "zen": "Zen",
+    "reset": "Ulangi",
+    "snapshot": "Foto",
+    "zen": "Fokus",
     "normal": "Normal",
-    "speed": "Kecepatan Simulasi",
-    "mute": "Bisukan Suara Lab",
-    "unmute": "Nyalakan Suara Lab",
-    "openSimulation": "Masuk Ruang Simulasi 3D",
-    "changeModule": "← Ganti Modul",
-    "readyOpen3D": "Mulai Simulasi 3D"
+    "speed": "Kecepatan Gerak",
+    "mute": "Matikan Suara",
+    "unmute": "Nyalakan Suara",
+    "openSimulation": "Mulai Percobaan",
+    "changeModule": "← Pilih Topik Lain",
+    "readyOpen3D": "Mulai Percobaan"
   },
   "apparatus": {
     "header": "Daftar Instrumen & Bahan Meja 3D",

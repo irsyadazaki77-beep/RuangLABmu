@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { ArrowRight, Atom, CheckCircle2, Star } from 'lucide-react';
 import {
   EducationTier,
@@ -10,12 +11,14 @@ import { CurriculumChapter } from '../../registry/curriculumChapters';
 import { ModuleSchematicIllustration } from '../ui/ModuleSchematicIllustration';
 import { SciFormula } from '../ui/ScientificNotation';
 import { labSound } from '../../utils/soundEngine';
+import { EASE_STUDIO, getStaggerDelay } from '../../styles/motionPresets';
 import {
   DOMAIN_ICONS,
   DOMAIN_SHOWCASE_META,
   formatCleanCardEquation,
   getShortJenjangLabel,
   resolveMerdekaPhaseLabel,
+  stripRedundantChapterPrefix,
 } from './lobbyFormatters';
 
 export interface ModuleCatalogCardProps {
@@ -25,6 +28,7 @@ export interface ModuleCatalogCardProps {
   onToggleBookmark?: (moduleId: string) => void;
   tierLabel: EducationTier;
   onSelect: (exp: ExperimentModule) => void;
+  animationIndex?: number;
 }
 
 const DOMAIN_TEXT_CLASSES: Record<ScienceDomain, string> = {
@@ -32,15 +36,15 @@ const DOMAIN_TEXT_CLASSES: Record<ScienceDomain, string> = {
   kimia: 'text-teal-700 dark:text-teal-300',
   biologi: 'text-emerald-700 dark:text-emerald-300',
   astronomi: 'text-indigo-700 dark:text-indigo-300',
-  kebumian: 'text-emerald-700 dark:text-emerald-300',
+  kebumian: 'text-amber-700 dark:text-amber-300',
 };
 
 const DOMAIN_HEADER_WASH: Record<ScienceDomain, string> = {
-  fisika: 'from-sky-500/12 via-sky-500/4 to-transparent',
-  kimia: 'from-teal-500/12 via-teal-500/4 to-transparent',
-  biologi: 'from-emerald-500/12 via-emerald-500/4 to-transparent',
-  astronomi: 'from-indigo-500/14 via-indigo-500/5 to-transparent',
-  kebumian: 'from-emerald-500/14 via-teal-500/5 to-transparent',
+  fisika: 'from-sky-500/10 via-sky-500/[0.02] to-transparent',
+  kimia: 'from-teal-500/10 via-teal-500/[0.02] to-transparent',
+  biologi: 'from-emerald-500/10 via-emerald-500/[0.02] to-transparent',
+  astronomi: 'from-indigo-500/12 via-indigo-500/[0.03] to-transparent',
+  kebumian: 'from-amber-500/10 via-amber-500/[0.02] to-transparent',
 };
 
 export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
@@ -50,6 +54,7 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
   onToggleBookmark,
   tierLabel,
   onSelect,
+  animationIndex = 0,
 }) => {
   const DomainIcon = DOMAIN_ICONS[exp.domain] || Atom;
   const domainTextClass =
@@ -63,7 +68,14 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
     exp.difficulty === 1 ? 'Dasar' : exp.difficulty === 2 ? 'Menengah' : 'Lanjut';
 
   return (
-    <article
+    <motion.article
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.2,
+        delay: getStaggerDelay(animationIndex, 0.025, 0.16),
+        ease: EASE_STUDIO,
+      }}
       role="button"
       tabIndex={0}
       aria-label={`Buka praktikum ${exp.title}`}
@@ -78,14 +90,13 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
           onSelect(exp);
         }
       }}
-      className="relative bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.992] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] rounded-xl overflow-hidden transition-[border-color,box-shadow,transform] duration-150 flex flex-col justify-between group cursor-pointer"
+      className="lab-card-interactive relative text-[var(--comfort-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer"
     >
       <div>
-        <div className="relative h-[122px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/70 flex items-center justify-center px-3">
-          {/* Subtle domain ambient glow */}
+        <div className="relative h-[120px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/55 lab-schematic-grid flex items-center justify-center px-4">
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${headerWash} opacity-90 group-hover:opacity-100 transition-opacity duration-200`}
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${headerWash}`}
           />
 
           <ModuleSchematicIllustration
@@ -111,22 +122,21 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
                 labSound.playClick();
                 onToggleBookmark(exp.id);
               }}
-              className={`absolute top-2 right-2 z-10 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+              className={`absolute top-2.5 right-2.5 z-10 w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
                 isBookmarked
-                  ? 'bg-[var(--comfort-warning-soft)] border-[var(--comfort-warning)]/40 text-[var(--comfort-warning)]'
-                  : 'bg-[var(--comfort-surface)]/92 border-[var(--comfort-border)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-warning)]'
+                  ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)]'
+                  : 'text-[var(--comfort-text-muted)]/75 hover:text-[var(--comfort-warning)] hover:bg-[var(--comfort-surface)]/85'
               }`}
               title={isBookmarked ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}
             >
-              <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+              <Star className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
             </button>
           )}
         </div>
 
-        <div className="p-4 pb-3 space-y-2">
-          {/* Row 1: Quiet Domain & Chapter kicker + Completion icon */}
+        <div className="p-4 sm:p-5 pb-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2 text-2xs text-[var(--comfort-text-muted)]">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0 font-mono tabular-nums">
+            <div className="flex items-center gap-1.5 min-w-0 font-mono tabular-nums truncate">
               <DomainIcon
                 className={`w-3.5 h-3.5 shrink-0 ${domainTextClass}`}
                 aria-hidden="true"
@@ -136,31 +146,25 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
               </span>
               {exp.chapterNumber && (
                 <>
-                  <span aria-hidden="true" className="opacity-45">
-                    ·
-                  </span>
+                  <span aria-hidden="true" className="opacity-40">·</span>
                   <span className="shrink-0">Bab {exp.chapterNumber}</span>
                 </>
               )}
-              <span aria-hidden="true" className="opacity-45">
-                ·
-              </span>
+              <span aria-hidden="true" className="opacity-40">·</span>
               <span className="shrink-0">{difficultyLabel}</span>
-              <span aria-hidden="true" className="opacity-45">
-                ·
-              </span>
+              <span aria-hidden="true" className="opacity-40">·</span>
               <span className="shrink-0">{exp.estimatedMinutes} mnt</span>
             </div>
 
             {isCompleted && (
-              <span className="inline-flex items-center gap-1 text-2xs font-semibold text-[var(--comfort-success)] shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Selesai</span>
-              </span>
+              <CheckCircle2
+                className="w-3.5 h-3.5 text-[var(--comfort-success)] shrink-0"
+                aria-label="Selesai"
+              />
             )}
           </div>
 
-          <h2 className="text-sm sm:text-base font-bold leading-snug tracking-tight group-hover:text-[var(--comfort-accent)] transition-colors text-balance">
+          <h2 className="text-[0.9375rem] font-bold leading-snug tracking-tight group-hover:text-[var(--comfort-accent)] transition-colors text-balance">
             {exp.title}
           </h2>
 
@@ -170,7 +174,7 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
         </div>
       </div>
 
-      <div className="px-4 pb-3 pt-2.5 border-t border-[var(--comfort-border)]/60 flex items-center justify-between gap-2.5">
+      <div className="px-4 sm:px-5 py-3 border-t border-[var(--comfort-border)]/60 bg-[var(--comfort-surface-subtle)]/25 flex items-center justify-between gap-3">
         {primaryEquation ? (
           <div
             className="min-w-0 flex-1 text-2xs font-mono text-[var(--comfort-text-muted)] overflow-hidden text-ellipsis whitespace-nowrap select-text"
@@ -184,24 +188,15 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
-          aria-label={`Mulai praktikum ${exp.title}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            labSound.playClick();
-            onSelect(exp);
-          }}
-          className="min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg text-[var(--comfort-accent)] bg-[var(--comfort-accent-soft)]/70 hover:bg-[var(--comfort-accent-soft)] transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
-        >
+        <span className="text-xs font-semibold text-[var(--comfort-accent)] inline-flex items-center gap-1 whitespace-nowrap shrink-0">
           <span>Mulai</span>
           <ArrowRight
             className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
             aria-hidden="true"
           />
-        </button>
+        </span>
       </div>
-    </article>
+    </motion.article>
   );
 };
 
@@ -209,12 +204,14 @@ export interface ChapterCatalogCardProps {
   chapter: CurriculumChapter;
   completedModuleIds?: string[];
   onOpenChapter: (ch: CurriculumChapter) => void;
+  animationIndex?: number;
 }
 
 export const ChapterCatalogCard: React.FC<ChapterCatalogCardProps> = ({
   chapter,
   completedModuleIds = [],
   onOpenChapter,
+  animationIndex = 0,
 }) => {
   const domain = chapter.domain as ScienceDomain;
   const DomainIcon = DOMAIN_ICONS[domain] || Atom;
@@ -230,12 +227,20 @@ export const ChapterCatalogCard: React.FC<ChapterCatalogCardProps> = ({
   ).length;
   const totalInChapter = Math.max(1, chapter.moduleIds.length);
   const completionPct = Math.round((completedInChapter / totalInChapter) * 100);
+  const cleanTitle = stripRedundantChapterPrefix(chapter.title, chapter.chapterNumber);
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.2,
+        delay: getStaggerDelay(animationIndex, 0.025, 0.16),
+        ease: EASE_STUDIO,
+      }}
       role="button"
       tabIndex={0}
-      aria-label={`Buka Bab ${chapter.chapterNumber}: ${chapter.title}`}
+      aria-label={`Buka Bab ${chapter.chapterNumber}: ${cleanTitle}`}
       data-testid={`diet-chapter-card-${chapter.chapterNumber}`}
       onClick={() => {
         labSound.playClick();
@@ -248,65 +253,59 @@ export const ChapterCatalogCard: React.FC<ChapterCatalogCardProps> = ({
           onOpenChapter(chapter);
         }
       }}
-      className="relative rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text)] overflow-hidden flex flex-col justify-between hover:border-[var(--comfort-accent-border)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.992] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] transition-[border-color,box-shadow,transform] duration-150 cursor-pointer group"
+      className="lab-card-interactive relative rounded-2xl text-[var(--comfort-text)] overflow-hidden flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] cursor-pointer group"
     >
-      {/* Visual Schematic Header Banner for Chapter */}
-      <div className="relative h-[96px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/70 flex items-center justify-center px-3">
+      {/* Unobstructed Drafting-Grid Schematic Banner */}
+      <div className="relative h-[112px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/55 lab-schematic-grid flex items-center justify-center px-4">
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${headerWash} opacity-90 group-hover:opacity-100 transition-opacity duration-200`}
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${headerWash}`}
         />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2.5 left-3.5 font-mono text-2xs font-bold text-[var(--comfort-text-muted)]/70 tabular-nums"
+        >
+          {String(chapter.chapterNumber).padStart(2, '0')}
+        </span>
         <ModuleSchematicIllustration
           moduleId={primaryModuleId}
           domain={domain}
-          title={primaryModule?.title || chapter.title}
-          subCategory={primaryModule?.subCategory || chapter.title}
+          title={primaryModule?.title || cleanTitle}
+          subCategory={primaryModule?.subCategory || cleanTitle}
           className="relative z-10 transition-transform duration-200 group-hover:scale-[1.04]"
         />
-        <div className="pointer-events-none absolute top-2 left-2.5 z-10 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--comfort-surface)]/90 backdrop-blur-xs border border-[var(--comfort-border)] text-2xs font-mono font-bold text-[var(--comfort-text)] tabular-nums">
-          <span>Bab {chapter.chapterNumber}</span>
-          <span aria-hidden="true" className="opacity-45">
-            ·
-          </span>
-          <span className={domainTextClass}>{getShortJenjangLabel(chapter)}</span>
-          <span aria-hidden="true" className="opacity-45">
-            ·
-          </span>
-          <span className="text-[var(--comfort-text-muted)]">{resolveMerdekaPhaseLabel(chapter)}</span>
-        </div>
-        {completedInChapter > 0 && (
-          <div className="pointer-events-none absolute top-2 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--comfort-surface)]/90 backdrop-blur-xs border border-[var(--comfort-border)] text-2xs font-mono font-semibold text-[var(--comfort-success)] tabular-nums">
-            <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>
-              {completedInChapter}/{chapter.moduleIds.length}
-            </span>
-          </div>
-        )}
       </div>
 
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-        <div className="space-y-1.5">
-          {/* Clean unboxed typographic metadata */}
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+        <div className="space-y-2">
+          {/* Single clean inline metadata row */}
           <div className="flex items-center justify-between gap-2 text-2xs text-[var(--comfort-text-muted)]">
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 font-mono tabular-nums truncate">
               <DomainIcon
                 className={`w-3.5 h-3.5 shrink-0 ${domainTextClass}`}
                 aria-hidden="true"
               />
-              <span className={`capitalize font-semibold truncate ${domainTextClass}`}>
-                {chapter.domain}
+              <span className={`font-sans font-semibold shrink-0 ${domainTextClass}`}>
+                Bab {chapter.chapterNumber}
               </span>
-              <span aria-hidden="true" className="opacity-45">
-                ·
-              </span>
-              <span className="font-mono tabular-nums">
-                {chapter.moduleIds.length} Eksperimen 3D
-              </span>
+              <span aria-hidden="true" className="opacity-40">·</span>
+              <span className="capitalize font-sans">{chapter.domain}</span>
+              <span aria-hidden="true" className="opacity-40">·</span>
+              <span>{getShortJenjangLabel(chapter)}</span>
+              <span aria-hidden="true" className="opacity-40 hidden sm:inline">·</span>
+              <span className="hidden sm:inline truncate">{resolveMerdekaPhaseLabel(chapter)}</span>
             </div>
+
+            {completedInChapter > 0 && (
+              <CheckCircle2
+                className="w-3.5 h-3.5 text-[var(--comfort-success)] shrink-0"
+                aria-hidden="true"
+              />
+            )}
           </div>
 
-          <h3 className="text-sm sm:text-base font-bold leading-snug tracking-tight group-hover:text-[var(--comfort-accent)] transition-colors text-balance">
-            {chapter.title}
+          <h3 className="text-[0.9375rem] font-bold leading-snug tracking-tight group-hover:text-[var(--comfort-accent)] transition-colors text-balance">
+            {cleanTitle}
           </h3>
 
           <p className="text-xs text-[var(--comfort-text-muted)] line-clamp-2 leading-relaxed comfort-prose">
@@ -314,42 +313,29 @@ export const ChapterCatalogCard: React.FC<ChapterCatalogCardProps> = ({
           </p>
         </div>
 
-        <div className="pt-2.5 space-y-2 border-t border-[var(--comfort-border)]/60">
-          {/* Chapter Progress Bar */}
-          <div className="flex items-center justify-between gap-2 text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-            <div className="flex-1 h-1.5 rounded-full bg-[var(--comfort-surface-subtle)] overflow-hidden">
+        {/* Minimal Footer: Precision Progress Rail + Directional Action */}
+        <div className="pt-3 border-t border-[var(--comfort-border)]/60 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="w-16 h-1.5 rounded-full bg-[var(--comfort-surface-subtle)] overflow-hidden shrink-0">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${domainMeta.barClass}`}
                 style={{ width: `${Math.max(completionPct, completedInChapter > 0 ? 12 : 0)}%` }}
               />
             </div>
-            <span className="shrink-0">
-              {completedInChapter}/{chapter.moduleIds.length} Selesai
+            <span className="text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums truncate">
+              {completedInChapter}/{chapter.moduleIds.length} modul
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-2xs text-[var(--comfort-text-muted)] truncate">
-              {primaryModule ? `Termasuk: ${primaryModule.title}` : `${chapter.moduleIds.length} Modul 3D`}
-            </span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                labSound.playClick();
-                onOpenChapter(chapter);
-              }}
-              className="min-h-[34px] px-3 py-1 rounded-lg text-[var(--comfort-accent)] bg-[var(--comfort-accent-soft)]/70 hover:bg-[var(--comfort-accent-soft)] font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <span>Buka Bab</span>
-              <ArrowRight
-                className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </button>
-          </div>
+          <span className="text-xs font-semibold text-[var(--comfort-accent)] inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+            <span>Jelajahi</span>
+            <ArrowRight
+              className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };

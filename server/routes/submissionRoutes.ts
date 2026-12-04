@@ -316,8 +316,9 @@ export async function createSubmissionRouter({
     }
   }
 
-  router.post('/api/submissions', async (req, res) => {
+  router.post('/api/submissions', requireAuthMiddleware, async (req, res) => {
     try {
+      const session = req.authSession!;
       const headerIdemKey = req.headers['x-idempotency-key'];
       const rawBodyObj =
         req.body && typeof req.body === 'object' && !Array.isArray(req.body)
@@ -338,7 +339,7 @@ export async function createSubmissionRouter({
       }
 
       const payload = check.data;
-      const schoolId = req.authSession?.schoolId || payload.schoolId || DEFAULT_SCHOOL_ID;
+      const schoolId = session.schoolId;
 
       if (payload.clientMutationId) {
         const existingIdem = await state.asyncRepository.getIdempotencyKey(
@@ -360,9 +361,48 @@ export async function createSubmissionRouter({
         }
       }
 
+      const isVerifiedTeacherOrAdmin =
+        session.role === 'teacher' || session.role === 'admin';
+
       const id =
         payload.id ||
         `SUB-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+
+      // Prevent overwriting an existing submission belonging to another tenant or student,
+      // and prevent students from tampering with/resetting already-submitted reports by reusing an ID.
+      if (payload.id) {
+        const existingSubmission = await state.asyncRepository.getSubmissionById(id);
+        if (existingSubmission) {
+          if (existingSubmission.school_id !== schoolId) {
+            res.status(403).json({
+              error: 'FORBIDDEN',
+              code: 'SUBMISSION_ID_CONFLICT',
+              message: 'ID laporan ini sudah terdaftar pada sekolah lain.',
+            });
+            return;
+          }
+          if (!isVerifiedTeacherOrAdmin) {
+            if (existingSubmission.student_id !== session.sub) {
+              res.status(403).json({
+                error: 'FORBIDDEN',
+                code: 'SUBMISSION_OWNERSHIP_MISMATCH',
+                message: 'Anda tidak berhak menimpa laporan milik siswa lain.',
+              });
+              return;
+            }
+            res.status(409).json({
+              error: 'CONFLICT',
+              code: 'SUBMISSION_ALREADY_EXISTS',
+              message: 'Laporan dengan ID tersebut sudah dikumpulkan sebelumnya.',
+            });
+            return;
+          }
+        }
+      }
+
+      const effectiveStudentId = isVerifiedTeacherOrAdmin
+        ? payload.studentId || session.sub
+        : session.sub;
 
       const autoRubric = evaluateSubmissionRubric({
         moduleId: payload.moduleId,
@@ -375,16 +415,11 @@ export async function createSubmissionRouter({
       });
       const rubricJson = serializeRubricJson(autoRubric);
 
-      const isVerifiedTeacherOrAdmin = Boolean(
-        req.authSession &&
-          (req.authSession.role === 'teacher' || req.authSession.role === 'admin')
-      );
-
       const newSubmission: LabSubmissionRecord = {
         id,
         schoolId,
         studentName: payload.studentName,
-        studentId: payload.studentId,
+        studentId: effectiveStudentId,
         roomId: payload.roomId,
         domain: payload.domain,
         moduleId: payload.moduleId,
@@ -473,10 +508,10 @@ export async function createSubmissionRouter({
         return;
       }
 
-      const session = req.authSession;
-      const effectiveSchoolId = session ? session.schoolId : check.data.schoolId;
+      const session = req.authSession!;
+      const effectiveSchoolId = session.schoolId;
       const effectiveStudentId =
-        session && session.role === 'student' ? session.sub : check.data.studentId;
+        session.role === 'student' ? session.sub : check.data.studentId;
 
       const normalizedSortBy: 'submittedAt' | 'score' | 'studentName' | undefined =
         check.data.sortBy === 'student_name'
@@ -518,7 +553,7 @@ export async function createSubmissionRouter({
     }
   });
 
-  router.get('/api/gradebook', requireAuthMiddleware, async (req, res) => {
+  router.get('/api/gradebook', requireTeacherAuthMiddleware, async (req, res) => {
     try {
       const check = validateGradebookQuery(req.query);
       if (!check.ok) {
@@ -526,11 +561,21 @@ export async function createSubmissionRouter({
         return;
       }
 
-      const session = req.authSession;
-      const effectiveSchoolId = session ? session.schoolId : check.data.schoolId;
-      const effectiveRoomPin = check.data.roomPin
-        ? state.activeLabRooms.get(check.data.roomPin.toUpperCase())?.pin || check.data.roomPin
-        : undefined;
+      const session = req.authSession!;
+      const effectiveSchoolId = session.schoolId;
+      let effectiveRoomPin: string | undefined;
+      if (check.data.roomPin) {
+        const roomByCode = state.activeLabRooms.get(check.data.roomPin.toUpperCase());
+        if (roomByCode && (roomByCode.schoolId || DEFAULT_SCHOOL_ID) !== effectiveSchoolId) {
+          res.status(403).json({
+            error: 'FORBIDDEN',
+            code: 'SCHOOL_TENANT_MISMATCH',
+            message: 'Ruangan tersebut milik sekolah lain.',
+          });
+          return;
+        }
+        effectiveRoomPin = roomByCode?.pin || check.data.roomPin;
+      }
 
       const paginated = await state.asyncRepository.queryGradebookPaginated({
         roomPin: effectiveRoomPin,

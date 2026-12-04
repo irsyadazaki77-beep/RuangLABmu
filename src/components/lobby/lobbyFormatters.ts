@@ -41,7 +41,7 @@ export const DOMAIN_PREVIEW_IMAGES: Record<ScienceDomain, string> = {
     import.meta.url
   ).href,
   kebumian: new URL(
-    '../../assets/images/earth_lab_preview.svg',
+    '../../assets/images/earth_science_lab_preview_1796258894299.jpg',
     import.meta.url
   ).href,
 };
@@ -92,10 +92,10 @@ export const DOMAIN_SHOWCASE_META: Record<
   kebumian: {
     title: 'Ilmu Bumi & Kebumian',
     tagline: 'Seismologi gempa, efek rumah kaca, hidrologi Darcy, & C-14',
-    accentHex: '#047857',
-    softBgClass: 'bg-emerald-500/10 border-emerald-500/25',
-    textClass: 'text-emerald-700 dark:text-emerald-300',
-    barClass: 'bg-emerald-600 dark:bg-emerald-400',
+    accentHex: '#b45309',
+    softBgClass: 'bg-amber-500/10 border-amber-500/25',
+    textClass: 'text-amber-700 dark:text-amber-300',
+    barClass: 'bg-amber-600 dark:bg-amber-400',
   },
 };
 
@@ -132,3 +132,19 @@ export function chapterMatchesJenjang(
 export function formatCleanCardEquation(rawEquation: string): string {
   return formatCleanEquation(rawEquation);
 }
+
+/**
+ * Strips redundant leading "Bab N:" prefixes when the chapter number is already
+ * rendered in the card kicker, preventing duplicated "Bab 1 · Bab 1: ..." labels.
+ */
+export function stripRedundantChapterPrefix(title: string, chapterNumber?: number): string {
+  const trimmed = (title || '').trim();
+  if (!trimmed) return '';
+  if (typeof chapterNumber === 'number') {
+    const exactPrefix = new RegExp(`^Bab\\s*${chapterNumber}\\s*[:\\-–—.]\\s*`, 'i');
+    const cleaned = trimmed.replace(exactPrefix, '').trim();
+    if (cleaned.length > 0) return cleaned;
+  }
+  return trimmed.replace(/^Bab\s*\d+\s*[:\-–—.]\s*/i, '').trim() || trimmed;
+}
+

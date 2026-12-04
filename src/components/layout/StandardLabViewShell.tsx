@@ -122,6 +122,7 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
     setLeftDrawerOpen,
     rightTelemetryOpen,
     setRightTelemetryOpen,
+    setOnboardingTourOpen,
     teacherViewMode,
   } = useUIStore(
     useShallow((s) => ({
@@ -142,6 +143,7 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
       setLeftDrawerOpen: s.setLeftDrawerOpen,
       rightTelemetryOpen: s.rightTelemetryOpen,
       setRightTelemetryOpen: s.setRightTelemetryOpen,
+      setOnboardingTourOpen: s.setOnboardingTourOpen,
       teacherViewMode: s.teacherViewMode,
     }))
   );
@@ -447,6 +449,12 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
         sonificationEnabled={sonificationEnabled}
         onToggleSonification={toggleSonification}
         onOpenDrLabMu={handleOpenDrLabMu}
+        recordsCount={recordsCount}
+        onProceedToAnalysis={onProceedToAnalysis}
+        onOpenHelpGuide={() => {
+          labSound.playClick(620);
+          setOnboardingTourOpen(true);
+        }}
       />
 
       {/* 3. Unified Non-Overlapping Center Overlay Stack (Guided Steps + Module Top Overlay + Compact Live Readout) */}

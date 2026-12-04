@@ -129,7 +129,7 @@ export const MobileInstrumentSheet: React.FC<MobileInstrumentSheetProps> = ({
                     : 'bg-[var(--comfort-surface)] text-[var(--comfort-text-muted)] border border-[var(--comfort-border)]'
                 }`}
               >
-                Parameter
+                Atur Alat
               </button>
               <button
                 type="button"
@@ -143,7 +143,7 @@ export const MobileInstrumentSheet: React.FC<MobileInstrumentSheetProps> = ({
                     : 'bg-[var(--comfort-surface)] text-[var(--comfort-text-muted)] border border-[var(--comfort-border)]'
                 }`}
               >
-                Telemetri
+                Hasil Ukur
               </button>
             </div>
 

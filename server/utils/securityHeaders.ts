@@ -80,6 +80,9 @@ export function buildContentSecurityPolicyDirectives(
 ): Record<string, Iterable<string> | null> {
   return {
     defaultSrc: ["'self'"],
+    baseUri: ["'self'"],
+    objectSrc: ["'none'"],
+    formAction: ["'self'"],
     scriptSrc: options.isProduction
       ? ["'self'", 'blob:']
       : ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'blob:'],
@@ -98,6 +101,24 @@ export function buildContentSecurityPolicyDirectives(
     frameAncestors: options.frameAncestors,
     upgradeInsecureRequests: null,
   };
+}
+
+const STATE_CHANGING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+
+/**
+ * Determines whether an incoming HTTP request with an untrusted `Origin` header
+ * must be actively rejected with HTTP 403 rather than falling through without CORS headers.
+ */
+export function shouldRejectDisallowedOriginRequest(
+  method: string,
+  requestPath: string
+): boolean {
+  const cleanMethod = String(method || 'GET').trim().toUpperCase();
+  const cleanPath = String(requestPath || '/').trim();
+  if (STATE_CHANGING_HTTP_METHODS.has(cleanMethod)) {
+    return true;
+  }
+  return cleanPath === '/api' || cleanPath.startsWith('/api/');
 }
 
 function extractOriginFromHeaderUrl(rawUrl: string): string {

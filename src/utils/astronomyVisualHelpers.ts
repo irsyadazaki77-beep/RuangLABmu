@@ -34,6 +34,8 @@ export function normalizeAstronomyMode(mode: string | undefined | null): Astrono
       return 'planetary-atmosphere-greenhouse';
     case 'doppler-redshift-binary':
       return 'doppler-redshift-binary';
+    case 'gravitational-lensing':
+      return 'gravitational-lensing';
     case 'solar-kepler':
     default:
       return 'solar-kepler';

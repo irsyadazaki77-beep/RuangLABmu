@@ -248,21 +248,28 @@ export function createCollabSocketServer(
       if (event.excludeSocketId && client.socketId === event.excludeSocketId) {
         return;
       }
+      const isJoinedMember = Boolean(
+        client.roomId && state.activeLabRooms.get(client.roomId)?.clients[client.socketId]
+      );
+      const isAuthorizedClient = Boolean(client.sessionClaims || isJoinedMember);
       if (event.scope === 'room') {
-        if (client.roomId === event.targetId) {
+        if (client.roomId === event.targetId && isAuthorizedClient) {
           safeWsSend(client, raw, { critical, onDropped: onBackpressureDropped });
         }
       } else if (event.scope === 'school') {
+        if (!isAuthorizedClient) return;
         const clientSchool = client.schoolId || DEFAULT_SCHOOL_ID;
         if (clientSchool === event.targetId) {
           safeWsSend(client, raw, { critical, onDropped: onBackpressureDropped });
         }
       } else if (event.scope === 'school_teachers') {
+        if (!isAuthorizedClient) return;
         const clientSchool = client.schoolId || DEFAULT_SCHOOL_ID;
         if (clientSchool === event.targetId && client.role === 'Pengajar') {
           safeWsSend(client, raw, { critical, onDropped: onBackpressureDropped });
         }
       } else {
+        if (!isAuthorizedClient) return;
         safeWsSend(client, raw, { critical, onDropped: onBackpressureDropped });
       }
     });
@@ -337,6 +344,10 @@ export function createCollabSocketServer(
     wss.clients.forEach((c) => {
       const client = c as ExtWebSocket;
       if (client === excludeWs) return;
+      const isJoinedMember = Boolean(
+        client.roomId && state.activeLabRooms.get(client.roomId)?.clients[client.socketId]
+      );
+      if (!client.sessionClaims && !isJoinedMember) return;
       if (scopedSchool && (client.schoolId || DEFAULT_SCHOOL_ID) !== scopedSchool) {
         return;
       }

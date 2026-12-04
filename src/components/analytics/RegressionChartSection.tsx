@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   TrendingUp,
   AlertTriangle,
-  Info,
   Sparkles,
   Download,
   BarChart2,
@@ -12,6 +12,7 @@ import {
   Copy,
   RotateCcw,
   Crosshair,
+  Calculator,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -24,6 +25,11 @@ import {
   computeResidualsAndErrorBars,
   detectRegressionOutliersAndDiagnostics,
 } from '../../utils/dynamicWorksheetEngine';
+import {
+  evaluateCurvePrediction,
+  suggestDefaultPredictionX,
+} from '../../utils/curvePredictorHelper';
+import { ACCORDION_BODY_VARIANTS } from '../../styles/motionPresets';
 import { ResidualSubplot } from './ResidualSubplot';
 import { labSound } from '../../utils/soundEngine';
 import { ScienceGlossaryTerm } from '../ui/ScienceGlossaryTerm';
@@ -80,21 +86,34 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [copiedEquation, setCopiedEquation] = useState<boolean>(false);
   const [copiedDiagnostics, setCopiedDiagnostics] = useState<boolean>(false);
+  const [copiedPrediction, setCopiedPrediction] = useState<boolean>(false);
   const copyEqTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyDiagTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyPredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyEqTimerRef.current) clearTimeout(copyEqTimerRef.current);
       if (copyDiagTimerRef.current) clearTimeout(copyDiagTimerRef.current);
+      if (copyPredTimerRef.current) clearTimeout(copyPredTimerRef.current);
     };
   }, []);
+
+  // Reset excluded outliers & interactive focus cleanly when switching dataset/module
+  useEffect(() => {
+    setExcludedIndices(new Set());
+    setSelectedPointIdx(null);
+    setHoveredPointIdx(null);
+    setPredictorInputX('');
+  }, [datasetTitle]);
 
   // Advanced Scientific Chart Toggles
   const [showErrorBars, setShowErrorBars] = useState<boolean>(true);
   const [showResidualPlot, setShowResidualPlot] = useState<boolean>(false);
   const [showY2Curve, setShowY2Curve] = useState<boolean>(false);
   const [showBestFitPanel, setShowBestFitPanel] = useState<boolean>(false);
+  const [showPredictor, setShowPredictor] = useState<boolean>(false);
+  const [predictorInputX, setPredictorInputX] = useState<string>('');
 
   const handleToggleOutlier = (idx: number) => {
     labSound.playClick(idx % 2 === 0 ? 560 : 700);
@@ -218,6 +237,42 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
   const plotW = svgWidth - padLeft - padRight;
   const plotH = svgHeight - padTop - padBottom;
 
+  const curvePrediction = useMemo(() => {
+    if (!showPredictor || predictorInputX.trim() === '') return null;
+    const parsedX = Number(predictorInputX.trim());
+    if (!Number.isFinite(parsedX)) return null;
+    return evaluateCurvePrediction(activeFitPoints, regression, parsedX);
+  }, [showPredictor, predictorInputX, activeFitPoints, regression]);
+
+  const handleTogglePredictor = () => {
+    labSound.playClick();
+    setShowPredictor((prev) => {
+      const next = !prev;
+      if (next && predictorInputX.trim() === '') {
+        setPredictorInputX(suggestDefaultPredictionX(activeFitPoints));
+      }
+      return next;
+    });
+  };
+
+  const handleCopyPredictionSummary = () => {
+    if (!curvePrediction) return;
+    labSound.playClick();
+    const triggerToast = () => {
+      setCopiedPrediction(true);
+      if (copyPredTimerRef.current) clearTimeout(copyPredTimerRef.current);
+      copyPredTimerRef.current = setTimeout(() => {
+        setCopiedPrediction(false);
+        copyPredTimerRef.current = null;
+      }, 1600);
+    };
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(curvePrediction.summarySentence).then(triggerToast);
+    } else {
+      triggerToast();
+    }
+  };
+
   const hasPoePoint = Boolean(
     poePrediction &&
       Number.isFinite(poePrediction.x) &&
@@ -227,26 +282,30 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
   const minX = useMemo(() => {
     const vals = points.map((p) => p.x);
     if (hasPoePoint && poePrediction) vals.push(poePrediction.x);
+    if (curvePrediction) vals.push(curvePrediction.queryX);
     return Math.min(...vals, 0);
-  }, [points, hasPoePoint, poePrediction]);
+  }, [points, hasPoePoint, poePrediction, curvePrediction]);
 
   const maxX = useMemo(() => {
     const vals = points.map((p) => p.x);
     if (hasPoePoint && poePrediction) vals.push(poePrediction.x);
+    if (curvePrediction) vals.push(curvePrediction.queryX);
     return Math.max(...vals, minX + 1);
-  }, [points, minX, hasPoePoint, poePrediction]);
+  }, [points, minX, hasPoePoint, poePrediction, curvePrediction]);
 
   const minY1 = useMemo(() => {
     const vals = points.map((p) => p.y1);
     if (hasPoePoint && poePrediction) vals.push(poePrediction.y);
+    if (curvePrediction) vals.push(curvePrediction.predictedY);
     return Math.min(0, ...vals);
-  }, [points, hasPoePoint, poePrediction]);
+  }, [points, hasPoePoint, poePrediction, curvePrediction]);
 
   const maxY1 = useMemo(() => {
     const vals = points.map((p) => p.y1);
     if (hasPoePoint && poePrediction) vals.push(poePrediction.y);
+    if (curvePrediction) vals.push(curvePrediction.predictedY);
     return Math.max(...vals, minY1 + 1) * 1.15;
-  }, [points, minY1, hasPoePoint, poePrediction]);
+  }, [points, minY1, hasPoePoint, poePrediction, curvePrediction]);
 
   const { minY2, maxY2 } = useMemo(() => {
     if (!hasValidY2) return { minY2: 0, maxY2: 1 };
@@ -293,6 +352,28 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
       dArr.push(`${dArr.length === 0 ? 'M' : 'L'} ${sx.toFixed(1)} ${sy.toFixed(1)}`);
     }
     return dArr.join(' ');
+  }, [minX, maxX, regression, points.length, minY1, maxY1, padRight]);
+
+  const regressionAreaPathD = useMemo(() => {
+    if (points.length < 2) return '';
+    const numSteps = 48;
+    const coords: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= numSteps; i++) {
+      const curX = minX + (i / numSteps) * (maxX - minX);
+      const curY = regression.evaluateAt(curX);
+      if (!Number.isFinite(curY)) continue;
+      const sx = toScreenX(curX);
+      const sy = Math.max(padTop, Math.min(svgHeight - padBottom, toScreenY1(curY)));
+      coords.push({ x: sx, y: sy });
+    }
+    if (coords.length < 2) return '';
+    const baseLineY = svgHeight - padBottom;
+    const linePart = coords
+      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+      .join(' ');
+    const last = coords[coords.length - 1];
+    const first = coords[0];
+    return `${linePart} L ${last.x.toFixed(1)} ${baseLineY.toFixed(1)} L ${first.x.toFixed(1)} ${baseLineY.toFixed(1)} Z`;
   }, [minX, maxX, regression, points.length, minY1, maxY1, padRight]);
 
   const y2PathD = useMemo(() => {
@@ -395,25 +476,20 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
       : null;
 
   return (
-    <div className="rounded-2xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] p-5 shadow-sm space-y-4">
+    <div className="rounded-xl studio-surface p-4 sm:p-5 space-y-3">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--comfort-border)] pb-3">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg comfort-accent-soft flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </span>
-            <h3 className="font-extrabold text-sm sm:text-base text-[var(--comfort-text)] truncate">
-              Visualisasi Kurva Regresi Ilmiah (SVG)
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--comfort-border)]/70">
+        <div className="flex items-center gap-2 min-w-0">
+          <TrendingUp className="w-4 h-4 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <h3 className="font-semibold text-sm text-[var(--comfort-text)] truncate">
+              {datasetTitle}
             </h3>
           </div>
-          <p className="text-xs text-[var(--comfort-text-muted)] truncate pl-9">
-            {datasetTitle}
-          </p>
         </div>
 
         {/* Model Selector & R² + RMSE Readout */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             aria-label="Pilih Model Regresi"
             value={curveModel}
@@ -421,21 +497,21 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
               labSound.playClick();
               onChangeCurveModel(e.target.value as CurveModelType);
             }}
-            className="text-xs px-2.5 py-1.5 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] font-semibold text-[var(--comfort-text)] cursor-pointer"
+            className="text-xs px-2.5 py-1 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)]/70 font-medium text-[var(--comfort-text)] cursor-pointer"
           >
-            <option value="linear">Model: Linier OLS (y = mx + c)</option>
-            <option value="quadratic">Model: Kuadratik (y = ax² + bx + c)</option>
-            <option value="exponential">Model: Eksponensial (y = a·e^(bx))</option>
-            <option value="power">Model: Hukum Daya (y = a·x^b)</option>
+            <option value="linear">Linier OLS (y = mx + c)</option>
+            <option value="quadratic">Kuadratik (y = ax² + bx + c)</option>
+            <option value="exponential">Eksponensial (y = a·e^(bx))</option>
+            <option value="power">Hukum Daya (y = a·x^b)</option>
           </select>
 
           <div className="pl-2.5 border-l border-[var(--comfort-border)] flex items-center gap-2 tabular-nums">
             <div className="flex items-center gap-1">
-              <span className="text-xs font-mono text-[var(--comfort-text-muted)] flex items-center gap-1">
+              <span className="text-xs font-mono text-[var(--comfort-text-muted)]">
                 <ScienceGlossaryTerm term="R²" displayLabel="R²" /> =
               </span>
               <span
-                className={`font-mono text-sm font-bold ${
+                className={`font-mono text-xs sm:text-sm font-bold ${
                   regression.rSquared >= 0.95
                     ? 'text-[var(--comfort-success)]'
                     : regression.rSquared >= 0.85
@@ -455,8 +531,8 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
       </div>
 
       {/* Scientific Analysis Toolbar: Residuals, Error Bars, Y2, Auto-Best-Fit, PNG/SVG Export */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-2xs">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             data-testid="toggle-error-bars-btn"
@@ -464,14 +540,14 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
               labSound.playClick();
               setShowErrorBars((v) => !v);
             }}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               showErrorBars
-                ? 'comfort-accent-soft'
-                : 'comfort-btn-secondary text-[var(--comfort-text-muted)]'
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
             }`}
           >
             <GitCommitHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Error Bars (±Δy)</span>
+            <span>Error Bars</span>
           </button>
 
           <button
@@ -481,14 +557,14 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
               labSound.playClick();
               setShowResidualPlot((v) => !v);
             }}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               showResidualPlot
-                ? 'comfort-accent-soft'
-                : 'comfort-btn-secondary text-[var(--comfort-text-muted)]'
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
             }`}
           >
             <BarChart2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Plot Residual (Δy)</span>
+            <span>Residual</span>
           </button>
 
           {hasValidY2 && (
@@ -499,10 +575,10 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                 labSound.playClick();
                 setShowY2Curve((v) => !v);
               }}
-              className={`px-2.5 py-1.5 rounded-lg border font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 showY2Curve
-                  ? 'comfort-accent-soft'
-                  : 'comfort-btn-secondary text-[var(--comfort-text-muted)]'
+                  ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                  : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
               }`}
             >
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
@@ -517,34 +593,48 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
               labSound.playClick();
               setShowBestFitPanel((v) => !v);
             }}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               showBestFitPanel
-                ? 'comfort-accent-soft'
-                : 'comfort-btn-secondary'
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
             <span>Bandingkan 4 Model</span>
           </button>
+
+          <button
+            type="button"
+            data-testid="toggle-curve-predictor-btn"
+            onClick={handleTogglePredictor}
+            className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              showPredictor
+                ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold'
+                : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)]'
+            }`}
+          >
+            <Calculator className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+            <span>Prediksi X → Ŷ</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             data-testid="export-chart-png-btn"
             onClick={() => handleExportSvgOrPng('PNG')}
-            className="comfort-btn-secondary px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            className="px-2 py-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium cursor-pointer flex items-center gap-1 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+            <Download className="w-3 h-3 text-[var(--comfort-accent)]" aria-hidden="true" />
             <span>PNG</span>
           </button>
           <button
             type="button"
             data-testid="export-chart-svg-btn"
             onClick={() => handleExportSvgOrPng('SVG')}
-            className="comfort-btn-secondary px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            className="px-2 py-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium cursor-pointer flex items-center gap-1 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+            <Download className="w-3 h-3 text-[var(--comfort-accent)]" aria-hidden="true" />
             <span>SVG</span>
           </button>
         </div>
@@ -554,11 +644,11 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
       {showBestFitPanel && (
         <div
           data-testid="auto-best-fit-panel"
-          className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] p-3.5 space-y-2.5"
+          className="rounded-lg bg-[var(--comfort-surface-subtle)]/75 p-3 space-y-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs font-bold text-[var(--comfort-text)]">
-              Perbandingan Otomatis 4 Model Kurva (Auto-Best-Fit)
+            <div className="text-xs font-semibold text-[var(--comfort-text)]">
+              Perbandingan 4 Model Kurva
             </div>
             <button
               type="button"
@@ -567,10 +657,10 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                 labSound.playSuccessChime();
                 onChangeCurveModel(modelComparison.bestModel);
               }}
-              className="comfort-btn-primary px-3 py-1 rounded-lg text-2xs font-bold cursor-pointer flex items-center gap-1 whitespace-nowrap"
+              className="comfort-btn-primary px-2.5 py-1 rounded-md text-2xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap"
             >
               <Check className="w-3 h-3" />
-              <span>Terapkan Model Terbaik</span>
+              <span>Terapkan Terbaik</span>
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -586,11 +676,11 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                   }}
                   className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1 ${
                     isSelected
-                      ? 'bg-[var(--comfort-surface)] border-[var(--comfort-accent)] ring-1 ring-[var(--comfort-accent-border)]'
+                      ? 'bg-[var(--comfort-surface)] border-[var(--comfort-accent)]'
                       : 'bg-[var(--comfort-surface)] border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 text-2xs font-bold text-[var(--comfort-text)]">
+                  <div className="flex items-center justify-between gap-1 text-2xs font-semibold text-[var(--comfort-text)]">
                     <span className="truncate">{item.modelLabel}</span>
                     {item.isBest && (
                       <span className="text-2xs font-mono text-[var(--comfort-success)] shrink-0">
@@ -602,7 +692,7 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                     {item.equationString}
                   </div>
                   <div className="flex items-center justify-between text-2xs font-mono tabular-nums pt-0.5">
-                    <span className="text-[var(--comfort-accent)] font-bold">
+                    <span className="text-[var(--comfort-accent)] font-semibold">
                       R² {item.rSquared.toFixed(4)}
                     </span>
                     <span className="text-[var(--comfort-text-muted)]">
@@ -616,17 +706,154 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
         </div>
       )}
 
-      {/* Regression Equation Badge & Copy + Interactive Outlier Guide */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-[var(--comfort-surface-subtle)] p-3 rounded-xl border border-[var(--comfort-border)] font-mono">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[var(--comfort-text-muted)] font-sans font-bold">Persamaan:</span>
-          <span className="text-[var(--comfort-accent)] font-bold">{regression.equationString}</span>
+      {/* Interactive Scientific Curve Predictor (Interpolation & Extrapolation X -> Y-hat) */}
+      <AnimatePresence initial={false}>
+        {showPredictor && (
+          <motion.div
+            key="curve-predictor-drawer"
+            variants={ACCORDION_BODY_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="overflow-hidden"
+          >
+            <div
+              data-testid="curve-predictor-panel"
+              className="rounded-xl border border-[var(--comfort-accent-border)] bg-[var(--comfort-surface-subtle)] p-3.5 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--comfort-text)]">
+                  <Calculator className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+                  <span>Kalkulator Prediksi &amp; Interpolasi Kurva ({regression.modelLabel})</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-2xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick();
+                      setPredictorInputX(suggestDefaultPredictionX(activeFitPoints));
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] font-medium cursor-pointer"
+                  >
+                    Titik Tengah
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick();
+                      const xs = activeFitPoints.map((p) => p.x).filter(Number.isFinite);
+                      if (xs.length >= 2) {
+                        const lo = Math.min(...xs);
+                        const hi = Math.max(...xs);
+                        const ext = hi + Math.max(1, (hi - lo) * 0.25);
+                        setPredictorInputX(String(Math.abs(ext) >= 10 ? Number(ext.toFixed(1)) : Number(ext.toFixed(2))));
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] font-medium cursor-pointer"
+                  >
+                    +25% Ekstrapolasi
+                  </button>
+                  {curvePrediction && (
+                    <button
+                      type="button"
+                      data-testid="copy-curve-prediction-btn"
+                      onClick={handleCopyPredictionSummary}
+                      className="px-2 py-0.5 rounded-md bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-accent)] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedPrediction ? (
+                        <>
+                          <Check className="w-3 h-3 text-[var(--comfort-success)]" aria-hidden="true" />
+                          <span className="text-[var(--comfort-success)]">Tersalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" aria-hidden="true" />
+                          <span>Salin Analisis</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                <label className="md:col-span-4 flex flex-col gap-1">
+                  <span className="text-2xs font-medium text-[var(--comfort-text-muted)]">
+                    Masukkan Nilai {xAxisLabel} (X)
+                  </span>
+                  <input
+                    type="number"
+                    step="any"
+                    data-testid="curve-predictor-x-input"
+                    value={predictorInputX}
+                    onChange={(e) => setPredictorInputX(e.target.value)}
+                    placeholder="Contoh: 150"
+                    className="w-full px-3 py-1.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] font-mono text-xs text-[var(--comfort-text)] focus:outline-none focus:border-[var(--comfort-accent)] tabular-nums"
+                  />
+                </label>
+
+                <div className="md:col-span-8 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  {curvePrediction ? (
+                    <>
+                      <div className="space-y-0.5">
+                        <div className="text-2xs font-mono text-[var(--comfort-text-muted)]">
+                          Prediksi {y1AxisLabel} pada X = {curvePrediction.queryX}
+                        </div>
+                        <div
+                          data-testid="curve-predictor-y-output"
+                          className="font-mono text-base font-bold text-[var(--comfort-accent)] tabular-nums"
+                        >
+                          Ŷ = {curvePrediction.predictedY.toFixed(3)}
+                        </div>
+                      </div>
+                      <div className="text-right space-y-0.5">
+                        <div
+                          data-testid="curve-predictor-mode-label"
+                          className={`text-2xs font-mono font-bold ${
+                            curvePrediction.mode === 'interpolation'
+                              ? 'text-[var(--comfort-success)]'
+                              : 'text-[var(--comfort-warning)]'
+                          }`}
+                        >
+                          {curvePrediction.modeLabel}
+                          {curvePrediction.extrapolationPct > 0
+                            ? ` (+${curvePrediction.extrapolationPct}%)`
+                            : ''}
+                        </div>
+                        {curvePrediction.nearestPoint && (
+                          <div className="text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
+                            Terdekat: {curvePrediction.nearestPoint.label} (X={curvePrediction.nearestPoint.x}, Y={curvePrediction.nearestPoint.y})
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-[var(--comfort-text-muted)]">
+                      Masukkan angka X yang valid untuk menghitung prediksi Ŷ dan menampilkannya pada kurva regresi.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Unified Compact Equation & Quality Diagnostics Strip */}
+      <div
+        data-testid="regression-diagnostics-banner"
+        className="lab-formula-plate flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-2.5 rounded-xl text-xs"
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="font-mono font-bold text-[var(--comfort-accent)]">
+            {regression.equationString}
+          </span>
           <button
             type="button"
             data-testid="copy-equation-btn"
             onClick={handleCopyEquation}
-            title="Salin persamaan regresi & nilai R² ke papan klip"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--comfort-border)] bg-[var(--comfort-surface)] hover:border-[var(--comfort-accent-border)] text-2xs font-sans font-semibold text-[var(--comfort-text)] cursor-pointer transition-colors"
+            title="Salin persamaan regresi & nilai R²"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-2xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface)] cursor-pointer transition-colors"
           >
             {copiedEquation ? (
               <>
@@ -635,93 +862,47 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
               </>
             ) : (
               <>
-                <Copy className="w-3 h-3 text-[var(--comfort-text-muted)]" aria-hidden="true" />
+                <Copy className="w-3 h-3" aria-hidden="true" />
                 <span>Salin</span>
               </>
             )}
           </button>
-          <span className="text-2xs font-sans text-[var(--comfort-text-muted)]">
-            (<ScienceGlossaryTerm term="Slope/Gradien" />)
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-2xs font-sans">
-          <span className="text-[var(--comfort-text-muted)] flex items-center gap-1">
-            <Info className="w-3.5 h-3.5 text-[var(--comfort-accent)]" />
-            <span>
-              Klik titik untuk Kecualikan / Sertakan <ScienceGlossaryTerm term="Outlier" />:
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-1 text-[var(--comfort-text)]">
-            <span
-              className="w-2.5 h-2.5 rounded-full inline-block"
-              style={{ backgroundColor: palette.primary }}
-            />{' '}
-            Solid = Included
-          </span>
+          <span className="text-[var(--comfort-border)]" aria-hidden="true">·</span>
           <span
-            className="inline-flex items-center gap-1 font-semibold"
-            style={{ color: palette.critical }}
+            data-testid="regression-quality-label"
+            title={curveDiagnostics.diagnosticSummary}
+            className={`font-mono text-2xs font-semibold tabular-nums ${
+              curveDiagnostics.qualityTier === 'high'
+                ? 'text-[var(--comfort-success)]'
+                : curveDiagnostics.qualityTier === 'moderate'
+                ? 'text-[var(--comfort-accent)]'
+                : 'text-[var(--comfort-warning)]'
+            }`}
           >
-            <span
-              className="w-2.5 h-2.5 rounded-full border inline-block"
-              style={{ borderColor: palette.critical }}
-            />{' '}
-            Berongga ✕ = Outlier
+            {curveDiagnostics.qualityLabel}
           </span>
-        </div>
-      </div>
-
-      {/* Automated Curve Diagnostics & 1-Click Outlier Cleaning Panel */}
-      <div
-        data-testid="regression-diagnostics-banner"
-        className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-xs"
-      >
-        <div className="space-y-1 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-[var(--comfort-text)]">
-              Diagnostik Kualitas Kurva Otomatis
-            </span>
-            <span className="text-[var(--comfort-border)]" aria-hidden="true">·</span>
+          <span className="hidden md:inline text-2xs text-[var(--comfort-text-muted)]">
+            (<ScienceGlossaryTerm term="Slope/Gradien" /> · Klik titik untuk <ScienceGlossaryTerm term="Outlier" />)
+          </span>
+          {curveDiagnostics.candidateOutlierIndices.length > 0 && (
             <span
-              data-testid="regression-quality-label"
-              className={`font-mono text-2xs font-bold tabular-nums ${
-                curveDiagnostics.qualityTier === 'high'
-                  ? 'text-[var(--comfort-success)]'
-                  : curveDiagnostics.qualityTier === 'moderate'
-                  ? 'text-[var(--comfort-accent)]'
-                  : 'text-[var(--comfort-warning)]'
-              }`}
+              data-testid="detected-outliers-badge"
+              className="font-mono text-2xs font-semibold text-[var(--comfort-warning)] tabular-nums"
             >
-              {curveDiagnostics.qualityLabel}
+              · ✕ {curveDiagnostics.candidateOutlierIndices.length} Outlier ({curveDiagnostics.candidateOutlierLabels.join(', ')})
             </span>
-            {curveDiagnostics.candidateOutlierIndices.length > 0 && (
-              <>
-                <span className="text-[var(--comfort-border)]" aria-hidden="true">·</span>
-                <span
-                  data-testid="detected-outliers-badge"
-                  className="font-mono text-2xs font-bold text-[var(--comfort-warning)] tabular-nums"
-                >
-                  ✕ {curveDiagnostics.candidateOutlierIndices.length} Kandidat Outlier (
-                  {curveDiagnostics.candidateOutlierLabels.join(', ')})
-                </span>
-              </>
-            )}
-          </div>
-          <p className="text-2xs text-[var(--comfort-text-muted)] leading-relaxed">
-            {curveDiagnostics.diagnosticSummary}
-          </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {curveDiagnostics.candidateOutlierIndices.length > 0 && (
             <button
               type="button"
               data-testid="auto-clean-outliers-btn"
               onClick={handleAutoExcludeDetectedOutliers}
-              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-2xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-2xs transition-colors"
+              className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white font-semibold text-2xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>
                 Kecualikan Outlier ({curveDiagnostics.candidateOutlierIndices.length}) · R² →{' '}
                 {curveDiagnostics.projectedRSquared.toFixed(4)}
@@ -737,10 +918,10 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                 labSound.playSuccessChime();
                 onChangeCurveModel(curveDiagnostics.recommendedModel);
               }}
-              className="comfort-btn-primary px-2.5 py-1.5 rounded-lg font-bold text-2xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="comfort-btn-primary px-2.5 py-1 rounded-md font-semibold text-2xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
-              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Gunakan Model Rekomendasi</span>
+              <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Model Rekomendasi</span>
             </button>
           )}
 
@@ -748,18 +929,18 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
             type="button"
             data-testid="copy-diagnostics-report-btn"
             onClick={handleCopyDiagnosticReport}
-            title="Salin kesimpulan diagnostik regresi ke papan klip untuk ditempel ke LKS"
-            className="comfort-btn-secondary px-2.5 py-1.5 rounded-lg font-semibold text-2xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            title="Salin kesimpulan diagnostik regresi ke papan klip untuk LKS"
+            className="px-2 py-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface)] font-medium text-2xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             {copiedDiagnostics ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[var(--comfort-success)]" aria-hidden="true" />
-                <span className="text-[var(--comfort-success)]">Diagnostik Tersalin</span>
+                <Check className="w-3 h-3 text-[var(--comfort-success)]" aria-hidden="true" />
+                <span className="text-[var(--comfort-success)]">Tersalin</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-[var(--comfort-text-muted)]" aria-hidden="true" />
-                <span>Salin Diagnostik LKS</span>
+                <Copy className="w-3 h-3" aria-hidden="true" />
+                <span>Salin Diagnostik</span>
               </>
             )}
           </button>
@@ -768,7 +949,7 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
 
       {/* Interactive SVG Chart Viewport */}
       <div
-        className="relative w-full aspect-[2/1] min-h-[300px] max-h-[420px] rounded-xl border border-[var(--comfort-border)] overflow-hidden select-none"
+        className="relative w-full aspect-[2/1] min-h-[280px] max-h-[400px] rounded-xl border border-[var(--comfort-border)]/80 overflow-hidden select-none"
         style={{ backgroundColor: palette.canvasBg }}
       >
         <svg
@@ -777,6 +958,12 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
           className="w-full h-full"
           preserveAspectRatio="none"
         >
+          <defs>
+            <linearGradient id="regressionAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={palette.primary} stopOpacity="0.16" />
+              <stop offset="100%" stopColor={palette.primary} stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
           {/* Horizontal Gridlines */}
           {[0, 1, 2, 3, 4].map((i) => {
             const gy = padTop + (i / 4) * plotH;
@@ -938,6 +1125,15 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                 />
               ))}
             </g>
+          )}
+
+          {/* Subtle Area Fill under Regression Curve */}
+          {regressionAreaPathD && (
+            <path
+              d={regressionAreaPathD}
+              fill="url(#regressionAreaGrad)"
+              stroke="none"
+            />
           )}
 
           {/* Regression Curve Line */}
@@ -1163,6 +1359,55 @@ export const RegressionChartSection: React.FC<RegressionChartSectionProps> = ({
                 textAnchor="middle"
               >
                 ◆ Prediksi POE ({poePrediction.x}, {poePrediction.y})
+              </text>
+            </g>
+          )}
+          {/* Interactive Curve Predictor Crosshair Marker (X -> Y-hat) */}
+          {curvePrediction && (
+            <g data-testid="curve-predictor-svg-marker" pointerEvents="none">
+              <line
+                x1={padLeft}
+                y1={toScreenY1(curvePrediction.predictedY)}
+                x2={toScreenX(curvePrediction.queryX)}
+                y2={toScreenY1(curvePrediction.predictedY)}
+                stroke={curvePrediction.mode === 'interpolation' ? palette.secondary : palette.warning}
+                strokeWidth="1.6"
+                strokeDasharray="5 3"
+              />
+              <line
+                x1={toScreenX(curvePrediction.queryX)}
+                y1={toScreenY1(curvePrediction.predictedY)}
+                x2={toScreenX(curvePrediction.queryX)}
+                y2={svgHeight - padBottom}
+                stroke={curvePrediction.mode === 'interpolation' ? palette.secondary : palette.warning}
+                strokeWidth="1.6"
+                strokeDasharray="5 3"
+              />
+              <circle
+                cx={toScreenX(curvePrediction.queryX)}
+                cy={toScreenY1(curvePrediction.predictedY)}
+                r="10"
+                fill={curvePrediction.mode === 'interpolation' ? palette.secondary : palette.warning}
+                opacity="0.18"
+              />
+              <circle
+                cx={toScreenX(curvePrediction.queryX)}
+                cy={toScreenY1(curvePrediction.predictedY)}
+                r="5.5"
+                fill={curvePrediction.mode === 'interpolation' ? palette.secondary : palette.warning}
+                stroke={palette.pointStroke}
+                strokeWidth="2"
+              />
+              <text
+                x={Math.min(svgWidth - padRight - 55, Math.max(padLeft + 55, toScreenX(curvePrediction.queryX)))}
+                y={Math.max(padTop + 14, toScreenY1(curvePrediction.predictedY) - 13)}
+                fill={curvePrediction.mode === 'interpolation' ? palette.secondary : palette.warning}
+                fontSize="10"
+                fontFamily="monospace"
+                fontWeight="bold"
+                textAnchor="middle"
+              >
+                Ŷ={curvePrediction.predictedY.toFixed(2)} (X={curvePrediction.queryX})
               </text>
             </g>
           )}

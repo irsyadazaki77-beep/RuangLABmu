@@ -58,20 +58,35 @@ export function createLabRouter({
     });
   });
 
-  router.get('/api/lan-info', (_req, res) => {
+  router.get('/api/lan-info', (req, res) => {
+    const isCloudProduction =
+      process.env.NODE_ENV === 'production' && process.env.RUANGLAB_PORTABLE !== '1';
+    const isTeacherOrAdmin = Boolean(
+      req.authSession &&
+        (req.authSession.role === 'teacher' || req.authSession.role === 'admin')
+    );
+    if (isCloudProduction && !isTeacherOrAdmin) {
+      res.json({
+        primaryIp: 'cloud',
+        primaryLanIp: 'cloud',
+        localIps: [],
+        allLanIps: [],
+        port: getPort(),
+        lanUrl: '',
+        isLocalHotspotReady: false,
+        tip3T:
+          'Mode server cloud aktif. Untuk mode hotspot offline 3T tanpa internet, jalankan server lokal RuangLABmu di laptop sekolah.',
+      });
+      return;
+    }
     res.json(detectLanIps(os.networkInterfaces(), getPort()));
   });
 
   router.get('/api/rooms', (req, res) => {
-    const requestedSchoolId =
-      typeof req.query?.schoolId === 'string' && req.query.schoolId.trim()
-        ? req.query.schoolId.trim()
-        : undefined;
+    // Strictly isolate room listings by authenticated tenant; unauthenticated callers only see DEFAULT_SCHOOL_ID.
+    const scopedSchoolId = req.authSession?.schoolId || DEFAULT_SCHOOL_ID;
     const rooms = Array.from(state.activeLabRooms.values())
-      .filter((room) => {
-        if (!requestedSchoolId) return true;
-        return (room.schoolId || DEFAULT_SCHOOL_ID) === requestedSchoolId;
-      })
+      .filter((room) => (room.schoolId || DEFAULT_SCHOOL_ID) === scopedSchoolId)
       .map((room) => ({
         roomId: room.roomId,
         schoolId: room.schoolId || DEFAULT_SCHOOL_ID,
@@ -88,17 +103,41 @@ export function createLabRouter({
 
   router.get('/api/lab-state', requireAuthMiddleware, (req, res) => {
     state.pruneExpiredLocks();
-    const requestedRoomId =
+    const session = req.authSession!;
+    const requestedSchoolId = session.schoolId;
+    const queryRoomId =
       typeof req.query?.roomId === 'string' && req.query.roomId.trim()
         ? req.query.roomId.trim().toUpperCase()
-        : req.authSession?.roomId
-        ? req.authSession.roomId.trim().toUpperCase()
         : undefined;
-    const requestedSchoolId =
-      req.authSession?.schoolId ||
-      (typeof req.query?.schoolId === 'string' && req.query.schoolId.trim()
-        ? req.query.schoolId.trim()
-        : DEFAULT_SCHOOL_ID);
+    const boundRoomId = session.roomId ? session.roomId.trim().toUpperCase() : undefined;
+
+    if (
+      session.role === 'student' &&
+      boundRoomId &&
+      queryRoomId &&
+      queryRoomId !== boundRoomId
+    ) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        code: 'ROOM_ACCESS_DENIED',
+        message: 'Siswa tidak dapat membaca status ruangan praktikum lain.',
+      });
+      return;
+    }
+
+    const requestedRoomId = queryRoomId || boundRoomId;
+    if (requestedRoomId) {
+      const activeRoom = state.activeLabRooms.get(requestedRoomId);
+      if (activeRoom && (activeRoom.schoolId || DEFAULT_SCHOOL_ID) !== requestedSchoolId) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          code: 'SCHOOL_TENANT_MISMATCH',
+          message: 'Akses ditolak: Ruangan ini milik sekolah lain.',
+        });
+        return;
+      }
+    }
+
     const scoped = state.getScopedActivityState(requestedRoomId, requestedSchoolId);
     const paramLocks = Array.from(state.parameterLocks.values()).filter((lock) => {
       const lockMeta = lock as { roomId?: string; schoolId?: string };
@@ -213,9 +252,12 @@ export function createLabRouter({
       session,
       sessionToken: bodyToken,
       studentId: bodyStudentId,
-      schoolId,
+      schoolId: bodySchoolId,
       clientMutationId,
     } = check.data;
+
+    // Bind autosave schoolId strictly to the authenticated session when present
+    const schoolId = req.authSession?.schoolId || bodySchoolId || DEFAULT_SCHOOL_ID;
 
     if (clientMutationId) {
       const existingIdem = await state.asyncRepository.getIdempotencyKey(
@@ -244,11 +286,13 @@ export function createLabRouter({
         ? (session as Record<string, unknown>)
         : null;
     const claimedStudentId =
-      bodyStudentId ||
-      req.authSession?.sub ||
-      (sessionObj && typeof sessionObj.studentId === 'string' && sessionObj.studentId.trim()
-        ? sessionObj.studentId.trim()
-        : '');
+      req.authSession?.role === 'student'
+        ? req.authSession.sub
+        : bodyStudentId ||
+          req.authSession?.sub ||
+          (sessionObj && typeof sessionObj.studentId === 'string' && sessionObj.studentId.trim()
+            ? sessionObj.studentId.trim()
+            : '');
     const claimedModuleId =
       sessionObj && typeof sessionObj.moduleId === 'string' && sessionObj.moduleId.trim()
         ? sessionObj.moduleId.trim()
@@ -384,6 +428,35 @@ export function createLabRouter({
       return;
     }
 
+    const roomSchoolId =
+      restored.room?.schoolId || restored.dbRoom.school_id || DEFAULT_SCHOOL_ID;
+    if (req.authSession && req.authSession.schoolId !== roomSchoolId) {
+      state.database.setParticipantConnected(restored.dbRoom.pin, cleanParticipantId, false);
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        code: 'SCHOOL_TENANT_MISMATCH',
+        message: 'Akses ditolak: Ruangan ini milik sekolah lain.',
+      });
+      return;
+    }
+
+    if (restored.participant.role === 'teacher') {
+      const isVerifiedRoomTeacher = Boolean(
+        req.authSession &&
+          (req.authSession.role === 'teacher' || req.authSession.role === 'admin') &&
+          req.authSession.schoolId === roomSchoolId
+      );
+      if (!isVerifiedRoomTeacher) {
+        state.database.setParticipantConnected(restored.dbRoom.pin, cleanParticipantId, false);
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          code: 'UNAUTHORIZED_TEACHER_ROLE',
+          message: 'Pemulihan sesi Pengajar membutuhkan token sesi Pengajar yang terverifikasi.',
+        });
+        return;
+      }
+    }
+
     res.json({
       status: 'rejoined',
       roomPin: restored.dbRoom.pin,
@@ -403,7 +476,54 @@ export function createLabRouter({
       res.status(400).json(formatValidationErrorResponse(check));
       return;
     }
+    const session = req.authSession!;
     const { roomPin: cleanPin, params } = check.data;
+
+    // Resolve target room and enforce strict tenant & room ownership boundaries
+    let matchedActiveRoom = state.activeLabRooms.get(cleanPin.toUpperCase());
+    if (!matchedActiveRoom) {
+      for (const room of state.activeLabRooms.values()) {
+        if (room.pin === cleanPin) {
+          matchedActiveRoom = room;
+          break;
+        }
+      }
+    }
+    const dbRoom = state.database.getRoomByPin(matchedActiveRoom?.pin || cleanPin);
+    if (!matchedActiveRoom && !dbRoom) {
+      res.status(404).json({
+        error: 'NOT_FOUND',
+        code: 'ROOM_NOT_FOUND',
+        message: 'Ruangan praktikum tidak ditemukan.',
+      });
+      return;
+    }
+
+    const roomSchoolId =
+      matchedActiveRoom?.schoolId || dbRoom?.school_id || DEFAULT_SCHOOL_ID;
+    if (roomSchoolId !== session.schoolId) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        code: 'SCHOOL_TENANT_MISMATCH',
+        message: 'Akses ditolak: Anda tidak dapat memperbarui snapshot ruangan sekolah lain.',
+      });
+      return;
+    }
+
+    if (
+      session.role === 'student' &&
+      session.roomId &&
+      matchedActiveRoom &&
+      matchedActiveRoom.roomId !== session.roomId.toUpperCase()
+    ) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        code: 'ROOM_ACCESS_DENIED',
+        message: 'Akses ditolak: Anda hanya dapat memperbarui snapshot ruangan tempat Anda bergabung.',
+      });
+      return;
+    }
+
     const saved = state.saveRoomSimulationSnapshot(cleanPin, params);
     res.json({
       status: 'ok',

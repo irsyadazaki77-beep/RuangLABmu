@@ -19,6 +19,7 @@ import {
   createVectorArrowGroup,
   disposeThreeScene,
   disposeThreeSceneResources,
+  fitCanvasTextFontSize,
   orientAndScaleVectorArrow,
   smoothCameraDamp,
   smoothCameraTransition,
@@ -428,3 +429,22 @@ test('threeInteractionHelper throttles hover raycasting <= 30 Hz and snaps dragg
   assert.equal(isPointerClickGesture(8, 0), false);
   assert.equal(isPointerClickGesture(Number.NaN, 0), true);
 });
+
+test('fitCanvasTextFontSize shrinks long OLED readout strings so text never clips past bezel', () => {
+  let activeFontPx = 64;
+  const mockCtx = {
+    set font(val: string) {
+      const m = val.match(/(\d+)px/);
+      if (m) activeFontPx = Number(m[1]);
+    },
+    measureText: (text: string) => ({ width: text.length * activeFontPx * 0.62 }),
+  } as unknown as CanvasRenderingContext2D;
+
+  const shortPx = fitCanvasTextFontSize(mockCtx, '72 bpm', 432, 64, 30);
+  assert.equal(shortPx, 64);
+
+  const longPx = fitCanvasTextFontSize(mockCtx, 'VEI 3.8 · 12.5 km', 432, 64, 30);
+  assert.ok(longPx < 64 && longPx >= 30);
+  assert.ok('VEI 3.8 · 12.5 km'.length * longPx * 0.62 <= 432);
+});
+

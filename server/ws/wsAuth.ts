@@ -74,30 +74,54 @@ export function handleClientIdentify(
   payload: ClientIdentifyPayload,
   state: LabServerState
 ): void {
-  ws.userId = payload.userId;
-  ws.userName = payload.userName;
-  ws.groupId = payload.groupId;
-  ws.domain = payload.domain;
-  if (typeof payload.roomId === 'string' && payload.roomId.trim()) {
-    ws.roomId = payload.roomId.toUpperCase().trim();
-  }
-  if (typeof payload.schoolId === 'string' && payload.schoolId.trim()) {
-    ws.schoolId = payload.schoolId.trim();
-  } else if (!ws.schoolId) {
-    ws.schoolId = DEFAULT_SCHOOL_ID;
-  }
-
   const tokenVerifiedTeacher = applySessionTokenToSocket(
     ws,
     payload.sessionToken || payload.teacherToken
   );
 
+  // Enforce server-trusted schoolId and student subject from verified JWT;
+  // unauthenticated sockets are locked to DEFAULT_SCHOOL_ID and cannot spoof other tenants.
+  if (ws.sessionClaims) {
+    ws.schoolId = ws.sessionClaims.schoolId || DEFAULT_SCHOOL_ID;
+    ws.userId =
+      ws.sessionClaims.role === 'student'
+        ? ws.sessionClaims.sub
+        : payload.userId || ws.sessionClaims.sub;
+  } else {
+    ws.schoolId = DEFAULT_SCHOOL_ID;
+    ws.userId = payload.userId;
+  }
+
+  ws.userName = payload.userName;
+  ws.groupId = payload.groupId;
+  ws.domain = payload.domain;
+
+  // Never allow unverified sockets to bind ws.roomId to a PIN-protected room via client:identify.
+  const requestedRoomId =
+    typeof payload.roomId === 'string' && payload.roomId.trim()
+      ? payload.roomId.toUpperCase().trim()
+      : undefined;
+  if (requestedRoomId) {
+    const requestedRoom = state.activeLabRooms.get(requestedRoomId) as
+      | (LabRoom & { pinHash?: string })
+      | undefined;
+    const isAlreadyRoomMember = Boolean(requestedRoom?.clients[ws.socketId]);
+    const requestedRoomSchool = requestedRoom?.schoolId || DEFAULT_SCHOOL_ID;
+    const isSameSchoolTeacher =
+      tokenVerifiedTeacher && requestedRoomSchool === ws.schoolId;
+    const isRoomBoundStudent =
+      ws.sessionClaims?.role === 'student' &&
+      ws.sessionClaims.roomId === requestedRoomId &&
+      requestedRoomSchool === ws.schoolId;
+
+    if (isAlreadyRoomMember || isSameSchoolTeacher || isRoomBoundStudent) {
+      ws.roomId = requestedRoomId;
+    }
+  }
+
   const activeRoom = ws.roomId
     ? (state.activeLabRooms.get(ws.roomId) as (LabRoom & { pinHash?: string }) | undefined)
     : undefined;
-  if (activeRoom?.schoolId && !ws.sessionClaims) {
-    ws.schoolId = activeRoom.schoolId;
-  }
 
   if (tokenVerifiedTeacher) {
     ws.role = 'Pengajar';
@@ -113,13 +137,16 @@ export function handleClientIdentify(
     ws.role = authCheck.authorized ? 'Pengajar' : 'Siswa';
   }
 
-  if (ws.sessionClaims || ws.roomId) {
+  const isVerifiedRoomMember = Boolean(ws.roomId && activeRoom?.clients[ws.socketId]);
+  if (ws.sessionClaims || isVerifiedRoomMember) {
     state.pruneExpiredLocks();
     const scoped = state.getScopedActivityState(ws.roomId, ws.schoolId);
     const paramLocks = Array.from(state.parameterLocks.values()).filter((lock) => {
+      const lockMeta = lock as { roomId?: string; schoolId?: string };
+      const lockSchool = lockMeta.schoolId || DEFAULT_SCHOOL_ID;
+      if (lockSchool !== (ws.schoolId || DEFAULT_SCHOOL_ID)) return false;
       if (!ws.roomId) return true;
-      const lockRoomId = (lock as { roomId?: string }).roomId;
-      return !lockRoomId || lockRoomId.toUpperCase() === ws.roomId;
+      return !lockMeta.roomId || lockMeta.roomId.toUpperCase() === ws.roomId;
     });
     ws.send(
       JSON.stringify({

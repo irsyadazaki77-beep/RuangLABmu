@@ -51,7 +51,7 @@ export const CURRICULUM_CHAPTERS: CurriculumChapter[] = [
       'Mengukur viskositas zat cair dan kecepatan terminal jatuh bebas menggunakan Hukum Stokes.',
     ],
     prerequisites: ['Kinematika GLB/GLBB', 'Konsep massa jenis fluida'],
-    moduleIds: ['pendulum-harmonic', 'spring-hooke', 'stokes-viscosity'],
+    moduleIds: ['pendulum-harmonic', 'spring-hooke', 'stokes-viscosity', 'archimedes-buoyancy'],
     realWorldTheme: 'Sistem suspensi kendaraan, jam pendulum presisi & pelumas mesin industri',
   },
   {
@@ -109,7 +109,7 @@ export const CURRICULUM_CHAPTERS: CurriculumChapter[] = [
       'Menerapkan Hukum Lambert-Beer (A = ε·b·c) untuk analisis konsentrasi zat terlarut berwarna.',
     ],
     prerequisites: ['Konsep pH dan asam basa', 'Penyetaraan reaksi redoks'],
-    moduleIds: ['acid-base-titration', 'redox-electrochemistry', 'electrolysis-faraday', 'spectrophotometry-beer'],
+    moduleIds: ['acid-base-titration', 'buffer-henderson', 'redox-electrochemistry', 'electrolysis-faraday', 'spectrophotometry-beer'],
     realWorldTheme: 'Industri baterai kendaraan listrik nikel, pengolahan air bersih & uji laboratorium klinis',
   },
   {
@@ -129,7 +129,7 @@ export const CURRICULUM_CHAPTERS: CurriculumChapter[] = [
       'Memodelkan siklus osilasi populasi mangsa dan pemangsa menggunakan persamaan Lotka-Volterra.',
     ],
     prerequisites: ['Struktur sel tumbuhan & hewan', 'Konsep rantai makanan'],
-    moduleIds: ['photosynthesis-ingenhousz', 'enzyme-catalase', 'osmosis-plasmolysis', 'predator-prey-dynamics', 'mendel-genetics-dihybrid', 'dna-pcr-electrophoresis'],
+    moduleIds: ['photosynthesis-ingenhousz', 'enzyme-catalase', 'osmosis-plasmolysis', 'predator-prey-dynamics', 'mendel-genetics-dihybrid', 'dna-pcr-electrophoresis', 'microbiology-antibiotic'],
     realWorldTheme: 'Pertanian hidroponik modern, bioteknologi fermentasi & konservasi satwa liar Indonesia',
   },
   {
@@ -168,7 +168,7 @@ export const CURRICULUM_CHAPTERS: CurriculumChapter[] = [
       'Mengklasifikasikan kelas spektral bintang Harvard dan menghitung kecepatan resesi galaksi (v = H0·d).',
     ],
     prerequisites: ['Gravitasi Newton', 'Spektrum gelombang elektromagnetik'],
-    moduleIds: ['solar-kepler', 'planetary-atmosphere-greenhouse', 'milky-way-rotation', 'exoplanet-transit', 'stellar-wien-spectrum', 'doppler-redshift-binary', 'hubble-expansion'],
+    moduleIds: ['solar-kepler', 'planetary-atmosphere-greenhouse', 'milky-way-rotation', 'exoplanet-transit', 'stellar-wien-spectrum', 'doppler-redshift-binary', 'hubble-expansion', 'gravitational-lensing'],
     realWorldTheme: 'Eksplorasi wahana antariksa, observatorium Bosscha/Timau NTT & pencarian kehidupan ekstrasurya',
   },
   {
@@ -193,6 +193,8 @@ export const CURRICULUM_CHAPTERS: CurriculumChapter[] = [
       'earth-greenhouse-radiation',
       'earth-hydrology-darcy',
       'earth-radioactive-decay',
+      'earth-plate-volcano',
+      'earth-tsunami-shoaling',
     ],
     realWorldTheme: 'Mitigasi gempa BMKG Nusantara, perubahan iklim global, konservasi air tanah & arkeologi',
   },

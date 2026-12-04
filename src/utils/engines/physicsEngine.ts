@@ -10,7 +10,8 @@ export type PhysicsMode =
   | 'optics-young-slit'
   | 'photoelectric-planck'
   | 'standing-wave-melde'
-  | 'faraday-induction';
+  | 'faraday-induction'
+  | 'archimedes-buoyancy';
 
 export interface PhysicsParams {
   mass: number; // kg (0.5 - 50)
@@ -59,6 +60,10 @@ export interface PhysicsParams {
   magnetOscillationHz?: number; // f (0.2 - 4.0 Hz)
   coilAreaCm2?: number; // A (5 - 60 cm²)
   loadResistanceOhm?: number; // R (2 - 60 Ohm)
+  // Archimedes Buoyancy & Hydrometer
+  objectDensity?: number; // rho_b (200 - 4000 kg/m³)
+  objectVolumeL?: number; // V (0.2 - 5.0 L)
+  immersionDepthM?: number; // h (0.1 - 3.0 m)
 }
 
 export function normalizeLegacyPhysicsParams(
@@ -187,6 +192,16 @@ export interface FaradayInductionMetrics extends PhysicsMetricsBase {
   faradayAngularFreqRadS: number; // omega = 2 * pi * f (rad/s)
 }
 
+export interface ArchimedesBuoyancyMetrics extends PhysicsMetricsBase {
+  mode: 'archimedes-buoyancy';
+  archimedesWeightN: number; // W = rho_b * V * g (N)
+  archimedesBuoyantForceN: number; // F_A = rho_f * V_sub * g (N)
+  archimedesApparentWeightN: number; // W_semu = max(0, W - F_A) (N)
+  archimedesSubmergedPct: number; // % volume tercelup (0 - 100%)
+  archimedesDisplacedVolumeL: number; // Volume fluida terpindahkan (L)
+  archimedesHydrostaticKpa: number; // P_h = rho_f * g * h (kPa)
+}
+
 export type PhysicsMetrics =
   | NewtonInclineMetrics
   | ProjectileGravityMetrics
@@ -199,7 +214,8 @@ export type PhysicsMetrics =
   | OpticsYoungSlitMetrics
   | PhotoelectricPlanckMetrics
   | StandingWaveMeldeMetrics
-  | FaradayInductionMetrics;
+  | FaradayInductionMetrics
+  | ArchimedesBuoyancyMetrics;
 
 export interface KinematicsInstant {
   time: number; // s
@@ -530,6 +546,33 @@ export function calculatePhysicsMetrics(params: PhysicsParams): PhysicsMetrics {
         faradayPeakCurrentMa: safeRound(peakCurrentA * 1000, 1),
         faradayAvgPowerW: safeRound(avgPowerW, 3),
         faradayAngularFreqRadS: safeRound(omega, 2),
+      };
+    }
+
+    case 'archimedes-buoyancy': {
+      const rhoFluid = Math.max(400, finiteOr(params.fluidDensity, 1000)); // kg/m³
+      const rhoObj = Math.max(100, finiteOr(params.objectDensity, 2700)); // kg/m³ (Al ~2700)
+      const volL = Math.max(0.1, finiteOr(params.objectVolumeL, 1.5)); // L
+      const volM3 = volL * 1e-3;
+      const depthM = Math.max(0.05, finiteOr(params.immersionDepthM, 0.8));
+
+      const objWeightN = rhoObj * volM3 * gSafe;
+      const submergedFraction = Math.min(1, rhoObj / rhoFluid);
+      const displacedVolumeL = volL * submergedFraction;
+      const displacedVolumeM3 = displacedVolumeL * 1e-3;
+      const buoyantForceN = rhoFluid * displacedVolumeM3 * gSafe;
+      const apparentWeightN = Math.max(0, objWeightN - buoyantForceN);
+      const hydrostaticKpa = (rhoFluid * gSafe * depthM) / 1000;
+
+      return {
+        ...base,
+        mode: 'archimedes-buoyancy',
+        archimedesWeightN: safeRound(objWeightN, 2),
+        archimedesBuoyantForceN: safeRound(buoyantForceN, 2),
+        archimedesApparentWeightN: safeRound(apparentWeightN, 2),
+        archimedesSubmergedPct: safeRound(submergedFraction * 100, 1),
+        archimedesDisplacedVolumeL: safeRound(displacedVolumeL, 3),
+        archimedesHydrostaticKpa: safeRound(hydrostaticKpa, 2),
       };
     }
 

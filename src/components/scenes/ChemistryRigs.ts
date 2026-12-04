@@ -50,6 +50,7 @@ export interface ChemistrySpecialRigsHandle {
   spectroGroup: THREE.Group;
   leChatelierGroup: THREE.Group;
   electrolysisGroup: THREE.Group;
+  bufferGroup: THREE.Group;
   pistonHead: THREE.Mesh;
   leChatelierPiston: THREE.Mesh;
   update: (ctx: ChemistryRigUpdateContext) => void;
@@ -970,18 +971,23 @@ export function buildChemistrySpecialRigs(
   spectroGroup.add(transmittedBeam);
 
   // =========================================================
-  // 7. LE CHATELIER CHEMICAL EQUILIBRIUM (N2O4 <-> 2 NO2) 3D GROUP
+  // 7. LE CHATELIER CHEMICAL EQUILIBRIUM (N2O4 <-> 2 NO2) AUTOCLAVE REACTOR
   // =========================================================
   const leChatelierGroup = new THREE.Group();
   scene.add(leChatelierGroup);
 
+  const lcShadow = createContactShadowPlane(6.8, 4.2, 0.34);
+  lcShadow.position.set(0.3, 0.296, 0);
+  leChatelierGroup.add(lcShadow);
+
   const lcBathBase = new THREE.Mesh(
-    new RoundedBoxGeometry(3.8, 0.72, 3.4, 3, 0.05),
+    new RoundedBoxGeometry(3.85, 0.74, 3.45, 3, 0.05),
     darkFrameMat
   );
-  lcBathBase.position.set(0, 0.64, 0);
+  lcBathBase.position.set(0, 0.65, 0);
   lcBathBase.castShadow = true;
   lcBathBase.receiveShadow = true;
+  lcBathBase.name = 'Unit Reaktor Termostatik Le Chatelier';
   lcBathBase.userData = {
     draggableParam: 'equilibriumTempC',
     min: 0,
@@ -991,6 +997,37 @@ export function buildChemistrySpecialRigs(
   };
   leChatelierGroup.add(lcBathBase);
 
+  // Heavy brushed stainless autoclave bottom & top clamping flanges + 4 vertical tie-rods with hex nuts
+  const lcBottomFlange = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.74, 1.78, 0.14, 36),
+    brushedSteelMat
+  );
+  lcBottomFlange.position.set(0, 1.07, 0);
+  lcBottomFlange.castShadow = true;
+  const lcTopFlange = new THREE.Mesh(
+    new THREE.TorusGeometry(1.64, 0.11, 14, 40),
+    brushedSteelMat
+  );
+  lcTopFlange.rotation.x = Math.PI / 2;
+  lcTopFlange.position.set(0, 4.5, 0);
+  leChatelierGroup.add(lcBottomFlange, lcTopFlange);
+
+  for (let r = 0; r < 4; r++) {
+    const a = (r * Math.PI) / 2 + Math.PI / 4;
+    const rx = Math.cos(a) * 1.66;
+    const rz = Math.sin(a) * 1.66;
+    const tieRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, 3.55, 10),
+      brushedSteelMat
+    );
+    tieRod.position.set(rx, 2.82, rz);
+    const hexNutTop = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 6), brassMat);
+    hexNutTop.position.set(rx, 4.62, rz);
+    const hexNutBot = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 6), brassMat);
+    hexNutBot.position.set(rx, 1.18, rz);
+    leChatelierGroup.add(tieRod, hexNutTop, hexNutBot);
+  }
+
   const lcScreenTex = createInstrumentPanelTexture({
     title: 'LE CHATELIER REACTOR',
     primaryText: '25 °C · 1.0 atm',
@@ -998,18 +1035,38 @@ export function buildChemistrySpecialRigs(
     accentHex: '#f59e0b',
   });
   const lcScreenMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.1, 0.52),
+    new THREE.PlaneGeometry(2.15, 0.54),
     new THREE.MeshBasicMaterial({ map: lcScreenTex })
   );
-  lcScreenMesh.position.set(0, 0.65, 1.71);
+  lcScreenMesh.position.set(0, 0.66, 1.735);
   leChatelierGroup.add(lcScreenMesh);
 
-  // Thermal water-bath outer glass jacket + dynamic cold/hot bath thermal glow ring
+  // Helical Copper Thermal Exchange Coil spiraling inside the water-bath jacket
+  const coilPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 72; i++) {
+    const u = i / 72;
+    const ang = u * Math.PI * 10;
+    coilPts.push(new THREE.Vector3(Math.cos(ang) * 1.38, 1.24 + u * 2.52, Math.sin(ang) * 1.38));
+  }
+  const lcThermalCoilMat = new THREE.MeshStandardMaterial({
+    color: 0xb45309,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.25,
+    metalness: 0.82,
+    roughness: 0.24,
+  });
+  const lcThermalCoil = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coilPts), 84, 0.042, 10, false),
+    lcThermalCoilMat
+  );
+  leChatelierGroup.add(lcThermalCoil);
+
+  // Thermal water-bath outer glass jacket
   const lcOuterJacket = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.58, 1.58, 3.5, 36, 1, true),
+    new THREE.CylinderGeometry(1.58, 1.58, 3.45, 36, 1, true),
     glassMat
   );
-  lcOuterJacket.position.set(0, 2.75, 0);
+  lcOuterJacket.position.set(0, 2.8, 0);
   const lcBathWaterMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     emissive: 0x0284c7,
@@ -1020,10 +1077,10 @@ export function buildChemistrySpecialRigs(
     depthWrite: false,
   });
   const lcBathWaterSleeve = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.52, 1.52, 2.8, 32, 1, true),
+    new THREE.CylinderGeometry(1.52, 1.52, 2.82, 32, 1, true),
     lcBathWaterMat
   );
-  lcBathWaterSleeve.position.set(0, 2.45, 0);
+  lcBathWaterSleeve.position.set(0, 2.5, 0);
   leChatelierGroup.add(lcOuterJacket, lcBathWaterSleeve);
 
   // Inner sealed borosilicate reactor vessel
@@ -1031,11 +1088,11 @@ export function buildChemistrySpecialRigs(
     new THREE.CylinderGeometry(1.22, 1.22, 3.4, 36, 1, true),
     glassMat
   );
-  lcInnerReactor.position.set(0, 2.75, 0);
+  lcInnerReactor.position.set(0, 2.78, 0);
   lcInnerReactor.castShadow = true;
   leChatelierGroup.add(lcInnerReactor);
 
-  // Dynamic volumetric NO2/N2O4 gas core cylinder ( anchored at bottom y = 1.05 )
+  // Dynamic volumetric NO2/N2O4 gas core cylinder (anchored at bottom y = 1.05)
   const lcGasGeo = new THREE.CylinderGeometry(1.17, 1.17, 1.0, 32);
   lcGasGeo.translate(0, 0.5, 0);
   const lcGasMat = new THREE.MeshStandardMaterial({
@@ -1052,13 +1109,93 @@ export function buildChemistrySpecialRigs(
   lcGasCore.scale.y = 2.4;
   leChatelierGroup.add(lcGasCore);
 
-  // Movable pressure piston at top of reactor
+  // Side-mounted Analog Bourdon Pressure Manometer (right side of reactor)
+  const lcManometerGroup = new THREE.Group();
+  lcManometerGroup.position.set(2.15, 2.75, 0.15);
+  const lcManoStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.92, 12), brassMat);
+  lcManoStem.rotation.z = Math.PI / 2;
+  lcManoStem.position.set(-0.48, 0, 0);
+  const lcManoCase = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.22, 28), darkFrameMat);
+  lcManoCase.rotation.x = Math.PI / 2;
+  const lcManoBezel = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.042, 12, 32), brassMat);
+  lcManoBezel.position.z = 0.11;
+  const lcManoTex = createAnalogGaugeDialTexture({
+    min: 0,
+    max: 5,
+    unit: 'atm',
+    title: 'PRESSURE',
+    majorDivisions: 5,
+  });
+  const lcManoFace = new THREE.Mesh(
+    new THREE.CircleGeometry(0.5, 32),
+    new THREE.MeshBasicMaterial({ map: lcManoTex ?? undefined, color: lcManoTex ? 0xffffff : 0x0f172a })
+  );
+  lcManoFace.position.z = 0.115;
+  const lcPressureNeedlePivot = new THREE.Group();
+  lcPressureNeedlePivot.position.set(0, 0, 0.13);
+  const lcNeedleBlade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.028, 0.38, 0.014),
+    new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+  );
+  lcNeedleBlade.position.y = 0.15;
+  const lcNeedlePin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), brassMat);
+  lcNeedlePin.rotation.x = Math.PI / 2;
+  lcPressureNeedlePivot.add(lcNeedleBlade, lcNeedlePin);
+  lcManometerGroup.add(lcManoStem, lcManoCase, lcManoBezel, lcManoFace, lcPressureNeedlePivot);
+  leChatelierGroup.add(lcManometerGroup);
+
+  // External Thermal Circulator Chiller/Heater Unit (left side) + Braided Coolant Hoses
+  const lcCirculatorGroup = new THREE.Group();
+  lcCirculatorGroup.position.set(-2.95, 0.3, -0.15);
+  lcCirculatorGroup.rotation.y = 0.22;
+  const circBody = new THREE.Mesh(
+    new RoundedBoxGeometry(1.32, 1.55, 1.25, 3, 0.05),
+    darkFrameMat
+  );
+  circBody.position.y = 0.78;
+  circBody.castShadow = true;
+  const circVent = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.52, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.45 })
+  );
+  circVent.position.set(0, 0.52, 0.62);
+  const lcThermalLedMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 1.4,
+  });
+  const circLed = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), lcThermalLedMat);
+  circLed.position.set(-0.34, 1.25, 0.63);
+  const circDial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.1, 18), brushedSteelMat);
+  circDial.rotation.x = Math.PI / 2;
+  circDial.position.set(0.22, 1.22, 0.64);
+  lcCirculatorGroup.add(circBody, circVent, circLed, circDial);
+  leChatelierGroup.add(lcCirculatorGroup);
+
+  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
+  const hoseUpperCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-2.32, 1.55, -0.15),
+    new THREE.Vector3(-1.95, 2.35, -0.32),
+    new THREE.Vector3(-1.56, 3.25, -0.1),
+  ]);
+  const hoseLowerCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-2.32, 1.05, 0.05),
+    new THREE.Vector3(-1.92, 1.2, 0.18),
+    new THREE.Vector3(-1.56, 1.5, 0.05),
+  ]);
+  leChatelierGroup.add(
+    new THREE.Mesh(new THREE.TubeGeometry(hoseUpperCurve, 22, 0.048, 8, false), hoseMat),
+    new THREE.Mesh(new THREE.TubeGeometry(hoseLowerCurve, 22, 0.048, 8, false), hoseMat)
+  );
+
+  // Movable pressure piston at top of reactor with Viton O-ring seals
   const leChatelierPiston = new THREE.Mesh(
     new THREE.CylinderGeometry(1.19, 1.19, 0.34, 32),
     brushedSteelMat
   );
   leChatelierPiston.position.set(0, 3.45, 0);
   leChatelierPiston.castShadow = true;
+  leChatelierPiston.name = 'Piston Kompresi Tekanan P';
   leChatelierPiston.userData = {
     draggableParam: 'equilibriumPressureAtm',
     min: 0.2,
@@ -1066,18 +1203,25 @@ export function buildChemistrySpecialRigs(
     step: 0.1,
     label: 'Tekanan Sistem P (atm)',
   };
+  const oRingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+  const oRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.19, 0.032, 10, 36), oRingMat);
+  oRing1.rotation.x = Math.PI / 2;
+  oRing1.position.y = 0.09;
+  const oRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.19, 0.032, 10, 36), oRingMat);
+  oRing2.rotation.x = Math.PI / 2;
+  oRing2.position.y = -0.09;
   const lcPistonRod = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.16, 1.65, 16),
     brushedSteelMat
   );
   lcPistonRod.position.set(0, 0.95, 0);
   const lcPistonHandle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.36, 0.16, 24),
+    new THREE.CylinderGeometry(0.45, 0.38, 0.18, 24),
     brassMat
   );
   lcPistonHandle.position.set(0, 1.75, 0);
   lcPistonHandle.userData = leChatelierPiston.userData;
-  leChatelierPiston.add(lcPistonRod, lcPistonHandle);
+  leChatelierPiston.add(oRing1, oRing2, lcPistonRod, lcPistonHandle);
   leChatelierGroup.add(leChatelierPiston);
 
   // Floating N2O4 dimer (2-sphere pairs) & NO2 monomer particles inside chamber
@@ -1085,7 +1229,7 @@ export function buildChemistrySpecialRigs(
   const lcParticleStates: { pos: THREE.Vector3; vel: THREE.Vector3 }[] = [];
   const lcPartPool = createInstancedParticlePool(
     LC_PARTICLES_MAX * 2,
-    new THREE.SphereGeometry(0.085, 12, 12),
+    new THREE.SphereGeometry(0.088, 12, 12),
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.25,
@@ -1307,11 +1451,237 @@ export function buildChemistrySpecialRigs(
   );
   const _elecWirePos = new THREE.Vector3();
 
+  // =========================================================
+  // 8. BUFFER SOLUTION (HENDERSON-HASSELBALCH) DUAL COMPARATOR 3D RIG
+  // =========================================================
+  const bufferGroup = new THREE.Group();
+  scene.add(bufferGroup);
+
+  const bufLeftShadow = createContactShadowPlane(1.25, 1.25, 0.36);
+  bufLeftShadow.position.set(-1.75, 0.296, 0.25);
+  const bufRightShadow = createContactShadowPlane(1.25, 1.25, 0.36);
+  bufRightShadow.position.set(1.75, 0.296, 0.25);
+  bufferGroup.add(bufLeftShadow, bufRightShadow);
+
+  // Twin Magnetic Stirrer Pads (Left: Buffer, Right: Pure Water Control)
+  const bufLeftPad = new THREE.Mesh(
+    new RoundedBoxGeometry(2.15, 0.22, 2.15, 3, 0.04),
+    darkFrameMat
+  );
+  bufLeftPad.position.set(-1.75, 0.4, 0.25);
+  bufLeftPad.castShadow = true;
+  const bufRightPad = new THREE.Mesh(
+    new RoundedBoxGeometry(2.15, 0.22, 2.15, 3, 0.04),
+    darkFrameMat
+  );
+  bufRightPad.position.set(1.75, 0.4, 0.25);
+  bufRightPad.castShadow = true;
+  bufferGroup.add(bufLeftPad, bufRightPad);
+
+  const bufLeftBeaker = new THREE.Mesh(sharedBeakerGeo, glassMat);
+  bufLeftBeaker.position.set(-1.75, 0.51, 0.25);
+  bufLeftBeaker.castShadow = true;
+  bufLeftBeaker.name = 'Gelas Kimia Larutan Penyangga (Buffer)';
+
+  const bufRightBeaker = new THREE.Mesh(sharedBeakerGeo, glassMat);
+  bufRightBeaker.position.set(1.75, 0.51, 0.25);
+  bufRightBeaker.castShadow = true;
+  bufRightBeaker.name = 'Gelas Kimia Kontrol Air Murni';
+  bufferGroup.add(bufLeftBeaker, bufRightBeaker);
+
+  if (beakerScaleTex) {
+    const bufLeftScale = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.926, 0.926, 1.5, 32, 1, true),
+      graduationOverlayMat(beakerScaleTex)
+    );
+    bufLeftScale.position.set(-1.75, 1.38, 0.25);
+    bufLeftScale.rotation.y = -Math.PI * 0.4;
+    const bufRightScale = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.926, 0.926, 1.5, 32, 1, true),
+      graduationOverlayMat(beakerScaleTex)
+    );
+    bufRightScale.position.set(1.75, 1.38, 0.25);
+    bufRightScale.rotation.y = -Math.PI * 0.4;
+    bufferGroup.add(bufLeftScale, bufRightScale);
+  }
+
+  // Live Wobble Liquids in Both Beakers (Universal Indicator Color Shift!)
+  const bufLiquidMat = createLiquidWobbleMaterial(0xf59e0b, 0.72);
+  const waterLiquidMat = createLiquidWobbleMaterial(0x10b981, 0.68);
+  liquidShaderMaterials.push(bufLiquidMat, waterLiquidMat);
+
+  const bufLiquidMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.84, 0.84, 1.28, 30, 8),
+    bufLiquidMat
+  );
+  bufLiquidMesh.position.set(-1.75, 1.18, 0.25);
+  const waterLiquidMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.84, 0.84, 1.28, 30, 8),
+    waterLiquidMat
+  );
+  waterLiquidMesh.position.set(1.75, 1.18, 0.25);
+  bufferGroup.add(bufLiquidMesh, waterLiquidMesh);
+
+  // Spinning PTFE Magnetic Stir Bars
+  const bufStirLeft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.56, 12),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 })
+  );
+  bufStirLeft.rotation.z = Math.PI / 2;
+  bufStirLeft.position.set(-1.75, 0.62, 0.25);
+  const bufStirRight = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.56, 12),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 })
+  );
+  bufStirRight.rotation.z = Math.PI / 2;
+  bufStirRight.position.set(1.75, 0.62, 0.25);
+  bufferGroup.add(bufStirLeft, bufStirRight);
+
+  // Submerged Glass pH Electrodes in Both Beakers
+  const createPhElectrode = (xPos: number) => {
+    const g = new THREE.Group();
+    g.position.set(xPos, 1.9, -0.15);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.75, 16), glassMat);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 14, 14),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.2 })
+    );
+    bulb.position.y = -0.88;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.22, 16), darkFrameMat);
+    cap.position.y = 0.92;
+    g.add(stem, bulb, cap);
+    return g;
+  };
+  bufferGroup.add(createPhElectrode(-2.12), createPhElectrode(2.12));
+
+  // Overhead Dual-Pipette Dropper Bridge for Acid (+HCl) / Base (-NaOH) Addition
+  const bufGantryLeft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 3.6, 14),
+    brushedSteelMat
+  );
+  bufGantryLeft.position.set(-2.95, 2.05, 0.25);
+  const bufGantryRight = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 3.6, 14),
+    brushedSteelMat
+  );
+  bufGantryRight.position.set(2.95, 2.05, 0.25);
+  const bufBridgeBar = new THREE.Mesh(
+    new RoundedBoxGeometry(6.15, 0.16, 0.24, 2, 0.02),
+    darkFrameMat
+  );
+  bufBridgeBar.position.set(0, 3.78, 0.25);
+  bufBridgeBar.name = 'Pipet Penetes Asam/Basa Ganda';
+  bufBridgeBar.userData = {
+    draggableParam: 'addedStrongAcidMm',
+    min: -60,
+    max: 60,
+    step: 5,
+    label: 'Gangguan HCl / NaOH (mmol/L)',
+  };
+  bufferGroup.add(bufGantryLeft, bufGantryRight, bufBridgeBar);
+
+  const createDropperPipette = (xPos: number) => {
+    const g = new THREE.Group();
+    g.position.set(xPos, 3.22, 0.25);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.96, 18), glassMat);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.025, 0.34, 16), glassMat);
+    tip.position.y = -0.62;
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.55 })
+    );
+    bulb.scale.set(1, 1.35, 1);
+    bulb.position.y = 0.62;
+    g.add(body, tip, bulb);
+    return g;
+  };
+  bufferGroup.add(createDropperPipette(-1.75), createDropperPipette(1.75));
+
+  const bufDropMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,
+    emissive: 0xf43f5e,
+    emissiveIntensity: 0.45,
+    roughness: 0.12,
+  });
+  const bufDropLeft = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), bufDropMat);
+  const bufDropRight = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), bufDropMat);
+  bufDropLeft.visible = false;
+  bufDropRight.visible = false;
+  bufferGroup.add(bufDropLeft, bufDropRight);
+
+  // Conjugate Acid-Base Reserve Ions (HA amber vs A- cyan) floating inside Left Buffer Beaker
+  const BUF_IONS_COUNT = 24;
+  const bufIonPool = createInstancedParticlePool(
+    BUF_IONS_COUNT,
+    new THREE.SphereGeometry(0.055, 10, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x14b8a6,
+      emissiveIntensity: 0.4,
+      roughness: 0.2,
+    }),
+    bufferGroup
+  );
+
+  // Center Dual-Channel Digital pH Comparator Console elevated cleanly behind beakers (x = 0, z = -1.45)
+  const bufConsolePedestal = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 1.15, 0.45),
+    darkFrameMat
+  );
+  bufConsolePedestal.position.set(0, 0.575, -1.45);
+  bufConsolePedestal.castShadow = true;
+  bufferGroup.add(bufConsolePedestal);
+
+  const bufConsoleHousing = new THREE.Mesh(
+    new RoundedBoxGeometry(2.75, 1.55, 0.62, 3, 0.05),
+    darkFrameMat
+  );
+  bufConsoleHousing.position.set(0, 1.92, -1.45);
+  bufConsoleHousing.castShadow = true;
+  bufConsoleHousing.name = 'Konsol Komparator pH Buffer vs Air';
+  const bufConsoleTex = createInstrumentPanelTexture({
+    title: 'BUFFER pH COMPARATOR',
+    primaryText: 'BUF 4.76 · AIR 7.00',
+    secondaryText: 'ΔpH=0.00 · β=0.115 M/pH',
+    accentHex: '#14b8a6',
+    width: 380,
+    height: 168,
+  });
+  const bufConsoleScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.48, 1.16),
+    new THREE.MeshBasicMaterial({ map: bufConsoleTex ?? undefined })
+  );
+  bufConsoleScreen.position.set(0, 0.04, 0.318);
+  bufConsoleHousing.add(bufConsoleScreen);
+  bufferGroup.add(bufConsoleHousing);
+
+  // Two Vertical pH Indicator Columns flanking the Console
+  const bufBarGeo = new THREE.BoxGeometry(0.18, 1.0, 0.18);
+  bufBarGeo.translate(0, 0.5, 0);
+  const bufPhBarMat = new THREE.MeshStandardMaterial({
+    color: 0x14b8a6,
+    emissive: 0x14b8a6,
+    emissiveIntensity: 0.42,
+    roughness: 0.25,
+  });
+  const waterPhBarMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 0.42,
+    roughness: 0.25,
+  });
+  const bufPhBar = new THREE.Mesh(bufBarGeo, bufPhBarMat);
+  bufPhBar.position.set(-1.58, 0.34, -1.25);
+  const waterPhBar = new THREE.Mesh(bufBarGeo, waterPhBarMat);
+  waterPhBar.position.set(1.58, 0.34, -1.25);
+  bufferGroup.add(bufPhBar, waterPhBar);
+
   let lastVoltKey = '';
   let lastHotplateKey = '';
   let lastSpectroKey = '';
   let lastLcKey = '';
   let lastElecKey = '';
+  let lastBufKey = '';
 
   const update = (ctx: ChemistryRigUpdateContext) => {
     const {
@@ -1332,6 +1702,7 @@ export function buildChemistrySpecialRigs(
     spectroGroup.visible = p.mode === 'spectrophotometry-beer';
     leChatelierGroup.visible = p.mode === 'chemical-equilibrium-lechatelier';
     electrolysisGroup.visible = p.mode === 'electrolysis-faraday';
+    bufferGroup.visible = p.mode === 'buffer-henderson';
 
     if (isRedox) {
       const rawECell = m.nernstCellPotentialE ?? 1.1;
@@ -1563,11 +1934,23 @@ export function buildChemistrySpecialRigs(
       const kpVal = m.leChatelierKp ?? 0.142;
       const colorStyle = m.no2GasColorHex || '#d97706';
 
-      // Thermal water bath color visually contrasts ice bath (<20°C) vs hot bath (>50°C)
+      // Thermal water bath + helical copper exchange coil + circulator LED respond to T (°C)
       const bathHex = tempC < 20 ? 0x38bdf8 : tempC > 50 ? 0xf97316 : 0x64748b;
       lcBathWaterMat.color.setHex(bathHex);
       lcBathWaterMat.emissive.setHex(bathHex);
       lcBathWaterMat.opacity = tempC < 20 || tempC > 50 ? 0.34 : 0.16;
+      lcThermalCoilMat.emissive.setHex(tempC < 20 ? 0x0ea5e9 : tempC > 50 ? 0xea580c : 0x475569);
+      lcThermalCoilMat.emissiveIntensity = tempC < 20 ? 0.55 : tempC > 50 ? 0.85 : 0.12;
+      lcThermalLedMat.color.setHex(tempC < 20 ? 0x38bdf8 : tempC > 50 ? 0xf43f5e : 0x10b981);
+      lcThermalLedMat.emissive.setHex(tempC < 20 ? 0x0284c7 : tempC > 50 ? 0xe11d48 : 0x059669);
+
+      // Bourdon manometer needle sweep (0..5 atm -> +2.12 rad to -2.12 rad)
+      const manoTargetRad = 2.12 - Math.max(0, Math.min(1, pressAtm / 5.0)) * 4.24;
+      lcPressureNeedlePivot.rotation.z = THREE.MathUtils.lerp(
+        lcPressureNeedlePivot.rotation.z,
+        manoTargetRad,
+        0.24
+      );
 
       // Piston height compresses as pressure increases from 0.2 -> 5.0 atm
       const normP = Math.max(0, Math.min(1, (pressAtm - 0.2) / 4.8));
@@ -1585,7 +1968,7 @@ export function buildChemistrySpecialRigs(
         lastLcKey = lcKey;
         updateInstrumentPanelTexture(lcScreenTex, {
           title: 'LE CHATELIER REACTOR',
-          primaryText: `${tempC.toFixed(0)}°C · P=${pressAtm.toFixed(1)}atm`,
+          primaryText: `${tempC.toFixed(0)}°C · ${pressAtm.toFixed(1)} atm`,
           secondaryText: `Kp=${kpVal.toFixed(2)} · NO₂=${no2Pct.toFixed(1)}%`,
           accentHex: no2Pct >= 50 ? '#ea580c' : '#38bdf8',
         });
@@ -1691,6 +2074,72 @@ export function buildChemistrySpecialRigs(
           accentHex: '#38bdf8',
         });
       }
+    } else if (p.mode === 'buffer-henderson') {
+      const bufPh = m.bufferPh ?? 4.76;
+      const waterPh = m.unbufferedWaterPh ?? 7.0;
+      const deltaPh = m.bufferDeltaPh ?? 0;
+      const beta = m.bufferCapacityBeta ?? 0.115;
+      const addedMm = p.addedStrongAcidMm ?? 0;
+
+      // Live universal indicator tint in Buffer (left) vs Unbuffered Water (right)
+      bufLiquidMat.uniforms.uColor.value.setStyle(m.bufferColorHex || '#f59e0b');
+      waterLiquidMat.uniforms.uColor.value.setStyle(m.waterColorHex || '#10b981');
+
+      // Spin PTFE stir bars smoothly
+      bufStirLeft.rotation.y += 0.14;
+      bufStirRight.rotation.y += 0.14;
+
+      // Update vertical pH indicator columns (height proportional to 0..14 pH)
+      const bufBarH = Math.max(0.12, (bufPh / 14) * 1.75);
+      const waterBarH = Math.max(0.12, (waterPh / 14) * 1.75);
+      bufPhBar.scale.y = THREE.MathUtils.lerp(bufPhBar.scale.y, bufBarH, 0.2);
+      waterPhBar.scale.y = THREE.MathUtils.lerp(waterPhBar.scale.y, waterBarH, 0.2);
+      bufPhBarMat.color.setStyle(m.bufferColorHex || '#f59e0b');
+      bufPhBarMat.emissive.setStyle(m.bufferColorHex || '#f59e0b');
+      waterPhBarMat.color.setStyle(m.waterColorHex || '#10b981');
+      waterPhBarMat.emissive.setStyle(m.waterColorHex || '#10b981');
+
+      // Animate falling acid (+HCl, rose) or base (-NaOH, indigo) droplets from both pipettes
+      if (Math.abs(addedMm) >= 1) {
+        const dropHex = addedMm > 0 ? 0xf43f5e : 0x6366f1;
+        bufDropMat.color.setHex(dropHex);
+        bufDropMat.emissive.setHex(dropHex);
+        const speed = 1.2 + Math.min(2.2, Math.abs(addedMm) / 25);
+        const phase = (t * speed) % 1.0;
+        const dropY = 2.48 - phase * phase * 0.68;
+        bufDropLeft.visible = true;
+        bufDropRight.visible = true;
+        bufDropLeft.position.set(-1.75, dropY, 0.25);
+        bufDropRight.position.set(1.75, dropY, 0.25);
+      } else {
+        bufDropLeft.visible = false;
+        bufDropRight.visible = false;
+      }
+
+      // Orbiting HA (amber) & A- (cyan) conjugate reserve ions inside Left Buffer Beaker
+      const activeIons = Math.max(10, Math.round(BUF_IONS_COUNT * particleScale));
+      const ratio = m.bufferRatioBaseToAcid ?? 1.0;
+      const baseFraction = ratio / (1 + ratio);
+      const baseCutoff = Math.round(activeIons * baseFraction);
+      for (let i = 0; i < activeIons; i++) {
+        const ang = i * 2.399 + t * (1.1 + (i % 4) * 0.22);
+        const rad = 0.18 + ((i * 0.17) % 0.52);
+        const iy = 0.72 + ((i * 0.19 + Math.sin(t * 2 + i) * 0.08 + 1) % 0.92);
+        bufIonPool.setTransform(i, -1.75 + Math.cos(ang) * rad, iy, 0.25 + Math.sin(ang) * rad, 0.95);
+        bufIonPool.setColor(i, i < baseCutoff ? 0x38bdf8 : 0xf59e0b);
+      }
+      bufIonPool.commit(activeIons);
+
+      const bufKey = `${bufPh.toFixed(2)}|${waterPh.toFixed(2)}|${beta.toFixed(3)}|${addedMm}`;
+      if (bufKey !== lastBufKey) {
+        lastBufKey = bufKey;
+        updateInstrumentPanelTexture(bufConsoleTex, {
+          title: 'BUFFER pH COMPARATOR',
+          primaryText: `BUF ${bufPh.toFixed(2)} · AIR ${waterPh.toFixed(2)}`,
+          secondaryText: `ΔpH=±${deltaPh.toFixed(2)} · β=${beta.toFixed(3)} M/pH`,
+          accentHex: deltaPh < 0.6 ? '#14b8a6' : '#f43f5e',
+        });
+      }
     }
   };
 
@@ -1701,6 +2150,7 @@ export function buildChemistrySpecialRigs(
     spectroGroup,
     leChatelierGroup,
     electrolysisGroup,
+    bufferGroup,
     pistonHead,
     leChatelierPiston,
     update,
@@ -1711,8 +2161,10 @@ export function buildChemistrySpecialRigs(
       hotplateScreenTex?.dispose();
       spectroScreenTex?.dispose();
       lcScreenTex?.dispose();
+      lcManoTex?.dispose();
       elecScreenTex?.dispose();
       elecAmmeterTex?.dispose();
+      bufConsoleTex?.dispose();
     },
   };
 }

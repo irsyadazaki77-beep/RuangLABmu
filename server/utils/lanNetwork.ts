@@ -79,57 +79,80 @@ export function detectLanIps(
   };
 }
 
+export interface PortFallbackOptions {
+  retryPreferredAttempts?: number;
+  retryDelayMs?: number;
+}
+
 /**
  * Starts an HTTP server on preferredPort and automatically falls back to
  * consecutive ports (3001, 3002, ...) if EADDRINUSE occurs.
+ * Supports retrying preferredPort briefly during restarts before falling back.
  */
 export async function listenWithPortFallback(
   server: http.Server,
   preferredPort: number,
   host = '0.0.0.0',
-  maxAttempts = 10
+  maxAttempts = 10,
+  options?: PortFallbackOptions
 ): Promise<number> {
+  const retryPreferredAttempts = Math.max(0, options?.retryPreferredAttempts ?? 0);
+  const retryDelayMs = Math.max(10, options?.retryDelayMs ?? 200);
+
+  const tryBind = (port: number) =>
+    new Promise<void>((resolve, reject) => {
+      const onError = (err: NodeJS.ErrnoException) => {
+        server.off('listening', onListening);
+        reject(err);
+      };
+      const onListening = () => {
+        server.off('error', onError);
+        resolve();
+      };
+
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(port, host);
+    });
+
   for (let offset = 0; offset <= maxAttempts; offset += 1) {
     const candidatePort = preferredPort + offset;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const onError = (err: NodeJS.ErrnoException) => {
-          server.off('listening', onListening);
-          reject(err);
-        };
-        const onListening = () => {
-          server.off('error', onError);
-          resolve();
-        };
+    const retriesForThisPort = offset === 0 ? retryPreferredAttempts : 0;
 
-        server.once('error', onError);
-        server.once('listening', onListening);
-        server.listen(candidatePort, host);
-      });
+    for (let attempt = 0; attempt <= retriesForThisPort; attempt += 1) {
+      try {
+        await tryBind(candidatePort);
 
-      if (offset > 0) {
-        logger.warn('Preferred port busy, fell back to alternate port', {
-          preferredPort,
-          activePort: candidatePort,
-        });
-      }
-      return candidatePort;
-    } catch (err) {
-      const errnoErr = err as NodeJS.ErrnoException;
-      if (errnoErr.code === 'EADDRINUSE' && offset < maxAttempts) {
-        logger.warn('Port already in use (EADDRINUSE), trying next port', {
-          candidatePort,
-          nextPort: candidatePort + 1,
-        });
-        continue;
-      }
+        if (offset > 0) {
+          logger.warn('Preferred port busy, fell back to alternate port', {
+            preferredPort,
+            activePort: candidatePort,
+          });
+        }
+        return candidatePort;
+      } catch (err) {
+        const errnoErr = err as NodeJS.ErrnoException;
+        if (errnoErr.code === 'EADDRINUSE' && attempt < retriesForThisPort) {
+          await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
+          continue;
+        }
+        if (errnoErr.code === 'EADDRINUSE' && offset < maxAttempts) {
+          logger.warn('Port already in use (EADDRINUSE), trying next port', {
+            candidatePort,
+            nextPort: candidatePort + 1,
+          });
+          break;
+        }
 
-      if (errnoErr.code === 'EADDRINUSE') {
-        throw new Error(
-          `Semua port ${preferredPort}–${candidatePort} sedang digunakan aplikasi lain. Tutup aplikasi yang memakai port tersebut atau atur variabel PORT.`
-        );
+        if (errnoErr.code === 'EADDRINUSE') {
+          const portLabel =
+            maxAttempts === 0 ? `${preferredPort}` : `${preferredPort}–${candidatePort}`;
+          throw new Error(
+            `Port ${portLabel} sedang digunakan aplikasi lain. Tutup aplikasi yang memakai port tersebut atau atur variabel PORT.`
+          );
+        }
+        throw err;
       }
-      throw err;
     }
   }
 

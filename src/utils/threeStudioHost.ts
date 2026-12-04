@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import {
   captureComposerSnapshot,
   configureLabRenderer,
@@ -10,6 +11,10 @@ import {
   type CameraSyncPose,
   type StudioComposerHandle,
 } from './threeStudioKit';
+import {
+  createHighContrastStudioEnvTexture,
+  createStudioCycloramaDome,
+} from './threeVisualUpgrade';
 import {
   applyQualityTierToRenderer,
   createAdaptiveQualityController,
@@ -22,6 +27,8 @@ import {
   type PostProcessingDomainPreset,
 } from './threePostProcessing';
 import { useUIStore } from '../stores/useUIStore';
+
+let rectAreaUniformsInitialized = false;
 
 export interface ThreeStudioHostOptions {
   container: HTMLElement;
@@ -199,10 +206,10 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
   const handleWebGLContextRestored = () => {
     isContextLost = false;
     configureLabRenderer(renderer, {
-      exposure: options.toneMappingExposure ?? 1.05,
+      exposure: options.toneMappingExposure ?? 1.0,
       isSoftwareGl,
       isLite: qualityController.getTier() === '3t-saver',
-      pixelRatioCap: 1.5,
+      pixelRatioCap: 2.0,
     });
     applyQualityTierToRenderer(renderer, qualityController.getTier(), {
       isSoftwareGl,
@@ -266,66 +273,9 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
 
   let envTexture: THREE.Texture;
   if (isSoftwareGl) {
-    // High-contrast 256x128 architectural studio softbox equirectangular reflection map (<2ms)
-    // Gives brushed steel, brass, ceramic, and borosilicate glass vivid, realistic studio specular highlights on SwiftShader/3T devices.
-    const w = 256;
-    const h = 128;
-    const data = new Uint8Array(w * h * 4);
-    for (let y = 0; y < h; y++) {
-      const v = y / (h - 1); // 0 = floor, 1 = zenith
-      for (let x = 0; x < w; x++) {
-        const u = x / (w - 1);
-        const idx = (y * w + x) * 4;
-
-        // Smooth architectural laboratory room ambient gradient with crisp horizon contrast line
-        const horizonBand = Math.exp(-Math.pow((v - 0.49) / 0.08, 2));
-        const upperSky = Math.max(0, (v - 0.47) / 0.53);
-        const floorBounce = Math.max(0, (0.49 - v) / 0.49);
-
-        let r = 28 + upperSky * 124 + horizonBand * 46 - floorBounce * 10;
-        let g = 34 + upperSky * 130 + horizonBand * 48 - floorBounce * 8;
-        let b = 46 + upperSky * 140 + horizonBand * 52 - floorBounce * 4;
-
-        // Three crisp overhead laboratory LED linear diffuser panels (creates unmistakable studio metal highlights)
-        const stripLat = Math.exp(-Math.pow((v - 0.85) / 0.042, 2));
-        const stripMask =
-          (u > 0.1 && u < 0.34 ? 1 : 0) +
-          (u > 0.42 && u < 0.62 ? 1.15 : 0) +
-          (u > 0.7 && u < 0.9 ? 1 : 0);
-        const overhead = stripLat * stripMask * 142;
-
-        // Warm studio key softbox (upper right)
-        const keyBox =
-          Math.exp(-Math.pow((u - 0.22) / 0.085, 2)) *
-          Math.exp(-Math.pow((v - 0.65) / 0.095, 2)) *
-          135;
-
-        // Cool north-light laboratory window reflection (opposite flank)
-        const rimBox =
-          Math.exp(-Math.pow((u - 0.78) / 0.095, 2)) *
-          Math.exp(-Math.pow((v - 0.6) / 0.11, 2)) *
-          115;
-
-        // Subtle warm benchtop bounce band slightly below horizon
-        const benchBounce = Math.exp(-Math.pow((v - 0.36) / 0.09, 2)) * 28;
-
-        r += overhead + keyBox * 1.12 + rimBox * 0.74 + benchBounce * 1.05;
-        g += overhead * 0.99 + keyBox * 1.0 + rimBox * 0.96 + benchBounce;
-        b += overhead * 0.97 + keyBox * 0.82 + rimBox * 1.2 + benchBounce * 0.92;
-
-        data[idx] = Math.min(255, Math.max(0, Math.round(r)));
-        data[idx + 1] = Math.min(255, Math.max(0, Math.round(g)));
-        data[idx + 2] = Math.min(255, Math.max(0, Math.round(b)));
-        data[idx + 3] = 255;
-      }
-    }
-    const fastEnv = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
-    fastEnv.mapping = THREE.EquirectangularReflectionMapping;
-    fastEnv.colorSpace = THREE.SRGBColorSpace;
-    fastEnv.magFilter = THREE.LinearFilter;
-    fastEnv.minFilter = THREE.LinearFilter;
-    fastEnv.needsUpdate = true;
-    envTexture = fastEnv;
+    // High-contrast 512x256 architectural studio softbox equirectangular reflection map
+    // Gives brushed steel, brass, ceramic, and borosilicate glass crisp studio speculars on SwiftShader/3T devices.
+    envTexture = createHighContrastStudioEnvTexture(512, 256);
   } else {
     const pmrem = new THREE.PMREMGenerator(renderer);
     envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -333,8 +283,8 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
   }
   scene.environment = envTexture;
   scene.userData.isSoftwareGl = isSoftwareGl;
-  // Calibrate RoomEnvironment (much brighter on real GPUs) vs procedural softbox DataTexture parity
-  scene.environmentIntensity = options.environmentIntensity ?? (isSoftwareGl ? 0.88 : 0.56);
+  // Calibrate RoomEnvironment (brighter on real GPUs) vs procedural softbox DataTexture parity
+  scene.environmentIntensity = options.environmentIntensity ?? (isSoftwareGl ? 0.94 : 0.62);
 
   const baseFov = options.camera.fov ?? 45;
   const computePortraitSafeFov = (aspect: number) => {
@@ -373,6 +323,7 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
   let lastAppliedPostFxRef = initialPostProcessing;
   let lastAppliedPostTier = qualityController.getTier();
   let lastAppliedLiteMode = useUIStore.getState().liteDeviceMode;
+  let lastAppliedPixelRatio = renderer.getPixelRatio();
   let anisotropyApplied = false;
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -422,6 +373,11 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
     const spec = qualityController.getSpec();
     const uiState = useUIStore.getState();
     const postFx = uiState.postProcessing;
+    const currentPr = renderer.getPixelRatio();
+    if (Math.abs(currentPr - lastAppliedPixelRatio) > 0.001) {
+      lastAppliedPixelRatio = currentPr;
+      studioComposer.resize(lastW, lastH, currentPr);
+    }
     if (
       postFx !== lastAppliedPostFxRef ||
       spec.tier !== lastAppliedPostTier ||
@@ -571,13 +527,14 @@ export function createStudioThreePointLighting(
   const hemiLight = new THREE.HemisphereLight(
     initialColors.ambientSkyHex,
     initialColors.ambientGroundHex,
-    Math.min(0.62, initialColors.ambientIntensity ?? 0.48)
+    Math.min(0.46, (initialColors.ambientIntensity ?? 0.44) * 0.85)
   );
   scene.add(hemiLight);
 
   const keyPos = options?.keyPosition ?? [6, 12, 8];
-  const shadowSize = options?.shadowMapSize ?? 1024;
-  const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.32);
+  const isSoftwareGl = Boolean(scene.userData?.isSoftwareGl);
+  const shadowSize = options?.shadowMapSize ?? (isSoftwareGl ? 512 : 2048);
+  const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.15);
   keyLight.position.set(keyPos[0], keyPos[1], keyPos[2]);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.width = shadowSize;
@@ -591,31 +548,59 @@ export function createStudioThreePointLighting(
   keyLight.shadow.camera.bottom = -shadowBound;
   keyLight.shadow.bias = -0.00045;
   keyLight.shadow.normalBias = 0.02;
-  keyLight.shadow.radius = 3.2;
+  keyLight.shadow.radius = 2.8;
   scene.add(keyLight);
 
   // Soft cool front-side studio window fill light to sculpt brushed metal and ceramic contours
-  const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.36);
+  const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.28);
   fillLight.position.set(-keyPos[0] * 0.85, keyPos[1] * 0.55, keyPos[2] * 0.72);
   scene.add(fillLight);
 
   // Crisp cool rim backlight separating metallic and glass apparatus silhouettes from the studio backdrop
   const rimPos = options?.rimPosition ?? [-7, 5.5, -6.5];
-  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.62);
+  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.52);
   rimLight.position.set(rimPos[0], rimPos[1], rimPos[2]);
   scene.add(rimLight);
 
   // Subtle warm tabletop bounce fill lifting underside bevels & metallic shadows naturally
-  const bounceLight = new THREE.DirectionalLight(0xfef3c7, 0.2);
+  const bounceLight = new THREE.DirectionalLight(0xfef3c7, 0.14);
   bounceLight.position.set(keyPos[0] * 0.4, -3.5, keyPos[2] * 0.65);
   scene.add(bounceLight);
+
+  // Seamless studio cyclorama backdrop dome replacing flat solid-color void
+  const initialBgHex =
+    scene.background instanceof THREE.Color ? scene.background.getHex() : 0xe6edf6;
+  let cycloramaDome: ReturnType<typeof createStudioCycloramaDome> | null = null;
+  if (!scene.getObjectByName('studio-cyclorama-dome')) {
+    cycloramaDome = createStudioCycloramaDome(initialBgHex, 78);
+    scene.add(cycloramaDome.mesh);
+  }
+
+  // Photographic overhead studio RectAreaLight softboxes on hardware GPUs (calibrated subtle rectangular speculars without blowing out white plates)
+  let keySoftbox: THREE.RectAreaLight | null = null;
+  let fillSoftbox: THREE.RectAreaLight | null = null;
+  if (!isSoftwareGl) {
+    if (!rectAreaUniformsInitialized) {
+      RectAreaLightUniformsLib.init();
+      rectAreaUniformsInitialized = true;
+    }
+    keySoftbox = new THREE.RectAreaLight(0xfff6e8, 0.95, 7.5, 3.2);
+    keySoftbox.position.set(3.6, 8.6, 3.2);
+    keySoftbox.lookAt(0, 0.8, 0);
+    scene.add(keySoftbox);
+
+    fillSoftbox = new THREE.RectAreaLight(0xdbeafe, 0.52, 6.2, 2.8);
+    fillSoftbox.position.set(-4.8, 7.0, 2.4);
+    fillSoftbox.lookAt(0, 0.8, 0);
+    scene.add(fillSoftbox);
+  }
 
   return {
     hemiLight,
     keyLight,
     rimLight,
     applyTheme: (colors, targetScene, fogDensity = 0.015, workbench) => {
-      const bgHex = colors.backgroundHex ?? 0xdbe3ec;
+      const bgHex = colors.backgroundHex ?? 0xe6edf6;
       const fogHex = colors.fogHex ?? bgHex;
       if (targetScene.background instanceof THREE.Color) {
         targetScene.background.setHex(bgHex);
@@ -626,44 +611,69 @@ export function createStudioThreePointLighting(
         fogDensity <= 0.01
           ? new THREE.FogExp2(fogHex, fogDensity)
           : new THREE.Fog(fogHex, 24, 58);
+      cycloramaDome?.updateTheme(bgHex);
       const bgCol = new THREE.Color(bgHex);
       const isDarkScene = bgCol.r * 0.299 + bgCol.g * 0.587 + bgCol.b * 0.114 < 0.35;
       const isSw = Boolean(targetScene.userData?.isSoftwareGl);
       targetScene.environmentIntensity = isSw
         ? isDarkScene
-          ? 0.72
-          : 0.88
+          ? 0.68
+          : 0.78
         : isDarkScene
-        ? 0.46
-        : 0.56;
+        ? 0.4
+        : 0.46;
       workbench?.updateTheme(colors);
       hemiLight.color.setHex(colors.ambientSkyHex);
       hemiLight.groundColor.setHex(colors.ambientGroundHex);
-      hemiLight.intensity = Math.min(0.68, colors.ambientIntensity * 1.15);
+      hemiLight.intensity = Math.min(0.48, colors.ambientIntensity * 0.88);
 
-      // Dynamically sculpt key, fill, and rim color temperatures for Light / Sepia / Dark studio themes
+      // Dynamically sculpt key, fill, rim, and studio softboxes for Light / Sepia / Dark studio themes
       const isWarmSepia = !isDarkScene && bgCol.r - bgCol.b > 0.04;
       if (isDarkScene) {
         keyLight.color.setHex(0xf8fafc);
-        keyLight.intensity = 1.42;
+        keyLight.intensity = 1.22;
         fillLight.color.setHex(0x93c5fd);
-        fillLight.intensity = 0.42;
+        fillLight.intensity = 0.32;
         rimLight.color.setHex(0x38bdf8);
-        rimLight.intensity = 0.88;
+        rimLight.intensity = 0.68;
+        if (keySoftbox) {
+          keySoftbox.color.setHex(0xe0f2fe);
+          keySoftbox.intensity = 0.88;
+        }
+        if (fillSoftbox) {
+          fillSoftbox.color.setHex(0x38bdf8);
+          fillSoftbox.intensity = 0.5;
+        }
       } else if (isWarmSepia) {
         keyLight.color.setHex(0xffedd5);
-        keyLight.intensity = 1.34;
+        keyLight.intensity = 1.12;
         fillLight.color.setHex(0xfef3c7);
-        fillLight.intensity = 0.38;
+        fillLight.intensity = 0.28;
         rimLight.color.setHex(0xfbbf24);
-        rimLight.intensity = 0.58;
+        rimLight.intensity = 0.46;
+        if (keySoftbox) {
+          keySoftbox.color.setHex(0xffedd5);
+          keySoftbox.intensity = 0.92;
+        }
+        if (fillSoftbox) {
+          fillSoftbox.color.setHex(0xfef3c7);
+          fillSoftbox.intensity = 0.48;
+        }
       } else {
         keyLight.color.setHex(0xfff5e4);
-        keyLight.intensity = 1.35;
+        keyLight.intensity = 1.14;
         fillLight.color.setHex(0xdbeafe);
-        fillLight.intensity = 0.38;
+        fillLight.intensity = 0.28;
         rimLight.color.setHex(0x7dd3fc);
-        rimLight.intensity = 0.68;
+        rimLight.intensity = 0.52;
+        if (keySoftbox) {
+          keySoftbox.color.setHex(0xfff6e8);
+          keySoftbox.intensity = 0.96;
+        }
+        if (fillSoftbox) {
+          fillSoftbox.color.setHex(0xdbeafe);
+          fillSoftbox.intensity = 0.52;
+        }
       }
     },
   };
@@ -691,7 +701,9 @@ export function startStudioRenderLoop(options: {
   const { renderer, isSoftwareGl, fpsMonitor, onFrame } = options;
   const gl = renderer.getContext() as WebGL2RenderingContext;
   let disposed = false;
-  let paused = false;
+  let manualPaused = false;
+  let contextLostPaused = false;
+  let hiddenPaused = typeof document !== 'undefined' && document.hidden;
   let rafId = 0;
   let timeoutId = 0;
   let activeSync: WebGLSync | null = null;
@@ -699,9 +711,13 @@ export function startStudioRenderLoop(options: {
   let lastTimeMs = startTimeMs;
   let lastRenderTimestamp = 0;
 
+  const isEffectivelyPaused = () => manualPaused || contextLostPaused || hiddenPaused;
+
   const cancelScheduled = () => {
     cancelAnimationFrame(rafId);
+    rafId = 0;
     clearTimeout(timeoutId);
+    timeoutId = 0;
     if (activeSync && typeof gl.deleteSync === 'function') {
       try {
         gl.deleteSync(activeSync);
@@ -713,12 +729,12 @@ export function startStudioRenderLoop(options: {
   };
 
   const afterDraw = (cb: () => void) => {
-    if (disposed || paused) return;
+    if (disposed || isEffectivelyPaused()) return;
     const sync = typeof gl.fenceSync === 'function' ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
     activeSync = sync;
     gl.flush();
     const poll = () => {
-      if (disposed || paused) return;
+      if (disposed || isEffectivelyPaused()) return;
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (state === gl.UNSIGNALED) {
         timeoutId = window.setTimeout(poll, 5);
@@ -734,7 +750,7 @@ export function startStudioRenderLoop(options: {
   };
 
   const scheduleNext = () => {
-    if (disposed || paused) return;
+    if (disposed || isEffectivelyPaused()) return;
     if (isSoftwareGl) {
       afterDraw(tick);
     } else {
@@ -743,7 +759,7 @@ export function startStudioRenderLoop(options: {
   };
 
   const tick = (timestamp?: number) => {
-    if (disposed || paused) return;
+    if (disposed || isEffectivelyPaused()) return;
     const nowMs = typeof timestamp === 'number' && timestamp > 0 ? timestamp : performance.now();
     fpsMonitor.recordFrame(nowMs);
 
@@ -760,7 +776,7 @@ export function startStudioRenderLoop(options: {
       lastRenderTimestamp = nowMs - (delta % 33.3);
     }
 
-    const dt = Math.min((nowMs - lastTimeMs) / 1000, 0.05);
+    const dt = Math.min(Math.max((nowMs - lastTimeMs) / 1000, 0), 0.05);
     lastTimeMs = nowMs;
     const elapsed = (nowMs - startTimeMs) / 1000;
 
@@ -768,44 +784,68 @@ export function startStudioRenderLoop(options: {
     scheduleNext();
   };
 
+  const syncLoopState = () => {
+    if (disposed) return;
+    if (isEffectivelyPaused()) {
+      cancelScheduled();
+    } else if (rafId === 0 && timeoutId === 0) {
+      lastTimeMs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  };
+
   const pause = () => {
-    if (disposed || paused) return;
-    paused = true;
-    cancelScheduled();
+    if (disposed || manualPaused) return;
+    manualPaused = true;
+    syncLoopState();
   };
 
   const resume = () => {
-    if (disposed || !paused) return;
-    paused = false;
-    lastTimeMs = performance.now();
-    rafId = requestAnimationFrame(tick);
+    if (disposed || !manualPaused) return;
+    manualPaused = false;
+    syncLoopState();
   };
 
   const onCanvasContextLost = (e: Event) => {
     e.preventDefault();
-    pause();
+    contextLostPaused = true;
+    syncLoopState();
   };
   const onCanvasContextRestored = () => {
-    resume();
+    contextLostPaused = false;
+    syncLoopState();
+  };
+  const onVisibilityChange = () => {
+    if (typeof document === 'undefined') return;
+    hiddenPaused = document.hidden;
+    syncLoopState();
   };
 
   renderer.domElement.addEventListener('webglcontextlost', onCanvasContextLost, false);
   renderer.domElement.addEventListener('webglcontextrestored', onCanvasContextRestored, false);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
-  rafId = requestAnimationFrame(tick);
+  if (!isEffectivelyPaused()) {
+    rafId = requestAnimationFrame(tick);
+  }
 
   return {
     stop: () => {
       if (disposed) return;
       disposed = true;
-      paused = true;
+      manualPaused = true;
       renderer.domElement.removeEventListener('webglcontextlost', onCanvasContextLost, false);
       renderer.domElement.removeEventListener('webglcontextrestored', onCanvasContextRestored, false);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       cancelScheduled();
     },
     pause,
     resume,
-    isPaused: () => paused,
+    isPaused: () => isEffectivelyPaused(),
   };
 }
 

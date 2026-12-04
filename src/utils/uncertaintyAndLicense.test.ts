@@ -12,11 +12,16 @@ import {
   PRESET_MYSTERY_CHALLENGES,
   evaluateMysterySubmission,
 } from './mysteryChallengeEngine';
-import { getExperimentById } from '../registry/experimentRegistry';
+import { EXPERIMENT_CATALOG, getExperimentById } from '../registry/experimentRegistry';
 import {
   calculateEnzymeKinetics,
   calculateCardiovascularHeart,
 } from './engines/biologyEngine';
+import { WORKSHEET_QUESTIONS } from './engines/statisticsAndRegression';
+import {
+  computeSeismicStep,
+  computeRadioactiveDecayStep,
+} from '../workers/domains/earth/earthDomainSim';
 import { generateAcademicReportHTML } from './academicReportExporter';
 
 test('computeMeasurementErrorSummary calculates Type A, Type B, relative error, and theory error accurately', () => {
@@ -96,12 +101,13 @@ test('labLicenseEngine enforces K3 & MIN_PASSING_PRELAB_SCORE threshold and buil
   assert.equal(qrPayload.skorKuis, '100%');
 });
 
-test('PRESET_MYSTERY_CHALLENGES covers all 4 domains including scientifically verified Biology cases', () => {
+test('PRESET_MYSTERY_CHALLENGES covers all 5 domains including scientifically verified Biology & Earth Science cases', () => {
   const domains = new Set(PRESET_MYSTERY_CHALLENGES.map((c) => c.domain));
   assert.ok(domains.has('Fisika'));
   assert.ok(domains.has('Kimia'));
   assert.ok(domains.has('Biologi'));
   assert.ok(domains.has('Astronomi'));
+  assert.ok(domains.has('Kebumian'));
 
   // All mystery preset moduleIds must resolve to existing catalog modules
   for (const challenge of PRESET_MYSTERY_CHALLENGES) {
@@ -141,6 +147,83 @@ test('PRESET_MYSTERY_CHALLENGES covers all 4 domains including scientifically ve
   const evalCardio = evaluateMysterySubmission(cardioChallenge, 0.65);
   assert.equal(evalCardio.passed, true);
   assert.equal(evalCardio.score, 100);
+
+  // Verify Earth Science seismic mystery challenge consistency with computeSeismicStep
+  const seismicChallenge = PRESET_MYSTERY_CHALLENGES.find(
+    (c) => c.id === 'earth-mystery-seismic'
+  );
+  assert.ok(seismicChallenge);
+  const seis = computeSeismicStep(
+    {
+      epicenterDistance: seismicChallenge.actualHiddenValue,
+      focalDepth: 20,
+      pWaveVelocity: 6.5,
+      sWaveVelocity: 3.7,
+      magnitude: 6.2,
+    },
+    0
+  );
+  assert.ok(Math.abs(seis.spLagSec - 21.09) < 0.02);
+  const evalSeis = evaluateMysterySubmission(seismicChallenge, 180);
+  assert.equal(evalSeis.passed, true);
+  assert.equal(evalSeis.score, 100);
+
+  // Verify Earth Science Carbon-14 mystery challenge consistency with computeRadioactiveDecayStep
+  const carbonChallenge = PRESET_MYSTERY_CHALLENGES.find(
+    (c) => c.id === 'earth-mystery-carbon14'
+  );
+  assert.ok(carbonChallenge);
+  const decay = computeRadioactiveDecayStep(
+    {
+      elapsedTime: carbonChallenge.actualHiddenValue,
+      halfLife: 5.73,
+      initialNuclei: 10000,
+    },
+    0
+  );
+  assert.equal(decay.remainingPercent, 25);
+  const evalCarbon = evaluateMysterySubmission(carbonChallenge, 11.46);
+  assert.equal(evalCarbon.passed, true);
+  assert.equal(evalCarbon.score, 100);
+});
+
+test('all 46 catalog modules meet pedagogy completeness floor, LKS covers all 5 domains, and redox Nernst responds to temperature', () => {
+  assert.ok(EXPERIMENT_CATALOG.length >= 46);
+  for (const mod of EXPERIMENT_CATALOG) {
+    assert.ok(
+      (mod.stepByStepGuide?.length ?? 0) >= 3,
+      `${mod.id} must include at least 3 stepByStepGuide items`
+    );
+    assert.ok(
+      (mod.commonMisconceptions?.length ?? 0) >= 2,
+      `${mod.id} must include at least 2 commonMisconceptions items`
+    );
+    assert.ok(
+      mod.parameters.length >= 3,
+      `${mod.id} must expose at least 3 configurable parameters`
+    );
+    assert.ok(
+      mod.preLabQuiz.length >= 2,
+      `${mod.id} must provide at least 2 preLabQuiz questions`
+    );
+  }
+
+  const lksDomains = new Set(WORKSHEET_QUESTIONS.map((q) => q.domain));
+  assert.ok(lksDomains.has('Fisika'));
+  assert.ok(lksDomains.has('Kimia'));
+  assert.ok(lksDomains.has('Biologi'));
+  assert.ok(lksDomains.has('Astronomi'));
+  assert.ok(lksDomains.has('Kebumian'));
+
+  const redoxMod = getExperimentById('redox-electrochemistry');
+  assert.ok(redoxMod);
+  const at25C = redoxMod.computeStep({ anodeConcM: 0.1, cathodeConcM: 1.0, initialTempC: 25 }, 0);
+  const at75C = redoxMod.computeStep({ anodeConcM: 0.1, cathodeConcM: 1.0, initialTempC: 75 }, 0);
+  assert.ok(Math.abs(at25C.cellPotential - 1.1296) < 0.001);
+  assert.ok(
+    at75C.cellPotential > at25C.cellPotential + 0.004,
+    'Higher temperature with Q < 1 must increase Nernst cell potential'
+  );
 });
 
 test('generateAcademicReportHTML embeds SIM Lab license, POE prediction, uncertainty analysis, and misconception clinic', () => {

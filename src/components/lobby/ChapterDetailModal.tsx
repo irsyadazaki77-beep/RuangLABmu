@@ -1,10 +1,15 @@
 import React, { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Clock, X } from 'lucide-react';
 import { CurriculumChapter } from '../../registry/curriculumChapters';
 import { ExperimentModule } from '../../registry/experimentRegistry';
 import { labSound } from '../../utils/soundEngine';
 import { formatCleanCardEquation } from './lobbyFormatters';
 import { SciFormula } from '../ui/ScientificNotation';
+import {
+  MODAL_BACKDROP_VARIANTS,
+  MODAL_POPOVER_VARIANTS,
+} from '../../styles/motionPresets';
 
 export interface ChapterDetailModalProps {
   chapter: CurriculumChapter | null;
@@ -30,21 +35,31 @@ export const ChapterDetailModal: React.FC<ChapterDetailModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [chapter, onClose]);
 
-  if (!chapter) return null;
-
   return (
-    <div
-      data-testid="chapter-detail-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Detail ${chapter.title}`}
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-w-3xl w-full rounded-xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] shadow-2xl p-5 sm:p-6 space-y-5 max-h-[88vh] overflow-y-auto"
-      >
+    <AnimatePresence>
+      {chapter && (
+        <motion.div
+          key="chapter-detail-backdrop"
+          variants={MODAL_BACKDROP_VARIANTS}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          data-testid="chapter-detail-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detail ${chapter.title}`}
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            key="chapter-detail-dialog"
+            variants={MODAL_POPOVER_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-3xl w-full rounded-xl bg-[var(--comfort-surface)] text-[var(--comfort-text)] border border-[var(--comfort-border)] shadow-2xl p-5 sm:p-6 space-y-5 max-h-[88vh] overflow-y-auto"
+          >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--comfort-border)] pb-3.5">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--comfort-text-muted)]">
@@ -157,7 +172,9 @@ export const ChapterDetailModal: React.FC<ChapterDetailModalProps> = ({
                 })}
               </div>
             </div>
-          </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

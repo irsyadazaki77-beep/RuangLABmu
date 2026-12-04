@@ -490,6 +490,57 @@ export const CHEMISTRY_PEDAGOGY: Record<string, ModulePedagogyBundle> = {
         'Pada skala industri, efisiensi arus aktual (Faradaic efficiency) sedikit di bawah 100% jika sebagian elektron ikut mereduksi ion H⁺ menjadi gas hidrogen sampingan pada tegangan berlebih.',
     },
   },
+
+  'buffer-henderson': {
+    keyTakeaways: [
+      'Larutan penyangga terdiri dari pasangan asam lemah (HA) dan basa konjugasinya (A⁻) yang mampu meredam perubahan pH saat ditambah sedikit asam kuat atau basa kuat.',
+      'Persamaan Henderson–Hasselbalch menyatakan pH = pKₐ + log₁₀([A⁻]/[HA]); ketika [A⁻] = [HA], nilai pH tepat sama dengan pKₐ.',
+      'Kapasitas penyangga (β) mencapai titik maksimum saat rasio [A⁻]/[HA] = 1 dan meningkat proporsional terhadap konsentrasi total buffer.',
+    ],
+    everydayAnalogy: {
+      title: 'Peredam Kejut (Shock Absorber) pada Mobil',
+      scenario:
+        'Ketika mobil melintasi jalan berlubang, pegas suspensi menyerap guncangan keras sehingga penumpang di dalam kabin hampir tidak merasakan hentakan.',
+      connection:
+        'Pasangan asam lemah dan basa konjugasi bekerja seperti peredam kejut kimia: ion H⁺ dari asam kuat segera ditangkap oleh A⁻, sedangkan ion OH⁻ dari basa kuat dinetralkan oleh HA sehingga pH tetap tenang.',
+    },
+    formulaBreakdown: [
+      { symbol: 'pKₐ', name: 'Tetapan disosiasi asam', unit: 'unit pH', role: 'konstanta', explanation: 'Menentukan pusat rentang kerja efektif buffer (efektif pada pKₐ ± 1 unit pH).' },
+      { symbol: '[HA]', name: 'Konsentrasi asam lemah', unit: 'M', role: 'bebas', explanation: 'Cadangan donor proton yang bertugas menetralkan tambahan basa kuat (OH⁻).' },
+      { symbol: '[A⁻]', name: 'Konsentrasi basa konjugasi', unit: 'M', role: 'bebas', explanation: 'Cadangan akseptor proton yang bertugas menetralkan tambahan asam kuat (H⁺).' },
+      { symbol: 'ΔpH', name: 'Pergeseran pH larutan', unit: 'unit pH', role: 'terikat', explanation: 'Selisih pH setelah penambahan asam/basa kuat; nilainya sangat kecil pada buffer dibanding air murni.' },
+    ],
+    workedExample: {
+      question:
+        'Suatu buffer asetat (pKₐ = 4,76) mengandung [CH₃COOH] = 0,20 M dan [CH₃COO⁻] = 0,20 M. Jika ditambahkan asam kuat HCl sebanyak 20 mM (0,02 M), hitung pH akhir buffer dan bandingkan dengan air murni yang diberi HCl yang sama!',
+      given: ['pKₐ = 4,76', '[HA] awal = 0,20 M', '[A⁻] awal = 0,20 M', 'Tambahan HCl = 0,02 M'],
+      steps: [
+        'Ion H⁺ bereaksi dengan basa konjugasi A⁻: [A⁻] akhir = 0,20 − 0,02 = 0,18 M dan [HA] akhir = 0,20 + 0,02 = 0,22 M.',
+        'Substitusikan ke Henderson–Hasselbalch: pH = 4,76 + log₁₀(0,18 / 0,22) = 4,76 + log₁₀(0,818) ≈ 4,76 − 0,087 = 4,67.',
+        'Pada air murni (tanpa buffer), [H⁺] = 0,02 M sehingga pH anjlok menjadi −log₁₀(0,02) ≈ 1,70 (turun 5,30 unit dari pH 7,00).',
+      ],
+      answer: 'pH buffer ≈ 4,67 (ΔpH hanya −0,09), sedangkan air murni anjlok ke pH 1,70 (ΔpH = −5,30)',
+      physicalMeaning:
+        'Buffer asetat meredam guncangan pH hampir 60 kali lebih efektif daripada air murni karena ion H⁺ langsung diubah menjadi molekul asam lemah tak terdisosiasi.',
+    },
+    glossary: [
+      { term: 'Larutan Penyangga (Buffer)', definition: 'Campuran asam lemah dengan basa konjugasinya (atau basa lemah dengan asam konjugasinya) yang menjaga kestabilan pH.' },
+      { term: 'Kapasitas Penyangga (β)', definition: 'Ukuran banyaknya mol asam/basa kuat yang dapat diserap tiap liter larutan sebelum pH bergeser sebesar 1 unit.' },
+      { term: 'Basa Konjugasi (A⁻)', definition: 'Spesi ion atau molekul yang tersisa setelah asam lemah HA melepaskan satu proton H⁺.' },
+      { term: 'Homeostasis pH Darah', definition: 'Sistem penyangga bikarbonat (H₂CO₃/HCO₃⁻) yang menjaga pH darah manusia ketat di rentang 7,35–7,45.' },
+    ],
+    deepDiveContent: {
+      historicalContext:
+        'Lawrence Joseph Henderson (1908) merumuskan kesetimbangan penyangga karbonat darah, kemudian Karl Albert Hasselbalch (1917) menuliskannya dalam bentuk logaritmik pH yang dipakai hingga kini.',
+      derivationLatex: [
+        'K_a = \\frac{[\\text{H}^+][\\text{A}^-]}{[\\text{HA}]} \\implies \\text{pH} = \\text{p}K_a + \\log_{10}\\!\\left(\\frac{[\\text{A}^-]}{[\\text{HA}]}\\right)',
+        '\\beta = 2{,}303 \\cdot C_{\\text{tot}} \\cdot \\frac{K_a [\\text{H}^+]}{(K_a + [\\text{H}^+])^2}',
+      ],
+      advancedConcept:
+        'Saat penambahan asam kuat melampaui seluruh cadangan [A⁻], kapasitas penyangga runtuh (buffer breakdown) dan kurva pH langsung jatuh curam menyerupai kurva larutan asam kuat murni.',
+    },
+  },
 };
+
 
 

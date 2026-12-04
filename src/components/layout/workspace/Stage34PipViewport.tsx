@@ -6,6 +6,7 @@ import { useUIStore } from '../../../stores/useUIStore';
 import { normalizeEducationLevel } from '../../../utils/pedagogicalHelpers';
 import { MysteryChallengeCockpitBanner } from '../../exam/MysteryChallengeCockpitBanner';
 import { SceneEmbedModeProvider } from '../../../contexts/SceneEmbedModeContext';
+import { SpatialMetrologyAndVrOverlay } from '../../three/SpatialMetrologyAndVrOverlay';
 
 const PhysicsLabView = React.lazy(() =>
   import('../../PhysicsLabView').then((m) => ({ default: m.PhysicsLabView }))
@@ -47,6 +48,7 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
 
   const {
     currentExperimentModule,
+    activeScienceDomain,
     activeTierLabel,
     currentProfile,
     records,
@@ -57,6 +59,7 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
     setPhysicsParams,
     chemistryParams,
     setChemistryParams,
+    biologyContext,
     setBiologyContext,
     astronomyParams,
     setAstronomyParams,
@@ -76,10 +79,27 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
     onSyncWithGroup,
     handleCapture3DSnapshot,
     onCompleteChallenge,
+    onCreateNote,
     submitMysteryExam,
     dismissMysteryChallenge,
     handleUpdateCurrentHypothesis,
   } = useLabSessionContext();
+
+  const activeParamsSummary = React.useMemo(() => {
+    const raw: Record<string, unknown> =
+      activeDomain === 'physics'
+        ? { ...physicsParams }
+        : activeDomain === 'chemistry'
+        ? { ...chemistryParams }
+        : activeDomain === 'astronomy'
+        ? { ...astronomyParams }
+        : { ...(biologyContext?.params ?? {}) };
+    return Object.entries(raw)
+      .filter(([, v]) => typeof v === 'number')
+      .slice(0, 4)
+      .map(([k, v]) => `${k}=${(v as number).toFixed(2)}`)
+      .join(' · ');
+  }, [activeDomain, astronomyParams, biologyContext?.params, chemistryParams, physicsParams]);
 
   return (
     <div
@@ -91,10 +111,20 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
           : pip3DMode === 'split'
           ? 'w-full lg:w-[45%] h-[300px] lg:h-full shrink-0 flex flex-col overflow-hidden relative border-b lg:border-b-0 lg:border-r border-[var(--comfort-border)] bg-[var(--comfort-surface)]'
           : pip3DMode === 'pip'
-          ? 'fixed bottom-4 right-4 w-[310px] sm:w-[360px] h-[235px] z-30 rounded-xl border border-[var(--comfort-accent-border)] bg-[var(--comfort-surface)] shadow-2xl overflow-hidden flex flex-col'
-          : 'fixed bottom-4 right-4 w-auto h-auto z-30 rounded-xl border border-[var(--comfort-accent-border)] studio-hud-surface shadow-xl overflow-hidden flex flex-col'
+          ? 'fixed bottom-4 right-4 w-[310px] sm:w-[360px] h-[235px] z-30 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] shadow-xl overflow-hidden flex flex-col'
+          : 'fixed bottom-3 right-3 w-auto h-auto z-30 rounded-full border border-[var(--comfort-border)] studio-hud-surface shadow-md overflow-hidden flex items-center'
       }
     >
+      {/* Interactive 3D Metrology Instruments & Stereoscopic VR Layer */}
+      {effectiveStep === 2 && (
+        <SpatialMetrologyAndVrOverlay
+          moduleTitle={currentExperimentModule.title}
+          domainLabel={activeScienceDomain}
+          activeParamsSummary={activeParamsSummary}
+          onSaveMeasurementNote={onCreateNote}
+        />
+      )}
+
       {/* Active Mystery Sample Forensic Exam Banner (All 4 Domains on Step 2) */}
       {effectiveStep === 2 && activeMysteryChallenge && (
         <MysteryChallengeCockpitBanner
@@ -117,30 +147,19 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
 
       {/* Mini-3D PiP / Split Control Header Bar when in Step 3 or Step 4 */}
       {effectiveStep !== 2 && (
-        <div className="px-3 py-1.5 studio-hud-surface border-b border-[var(--comfort-hud-border)] flex items-center justify-between gap-2 text-2xs text-[var(--comfort-hud-text)] shrink-0 z-20">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-semibold text-[var(--comfort-hud-text)] truncate">
+        <div
+          className={`flex items-center justify-between gap-1.5 text-2xs text-[var(--comfort-hud-text)] shrink-0 z-20 ${
+            pip3DMode === 'minimized'
+              ? 'px-2.5 py-1'
+              : 'px-3 py-1.5 studio-hud-surface border-b border-[var(--comfort-hud-border)]'
+          }`}
+        >
+          {pip3DMode !== 'minimized' && (
+            <span className="font-semibold text-[var(--comfort-hud-text)] truncate min-w-0">
               Pratinjau 3D · {currentExperimentModule.title}
             </span>
-          </div>
+          )}
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              data-testid="pip-mode-split-btn"
-              onClick={() => {
-                labSound.playClick();
-                onChangePip3DMode(pip3DMode === 'split' ? 'pip' : 'split');
-                setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-              }}
-              className={`px-2 py-1 rounded font-mono text-2xs font-bold cursor-pointer transition-colors ${
-                pip3DMode === 'split'
-                  ? 'comfort-tab-active'
-                  : 'studio-hud-subcard border hover:border-[var(--comfort-accent-border)] text-[var(--comfort-hud-text)]'
-              }`}
-              title="Alihkan antara Split 45%/55% dan Jendela Melayang Mini-PiP"
-            >
-              {pip3DMode === 'split' ? 'Mini-PiP' : 'Split 45/55'}
-            </button>
             <button
               type="button"
               data-testid="pip-toggle-minimize-btn"
@@ -149,9 +168,26 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
                 onChangePip3DMode(pip3DMode === 'minimized' ? 'pip' : 'minimized');
                 setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
               }}
-              className="px-2 py-1 rounded studio-hud-subcard border hover:border-[var(--comfort-accent-border)] text-[var(--comfort-hud-text)] font-mono text-2xs cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded-full hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-text)] font-medium text-2xs cursor-pointer transition-colors"
             >
-              {pip3DMode === 'minimized' ? 'Tampilkan 3D' : 'Kecilkan'}
+              {pip3DMode === 'minimized' ? 'Pratinjau 3D' : 'Kecilkan'}
+            </button>
+            <button
+              type="button"
+              data-testid="pip-mode-split-btn"
+              onClick={() => {
+                labSound.playClick();
+                onChangePip3DMode(pip3DMode === 'split' ? 'pip' : 'split');
+                setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+              }}
+              className={`px-2 py-0.5 rounded-full text-2xs font-medium cursor-pointer transition-colors ${
+                pip3DMode === 'split'
+                  ? 'comfort-tab-active'
+                  : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
+              }`}
+              title="Alihkan antara Split 45%/55% dan Jendela Melayang Mini-PiP"
+            >
+              {pip3DMode === 'split' ? 'PiP' : 'Split'}
             </button>
             <button
               type="button"
@@ -160,7 +196,7 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
                 labSound.playClick();
                 setWorkflowStep(2);
               }}
-              className="px-2 py-1 rounded comfort-btn-primary font-mono text-2xs font-bold cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded-full comfort-btn-primary text-2xs font-semibold cursor-pointer transition-colors"
             >
               Penuh
             </button>

@@ -227,11 +227,11 @@ export const TactileParameterControl: React.FC<TactileParameterControlProps> = (
       }}
       transition={{ type: 'spring', stiffness: 320, damping: 28, mass: 0.9 }}
       className={`${
-        compactSliderMode ? 'p-2 space-y-1' : 'p-3 space-y-2'
-      } rounded-xl bg-[var(--comfort-surface-subtle)] border transition-colors ${
+        compactSliderMode ? 'py-1.5 px-1 space-y-1' : 'py-2.5 px-1 space-y-1.5'
+      } transition-colors ${
         isHighlighted
-          ? 'ring-2 ring-[var(--comfort-warning)] shadow-sm'
-          : 'border-[var(--comfort-border)]'
+          ? 'rounded-lg bg-[var(--comfort-warning-soft)]/60 px-2 ring-1 ring-[var(--comfort-warning)]'
+          : 'border-b border-[var(--comfort-border)]/55 last:border-b-0'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -334,12 +334,12 @@ export const TactileParameterControl: React.FC<TactileParameterControlProps> = (
                 onPointerUp={handleStepPointerUp}
                 onPointerLeave={handleStepPointerUp}
                 onPointerCancel={handleStepPointerUp}
-                className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] flex items-center justify-center rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] text-[var(--comfort-text)] disabled:opacity-40 transition-colors cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+                className="min-w-[34px] min-h-[34px] lg:min-w-[28px] lg:min-h-[28px] flex items-center justify-center rounded-md bg-[var(--comfort-surface-subtle)]/80 hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] disabled:opacity-35 transition-colors cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
               >
-                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                <Minus className="w-3 h-3" aria-hidden="true" />
               </motion.button>
 
-              <div className="inline-flex items-center gap-1 px-2 min-h-[40px] lg:min-h-[34px] rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] focus-within:border-[var(--comfort-accent)] focus-within:ring-1 focus-within:ring-[var(--comfort-accent)]/30">
+              <div className="inline-flex items-center gap-1 px-2 min-h-[34px] lg:min-h-[28px] rounded-md bg-[var(--comfort-surface-subtle)]/85 border border-[var(--comfort-border)]/75 focus-within:border-[var(--comfort-accent)] focus-within:bg-[var(--comfort-surface)] transition-colors">
                 <input
                   type="number"
                   min={min}
@@ -360,7 +360,7 @@ export const TactileParameterControl: React.FC<TactileParameterControlProps> = (
                   onKeyDown={handleRangeKeyDown}
                   onChange={handleNumericInputChange}
                   aria-label={`Input numerik ${label}`}
-                  className="w-14 bg-transparent font-mono font-bold text-xs text-[var(--comfort-text)] tabular-nums text-right focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-12 bg-transparent font-mono font-bold text-xs text-[var(--comfort-text)] tabular-nums text-right focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <span className="font-mono text-2xs text-[var(--comfort-text-muted)]">
                   <SciFormula text={unit} />
@@ -378,9 +378,9 @@ export const TactileParameterControl: React.FC<TactileParameterControlProps> = (
                 onPointerUp={handleStepPointerUp}
                 onPointerLeave={handleStepPointerUp}
                 onPointerCancel={handleStepPointerUp}
-                className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] flex items-center justify-center rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] text-[var(--comfort-text)] disabled:opacity-40 transition-colors cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+                className="min-w-[34px] min-h-[34px] lg:min-w-[28px] lg:min-h-[28px] flex items-center justify-center rounded-md bg-[var(--comfort-surface-subtle)]/80 hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] disabled:opacity-35 transition-colors cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <Plus className="w-3 h-3" aria-hidden="true" />
               </motion.button>
 
               <motion.button
@@ -390,9 +390,9 @@ export const TactileParameterControl: React.FC<TactileParameterControlProps> = (
                 aria-label={`Reset ${label} ke nilai bawaan`}
                 title={`Reset ke bawaan (${resolvedDefault.toFixed(decimals)}${unit ? ` ${unit}` : ''})`}
                 onClick={handleResetDefault}
-                className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] flex items-center justify-center rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] disabled:opacity-35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+                className="min-w-[34px] min-h-[34px] lg:min-w-[28px] lg:min-h-[28px] flex items-center justify-center rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] disabled:opacity-30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
               </motion.button>
             </motion.div>
           )}
@@ -510,7 +510,7 @@ export const CollapsibleLabSection: React.FC<CollapsibleLabSectionProps> = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="rounded-2xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] overflow-hidden transition-colors">
+    <div className="rounded-xl border border-[var(--comfort-border)]/75 bg-[var(--comfort-surface)]/55 overflow-hidden transition-colors">
       <button
         type="button"
         onClick={() => {
@@ -518,7 +518,7 @@ export const CollapsibleLabSection: React.FC<CollapsibleLabSectionProps> = ({
           setIsOpen((prev) => !prev);
         }}
         aria-expanded={isOpen}
-        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer min-h-[44px]"
+        className="w-full px-3 py-2.5 flex items-center justify-between gap-2.5 text-left hover:bg-[var(--comfort-surface-subtle)]/70 transition-colors cursor-pointer min-h-[40px]"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -552,7 +552,7 @@ export const CollapsibleLabSection: React.FC<CollapsibleLabSectionProps> = ({
       </button>
 
       {isOpen && (
-        <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--comfort-border)]">
+        <div className="px-2.5 pb-2 pt-1 border-t border-[var(--comfort-border)]/70">
           {children}
         </div>
       )}

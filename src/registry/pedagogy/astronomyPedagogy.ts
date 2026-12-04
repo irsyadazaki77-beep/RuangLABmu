@@ -414,6 +414,57 @@ export const ASTRONOMY_PEDAGOGY: Record<string, ModulePedagogyBundle> = {
         'Pada biner spektroskopik garis-ganda (SB2) yang juga mengalami gerhana (eclipsing binary, i ≈ 90°), gabungan kurva kecepatan radial dan kurva cahaya menghasilkan massa absolut dan radius kedua bintang secara eksak.',
     },
   },
+
+  'gravitational-lensing': {
+    keyTakeaways: [
+      'Menurut Relativitas Umum Einstein, massa besar melengkungkan ruang-waktu sehingga berkas cahaya dari kuasar jauh ikut membelok saat melintasinya.',
+      'Jika sumber, galaksi lensa, dan pengamat segaris sempurna (β = 0), bayangan cahaya melebur menjadi lingkaran bercahaya penuh yang disebut Cincin Einstein.',
+      'Radius sudut Cincin Einstein θₑ sebanding dengan akar kuadrat massa lensa (√M), sehingga menjadi neraca paling presisi untuk menimbang materi gelap galaksi.',
+    ],
+    everydayAnalogy: {
+      title: 'Melihat Lilin Melalui Alas Gelas Kaki Kristal',
+      scenario:
+        'Ketika Anda memandang nyala lilin kecil di kejauhan tepat melalui bagian tengah alas gelas kaki kaca tebal, nyala lilin berubah melengkung menjadi busur kembar atau cincin terang melingkar.',
+      connection:
+        'Kelengkungan ruang-waktu di sekitar galaksi masif membiaskan lintasan cahaya mirip kaca alas gelas yang tebalnya mengecil ke tepi, menghasilkan busur ganda atau Cincin Einstein penuh.',
+    },
+    formulaBreakdown: [
+      { symbol: 'M', name: 'Massa galaksi lensa', unit: '×10¹² M☉', role: 'bebas', explanation: 'Massa total bintang dan materi gelap di dalam radius Einstein yang melengkungkan ruang-waktu.' },
+      { symbol: 'β', name: 'Offset ketidaksegarisan sumber', unit: 'detik busur', role: 'bebas', explanation: 'Jarak sudut sumber terhadap sumbu optik lensa; β = 0 membentuk cincin simetris penuh.' },
+      { symbol: 'θₑ', name: 'Radius Cincin Einstein', unit: 'detik busur', role: 'terikat', explanation: 'Skala sudut karakteristik pelensaan kuat yang membesar mengikuti √M.' },
+      { symbol: 'μ', name: 'Faktor pembesaran fluks', unit: '×', role: 'terikat', explanation: 'Penguatan kecerahan total bayangan sumber latar belakang yang bertindak sebagai teleskop alami kosmik.' },
+    ],
+    workedExample: {
+      question:
+        'Sebuah galaksi lensa bermassa M = 1,0 × 10¹² M☉ terletak pada jarak Dₗ = 1,0 Gpc di depan kuasar latar belakang pada Dₛ = 2,0 Gpc (sehingga Dₗₛ = 1,0 Gpc). Hitung radius sudut Cincin Einstein θₑ dan pembesaran μ jika offset sumber β = 0,50 detik busur!',
+      given: ['M = 1,0 × 10¹² M☉', 'Dₗ = 1,0 Gpc', 'Dₛ = 2,0 Gpc', 'Dₗₛ = 1,0 Gpc', 'β = 0,50″'],
+      steps: [
+        'Hitung radius Einstein: θₑ = 0,902 × √(M / 10¹¹) × √(Dₗₛ / (Dₗ · Dₛ)) = 0,902 × √10 × √(1 / 2) ≈ 2,02 detik busur.',
+        'Hitung parameter dampak ternormalisasi: u = β / θₑ = 0,50 / 2,02 ≈ 0,248.',
+        'Hitung faktor pembesaran total: μ = (u² + 2) / (u · √(u² + 4)) ≈ (0,061 + 2) / (0,248 × 2,015) ≈ 4,12×.',
+      ],
+      answer: 'θₑ ≈ 2,02 detik busur; pembesaran total μ ≈ 4,12×',
+      physicalMeaning:
+        'Galaksi lensa memperkuat cahaya kuasar latar belakang lebih dari empat kali lipat dan membelahnya menjadi dua busur melengkung berlawanan arah.',
+    },
+    glossary: [
+      { term: 'Cincin Einstein', definition: 'Bayangan melingkar simetris sempurna dari objek jauh saat segaris tepat di belakang massa pelensa.' },
+      { term: 'Geodesik Ruang-Waktu', definition: 'Lintasan terpendek yang ditempuh foton cahaya di dalam ruang-waktu yang melengkung akibat gravitasi.' },
+      { term: 'Pelensaan Gravitasi Kuat', definition: 'Rezim pembelokan cahaya ekstrem yang menghasilkan bayangan ganda, busur raksasa, atau cincin penuh.' },
+      { term: 'Radius Schwarzschild', definition: 'Radius batas kelengkungan gravitasi ekstrem r = 2GM/c² yang proporsional langsung terhadap massa objek.' },
+    ],
+    deepDiveContent: {
+      historicalContext:
+        'Arthur Eddington (1919) mengonfirmasi prediksi pembelokan cahaya bintang oleh Matahari saat gerhana total, lalu pada 1979 Dennis Walsh menemukan kuasar kembar pertama Q0957+561 yang meluncurkan era astronomi lensa gravitasi.',
+      derivationLatex: [
+        '\\hat{\\alpha} = \\frac{4GM}{c^2 b}, \\qquad \\theta_E = \\sqrt{\\frac{4GM}{c^2} \\frac{D_{LS}}{D_L D_S}}',
+        '\\theta_{\\pm} = \\frac{\\beta \\pm \\sqrt{\\beta^2 + 4\\theta_E^2}}{2}, \\qquad \\mu_{\\text{tot}} = \\frac{u^2 + 2}{u\\sqrt{u^2 + 4}}',
+      ],
+      advancedConcept:
+        'Teleskop James Webb (JWST) memanfaatkan gugus galaksi masif sebagai lensa gravitasi alami untuk mendeteksi galaksi paling redup dan tertua yang terbentuk kurang dari 300 juta tahun setelah Big Bang.',
+    },
+  },
 };
+
 
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { areScene3DPropsEqual } from '../utils/simulationClockHelper';
 import {
   createStudioWorkbenchGroup,
   smoothCameraDamp,
@@ -75,7 +76,7 @@ interface PhysicsScene3DProps {
 type CameraPreset = 'isometric' | 'front' | 'top' | 'focus';
 const PHYSICS_ORDERED_PRESETS: readonly CameraPreset[] = ['isometric', 'front', 'top', 'focus'];
 
-export const PhysicsScene3D: React.FC<PhysicsScene3DProps> = ({
+const PhysicsScene3DInner: React.FC<PhysicsScene3DProps> = ({
   params,
   metrics,
   instant,
@@ -258,7 +259,7 @@ export const PhysicsScene3D: React.FC<PhysicsScene3DProps> = ({
       shadowBound: 12,
       shadowNear: 1,
       shadowFar: 35,
-      shadowMapSize: isSoftwareGl ? 512 : 1024,
+      shadowMapSize: isSoftwareGl ? 512 : 2048,
     });
     host.registerShadowLight(lightingRig.keyLight);
 
@@ -714,5 +715,10 @@ export const PhysicsScene3D: React.FC<PhysicsScene3DProps> = ({
     </div>
   );
 };
+
+export const PhysicsScene3D = React.memo(PhysicsScene3DInner, (prev, next) =>
+  areScene3DPropsEqual(prev, next, { ignoreKeys: ['instant'] })
+);
+PhysicsScene3D.displayName = 'PhysicsScene3D';
 
 export default PhysicsScene3D;

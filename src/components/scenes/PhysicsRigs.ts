@@ -8,6 +8,7 @@ import {
   createInstancedParticlePool,
   createInstrumentPanelTexture,
   createPlanetSurfaceTexture,
+  createTerrestrialPbrMaps,
   createVectorArrowGroup,
   orientAndScaleVectorArrow,
   updateInstrumentPanelTexture,
@@ -58,12 +59,14 @@ export interface PhysicsSpecialRigsHandle {
   orbitalGroup: THREE.Group;
   meldeGroup: THREE.Group;
   faradayGroup: THREE.Group;
+  archimedesGroup: THREE.Group;
   energyWidgetGroup: THREE.Group;
   stokesSphere: THREE.Mesh;
   cart1Mesh: THREE.Group;
   cart2Mesh: THREE.Group;
   satelliteBody: THREE.Mesh;
   meldeHangingMass: THREE.Mesh;
+  archimedesBlock: THREE.Group;
   update: (ctx: PhysicsRigUpdateContext, curEk?: number, curEp?: number) => void;
   dispose: () => void;
 }
@@ -583,6 +586,44 @@ export function buildPhysicsSpecialRigs(
   optBenchSlot.position.set(0, 0.21, 0);
   youngSlitGroup.add(optBenchRail, optBenchSlot);
 
+  // Graduated 0.0 - 3.0 m Vernier Optical Bench Scale Strip along front rail face
+  if (typeof document !== 'undefined') {
+    const railCanvas = document.createElement('canvas');
+    railCanvas.width = 1024;
+    railCanvas.height = 96;
+    const rCtx = railCanvas.getContext('2d');
+    if (rCtx) {
+      rCtx.fillStyle = '#0f172a';
+      rCtx.fillRect(0, 0, 1024, 96);
+      rCtx.fillStyle = '#cbd5e1';
+      rCtx.strokeStyle = '#94a3b8';
+      rCtx.font = 'bold 24px monospace';
+      rCtx.textAlign = 'center';
+      for (let i = 0; i <= 60; i++) {
+        const x = 32 + (i / 60) * 960;
+        const isMajor = i % 10 === 0;
+        const isMid = i % 5 === 0;
+        rCtx.lineWidth = isMajor ? 3 : 1.5;
+        rCtx.beginPath();
+        rCtx.moveTo(x, 0);
+        rCtx.lineTo(x, isMajor ? 42 : isMid ? 28 : 18);
+        rCtx.stroke();
+        if (isMajor) {
+          rCtx.fillText(`${(i / 20).toFixed(1)}m`, x, 76);
+        }
+      }
+      const optRailScaleTex = new THREE.CanvasTexture(railCanvas);
+      optRailScaleTex.colorSpace = THREE.SRGBColorSpace;
+      disposableTextures.push(optRailScaleTex);
+      const railScaleStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.6, 0.16),
+        new THREE.MeshBasicMaterial({ map: optRailScaleTex })
+      );
+      railScaleStrip.position.set(0, 0.11, 0.365);
+      youngSlitGroup.add(railScaleStrip);
+    }
+  }
+
   // Composite He-Ne / Diode Cylindrical Laser Emitter Assembly
   const laserEmitter = new THREE.Mesh(
     new RoundedBoxGeometry(1.75, 0.42, 0.88, 2, 0.04),
@@ -701,7 +742,59 @@ export function buildPhysicsSpecialRigs(
   slitLeft.position.set(0, 0, -0.09);
   const slitRight = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.52, 0.028), slitLineMat);
   slitRight.position.set(0, 0, 0.09);
-  slitPlateGroup.add(slitPlate, slitApertureFrame, slitLeft, slitRight);
+
+  // Precision Brass Micrometer Adjustment Drum mounted atop slit plate (rotates as slit spacing d changes)
+  const slitMicroCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.095, 0.18, 16),
+    brushedSteelMat
+  );
+  slitMicroCollar.position.set(0, 1.0, 0);
+  const slitMicrometerDrum = new THREE.Group();
+  slitMicrometerDrum.position.set(0, 1.18, 0);
+  const microThimble = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.24, 20),
+    brassMat
+  );
+  const microIndexPin = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.04, 0.04),
+    darkFrameMat
+  );
+  microIndexPin.position.set(0.06, 0.04, 0);
+  slitMicrometerDrum.add(microThimble, microIndexPin);
+  slitPlateGroup.add(slitPlate, slitApertureFrame, slitLeft, slitRight, slitMicroCollar, slitMicrometerDrum);
+
+  // 3D Volumetric Dual-Source Huygens Wavefront Interference Arcs propagating from S1 & S2
+  const HUYGENS_RINGS_PER_SLIT = 6;
+  const huygensArcGeo = new THREE.TorusGeometry(1.0, 0.015, 8, 36, Math.PI * 0.54);
+  const huygensArcsS1: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+  const huygensArcsS2: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+  for (let i = 0; i < HUYGENS_RINGS_PER_SLIT; i++) {
+    const mat1 = new THREE.MeshBasicMaterial({
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const arc1 = new THREE.Mesh(huygensArcGeo, mat1);
+    arc1.rotation.x = Math.PI / 2;
+    arc1.rotation.z = -Math.PI * 0.27;
+    youngSlitGroup.add(arc1);
+    huygensArcsS1.push({ mesh: arc1, mat: mat1 });
+
+    const mat2 = new THREE.MeshBasicMaterial({
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const arc2 = new THREE.Mesh(huygensArcGeo, mat2);
+    arc2.rotation.x = Math.PI / 2;
+    arc2.rotation.z = -Math.PI * 0.27;
+    youngSlitGroup.add(arc2);
+    huygensArcsS2.push({ mesh: arc2, mat: mat2 });
+  }
 
   const slitMountPost = new THREE.Mesh(
     new THREE.CylinderGeometry(0.1, 0.14, 0.28, 16),
@@ -714,6 +807,41 @@ export function buildPhysicsSpecialRigs(
   );
   slitRiderBase.position.set(0, -1.02, 0);
   slitPlateGroup.add(slitMountPost, slitRiderBase);
+
+  // Grounded Benchtop Optical Fringe & Spectrometer OLED Console (front-left on open bench)
+  const youngConsoleGroup = new THREE.Group();
+  youngConsoleGroup.position.set(-2.35, 0.0, 1.88);
+  youngConsoleGroup.rotation.y = 0.26;
+  const youngConsoleChassis = new THREE.Mesh(
+    new RoundedBoxGeometry(1.78, 0.96, 0.52, 2, 0.04),
+    darkFrameMat
+  );
+  youngConsoleChassis.position.y = 0.48;
+  youngConsoleChassis.castShadow = true;
+  youngConsoleChassis.receiveShadow = true;
+  const youngConsoleTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.82, 0.05, 0.56),
+    brassMat
+  );
+  youngConsoleTrim.position.y = 0.97;
+  youngConsoleGroup.add(youngConsoleChassis, youngConsoleTrim);
+
+  const youngConsoleTex = createInstrumentPanelTexture({
+    title: 'INTERFEROMETER YOUNG',
+    primaryText: 'Δy 3.19 mm',
+    secondaryText: '532nm · d 0.25 · L 1.5m',
+    accentHex: '#10b981',
+  });
+  disposableTextures.push(youngConsoleTex);
+  if (youngConsoleTex) {
+    const youngScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.6, 0.74),
+      new THREE.MeshBasicMaterial({ map: youngConsoleTex })
+    );
+    youngScreen.position.set(0, 0.5, 0.268);
+    youngConsoleGroup.add(youngScreen);
+  }
+  youngSlitGroup.add(youngConsoleGroup);
 
   const screenCarrier = new THREE.Group();
   screenCarrier.position.set(3.8, 1.4, 0);
@@ -1123,7 +1251,7 @@ export function buildPhysicsSpecialRigs(
   collisionGroup.add(collVec1, collVec2);
 
   // =========================================================
-  // 6. UNIVERSAL GRAVITY & ORBITAL 3D GROUP
+  // 6. UNIVERSAL GRAVITY & ORBITAL MECHANICS 3D GROUP
   // =========================================================
   const orbitalGroup = new THREE.Group();
   scene.add(orbitalGroup);
@@ -1133,19 +1261,27 @@ export function buildPhysicsSpecialRigs(
     accentHex: '#22c55e',
     style: 'terrestrial',
   });
+  const orbitalPbrMaps = createTerrestrialPbrMaps();
   disposableTextures.push(orbitalPlanetTex);
+  if (orbitalPbrMaps) {
+    disposableTextures.push(orbitalPbrMaps.roughnessMap, orbitalPbrMaps.bumpMap);
+  }
   const centralPlanetMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: orbitalPlanetTex ?? null,
-    roughness: 0.48,
-    metalness: 0.1,
+    roughnessMap: orbitalPbrMaps?.roughnessMap ?? null,
+    bumpMap: orbitalPbrMaps?.bumpMap ?? null,
+    bumpScale: 0.032,
+    roughness: 0.8,
+    metalness: 0.08,
   });
   const centralPlanetBody = new THREE.Mesh(
-    new THREE.SphereGeometry(1.15, 36, 36),
+    new THREE.SphereGeometry(1.15, 44, 44),
     centralPlanetMat
   );
   centralPlanetBody.position.set(0, 2.2, 0);
   centralPlanetBody.castShadow = true;
+  centralPlanetBody.name = 'Planet Primer (Massa M₁)';
   centralPlanetBody.userData = {
     draggableParam: 'mass',
     min: 1,
@@ -1154,40 +1290,66 @@ export function buildPhysicsSpecialRigs(
     label: 'Massa Primer M₁',
   };
   const planetAtmoHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(1.26, 32, 32),
+    new THREE.SphereGeometry(1.27, 36, 36),
     new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.18,
       side: THREE.BackSide,
       depthWrite: false,
     })
   );
-  centralPlanetBody.add(planetAtmoHalo);
+  const planetCloudShell = new THREE.Mesh(
+    new THREE.SphereGeometry(1.185, 32, 32),
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.9,
+      depthWrite: false,
+    })
+  );
+  centralPlanetBody.add(planetAtmoHalo, planetCloudShell);
   orbitalGroup.add(centralPlanetBody);
 
-  // 3D Gravitational Potential Well Funnel Grid V(r) = -G*M/r below the orbital plane
+  // 3D Gravitational Potential Well Funnel Grid V(r) = -G*M/r + Concentric Equipotential Rings
   const wellPts: THREE.Vector2[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const u = i / 16;
+  for (let i = 0; i <= 18; i++) {
+    const u = i / 18;
     const r = 0.7 + u * 4.8;
-    const y = 2.0 - 1.55 / Math.pow(r, 0.75);
+    const y = 2.0 - 1.58 / Math.pow(r, 0.75);
     wellPts.push(new THREE.Vector2(r, y));
   }
   const gravityWellFunnel = new THREE.Mesh(
-    new THREE.LatheGeometry(wellPts, 32),
+    new THREE.LatheGeometry(wellPts, 36),
     new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       wireframe: true,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.22,
     })
   );
   orbitalGroup.add(gravityWellFunnel);
 
-  const satelliteBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 24), brassMat);
+  // Equipotential altitude guide rings
+  const equipotMat = new THREE.MeshBasicMaterial({
+    color: 0x64748b,
+    transparent: true,
+    opacity: 0.25,
+    side: THREE.DoubleSide,
+  });
+  [2.2, 3.2, 4.2, 5.2].forEach((rEq) => {
+    const eqRing = new THREE.Mesh(new THREE.RingGeometry(rEq - 0.015, rEq + 0.015, 64), equipotMat);
+    eqRing.rotation.x = -Math.PI / 2;
+    eqRing.position.y = 2.18;
+    orbitalGroup.add(eqRing);
+  });
+
+  // Multi-Part Deep-Space Observatory Satellite (Gold MLI octagonal bus, dual solar wing arrays, dish + feed horn, thruster, nav LED)
+  const satelliteBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.42, 8), brassMat);
   satelliteBody.position.set(3.8, 2.2, 0);
   satelliteBody.castShadow = true;
+  satelliteBody.name = 'Satelit Observatorium (Massa m₂)';
   satelliteBody.userData = {
     draggableParam: 'separationDistance',
     min: 2,
@@ -1195,41 +1357,89 @@ export function buildPhysicsSpecialRigs(
     step: 0.5,
     label: 'Jarak Pisah r',
   };
-  // Multi-part Scientific Satellite Solar Wings & Parabolic Dish attached to satelliteBody
   const solarPanelMat = new THREE.MeshStandardMaterial({
     color: 0x1d4ed8,
-    emissive: 0x1e3a8a,
-    emissiveIntensity: 0.35,
-    roughness: 0.25,
-    metalness: 0.65,
+    emissive: 0x1e40af,
+    emissiveIntensity: 0.42,
+    roughness: 0.22,
+    metalness: 0.68,
   });
-  const solarWingLeft = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.88), solarPanelMat);
-  solarWingLeft.position.set(0, 0, -0.68);
+  const solarBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.35, 8), brushedSteelMat);
+  solarBoom.rotation.x = Math.PI / 2;
+  const solarWingLeft = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.028, 0.94), solarPanelMat);
+  solarWingLeft.position.set(0, 0, -0.76);
   solarWingLeft.userData = satelliteBody.userData;
-  const solarWingRight = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.88), solarPanelMat);
-  solarWingRight.position.set(0, 0, 0.68);
+  const solarWingRight = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.028, 0.94), solarPanelMat);
+  solarWingRight.position.set(0, 0, 0.76);
   solarWingRight.userData = satelliteBody.userData;
-  const satDish = new THREE.Mesh(
-    new THREE.ConeGeometry(0.18, 0.14, 16, 1, true),
-    brushedSteelMat
-  );
+  const satDish = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 18, 1, true), brushedSteelMat);
   satDish.rotation.z = Math.PI / 2;
   satDish.position.set(-0.34, 0, 0);
-  satelliteBody.add(solarWingLeft, solarWingRight, satDish);
+  const satFeedHorn = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), brassMat);
+  satFeedHorn.rotation.z = Math.PI / 2;
+  satFeedHorn.position.set(-0.42, 0, 0);
+  const satThruster = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.16, 12), darkFrameMat);
+  satThruster.rotation.z = -Math.PI / 2;
+  satThruster.position.set(0.3, 0, 0);
+  const satNavLedMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x10b981,
+    emissiveIntensity: 1.5,
+  });
+  const satNavLed = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), satNavLedMat);
+  satNavLed.position.set(0, 0.25, 0);
+  satelliteBody.add(solarBoom, solarWingLeft, solarWingRight, satDish, satFeedHorn, satThruster, satNavLed);
   orbitalGroup.add(satelliteBody);
 
   const orbitRingMesh = new THREE.Mesh(
-    new THREE.RingGeometry(3.75, 3.83, 64),
+    new THREE.RingGeometry(3.75, 3.83, 72),
     new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.42,
     })
   );
   orbitRingMesh.rotation.x = -Math.PI / 2;
   orbitRingMesh.position.set(0, 2.2, 0);
   orbitalGroup.add(orbitRingMesh);
+
+  // Glowing Orbital Trajectory Wake Trail behind satellite
+  const ORBIT_TRAIL_PTS = 36;
+  const orbitTrailPos = new Float32Array(ORBIT_TRAIL_PTS * 3);
+  const orbitTrailGeo = new THREE.BufferGeometry();
+  orbitTrailGeo.setAttribute('position', new THREE.BufferAttribute(orbitTrailPos, 3));
+  const orbitTrailLine = new THREE.Line(
+    orbitTrailGeo,
+    new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.88 })
+  );
+  orbitalGroup.add(orbitTrailLine);
+
+  // Orbital Telemetry OLED Console (front-right benchtop stand, clear of HUD drawer)
+  const orbitalConsole = new THREE.Group();
+  orbitalConsole.position.set(2.25, 0.14, 2.45);
+  orbitalConsole.rotation.y = -0.32;
+  const orbConBody = new THREE.Mesh(new RoundedBoxGeometry(1.92, 1.04, 0.52, 3, 0.04), darkFrameMat);
+  orbConBody.position.y = 0.52;
+  orbConBody.castShadow = true;
+  orbitalConsole.add(orbConBody);
+  const orbitalScreenTex = createInstrumentPanelTexture({
+    title: 'ORBITAL TELEMETRY',
+    primaryText: 'r = 5.0 m',
+    secondaryText: 'Fg = 0.00 N · M₁ = 10 kg',
+    accentHex: '#38bdf8',
+  });
+  disposableTextures.push(orbitalScreenTex);
+  if (orbitalScreenTex) {
+    const orbScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.74, 0.8),
+      new THREE.MeshBasicMaterial({ map: orbitalScreenTex })
+    );
+    orbScreen.position.set(0, 0.55, 0.268);
+    orbitalConsole.add(orbScreen);
+  }
+  orbitalGroup.add(orbitalConsole);
+  let lastOrbitalPanelKey = '';
 
   const gravVec1 = createVectorArrowGroup(0x10b981);
   const gravVec2 = createVectorArrowGroup(0xf43f5e);
@@ -1269,13 +1479,13 @@ export function buildPhysicsSpecialRigs(
   const etotBarMesh = createEnergyBar(0.48, 0x10b981); // Total Energy (Emerald)
 
   // =========================================================
-  // 8. MELDE STANDING WAVE RESONANCE 3D GROUP
+  // 8. MELDE STANDING WAVE RESONANCE 3D GROUP (VOLUMETRIC RIBBON & SLOTTED WEIGHTS)
   // =========================================================
   const meldeGroup = new THREE.Group();
   scene.add(meldeGroup);
 
   const meldeBench = new THREE.Mesh(
-    new RoundedBoxGeometry(10.8, 0.22, 1.45, 3, 0.04),
+    new RoundedBoxGeometry(10.8, 0.22, 1.55, 3, 0.04),
     darkFrameMat
   );
   meldeBench.position.set(0, 0.11, 0);
@@ -1284,27 +1494,28 @@ export function buildPhysicsSpecialRigs(
 
   if (airTrackScaleTex) {
     const meldeRuler = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.8, 0.36),
+      new THREE.PlaneGeometry(8.8, 0.38),
       new THREE.MeshBasicMaterial({
         map: airTrackScaleTex,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.9,
         depthWrite: false,
       })
     );
     meldeRuler.rotation.x = -Math.PI / 2;
     meldeRuler.rotation.z = -Math.PI / 2;
-    meldeRuler.position.set(0, 0.226, 0.48);
+    meldeRuler.position.set(0, 0.226, 0.5);
     meldeGroup.add(meldeRuler);
   }
 
-  // Electromagnetic vibrator box on left (-4.2)
+  // Electromagnetic Melde Vibrator Assembly on left (-4.35) with copper coil & binding posts
   const vibratorHousing = new THREE.Mesh(
-    new RoundedBoxGeometry(1.18, 1.32, 1.12, 3, 0.04),
+    new RoundedBoxGeometry(1.26, 1.38, 1.18, 3, 0.04),
     darkFrameMat
   );
-  vibratorHousing.position.set(-4.35, 0.88, 0);
+  vibratorHousing.position.set(-4.35, 0.91, 0);
   vibratorHousing.castShadow = true;
+  vibratorHousing.name = 'Generator Vibrator Elektromagnetik Melde';
   vibratorHousing.userData = {
     draggableParam: 'waveFrequency',
     min: 10,
@@ -1313,6 +1524,33 @@ export function buildPhysicsSpecialRigs(
     label: 'Frekuensi Vibrator f (Hz)',
   };
   meldeGroup.add(vibratorHousing);
+
+  // Visible wound copper electromagnet coil core & twin binding posts on top of vibrator
+  const meldeCopperCoilMat = new THREE.MeshStandardMaterial({
+    color: 0xb45309,
+    metalness: 0.85,
+    roughness: 0.22,
+  });
+  const vibratorCoil = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 22), meldeCopperCoilMat);
+  vibratorCoil.position.set(-3.98, 1.38, 0);
+  const redPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.065, 0.18, 14),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32 })
+  );
+  redPost.position.set(-4.68, 1.66, 0.28);
+  const blackPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.065, 0.18, 14),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
+  );
+  blackPost.position.set(-4.68, 1.66, -0.28);
+  const meldeResLedMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 1.5,
+  });
+  const meldeResLed = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), meldeResLedMat);
+  meldeResLed.position.set(-4.35, 1.44, 0.6);
+  meldeGroup.add(vibratorCoil, redPost, blackPost, meldeResLed);
 
   const meldeScreenTex = createInstrumentPanelTexture({
     title: 'MELDE GENERATOR',
@@ -1323,18 +1561,18 @@ export function buildPhysicsSpecialRigs(
   disposableTextures.push(meldeScreenTex);
   if (meldeScreenTex) {
     const meldeScreenPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.92, 0.48),
+      new THREE.PlaneGeometry(1.02, 0.52),
       new THREE.MeshBasicMaterial({ map: meldeScreenTex })
     );
-    meldeScreenPlane.position.set(-4.35, 1.02, 0.57);
+    meldeScreenPlane.position.set(-4.35, 0.96, 0.6);
     meldeGroup.add(meldeScreenPlane);
   }
 
   const vibratorProng = new THREE.Mesh(
-    new RoundedBoxGeometry(0.55, 0.08, 0.12, 2, 0.02),
-    brassMat
+    new RoundedBoxGeometry(0.62, 0.075, 0.12, 2, 0.02),
+    brushedSteelMat
   );
-  vibratorProng.position.set(-3.6, 1.35, 0);
+  vibratorProng.position.set(-3.58, 1.35, 0);
   vibratorProng.userData = vibratorHousing.userData;
   meldeGroup.add(vibratorProng);
 
@@ -1344,10 +1582,10 @@ export function buildPhysicsSpecialRigs(
   meldeGroup.add(meldePulleyCarrier);
 
   const pulleyBracket = new THREE.Mesh(
-    new RoundedBoxGeometry(0.32, 1.24, 0.42, 2, 0.03),
+    new RoundedBoxGeometry(0.34, 1.28, 0.46, 2, 0.03),
     brushedSteelMat
   );
-  pulleyBracket.position.set(0, 0.62, 0);
+  pulleyBracket.position.set(0, 0.64, 0);
   pulleyBracket.userData = {
     draggableParam: 'stringLength',
     min: 0.5,
@@ -1355,28 +1593,32 @@ export function buildPhysicsSpecialRigs(
     step: 0.05,
     label: 'Panjang Dawai L (m)',
   };
-  const pulleyWheel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.12, 28),
-    brassMat
-  );
+  const pulleyWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 28), brassMat);
   pulleyWheel.rotation.x = Math.PI / 2;
   pulleyWheel.position.set(0.24, 1.13, 0);
   pulleyWheel.userData = pulleyBracket.userData;
-  meldePulleyCarrier.add(pulleyBracket, pulleyWheel);
+  const pulleyGroove = new THREE.Mesh(
+    new THREE.TorusGeometry(0.31, 0.025, 10, 28),
+    darkFrameMat
+  );
+  pulleyGroove.position.set(0.24, 1.13, 0);
+  meldePulleyCarrier.add(pulleyBracket, pulleyWheel, pulleyGroove);
 
   const verticalDropCord = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.018, 0.018, 1.0, 10),
-    new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+    new THREE.CylinderGeometry(0.022, 0.022, 1.0, 10),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
   );
   verticalDropCord.position.set(0.56, 0.65, 0);
   meldePulleyCarrier.add(verticalDropCord);
 
+  // Dynamically stacked slotted brass calibration weights on a hanger rod
   const meldeHangingMass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.32, 0.54, 24),
+    new THREE.CylinderGeometry(0.3, 0.32, 0.09, 24),
     brassMat
   );
-  meldeHangingMass.position.set(0.56, 0.15, 0);
+  meldeHangingMass.position.set(0.56, 0.06, 0);
   meldeHangingMass.castShadow = true;
+  meldeHangingMass.name = 'Beban Kalibrasi Kuningan m (kg)';
   meldeHangingMass.userData = {
     draggableParam: 'mass',
     min: 0.05,
@@ -1384,62 +1626,92 @@ export function buildPhysicsSpecialRigs(
     step: 0.05,
     label: 'Massa Beban m (kg)',
   };
+  const hangerRod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.68, 12), brushedSteelMat);
+  hangerRod.position.y = 0.34;
+  meldeHangingMass.add(hangerRod);
+  const slottedWeightDisks: THREE.Mesh[] = [];
+  for (let d = 0; d < 6; d++) {
+    const disk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.27, 0.27, 0.075, 22),
+      d % 2 === 0 ? brassMat : brushedSteelMat
+    );
+    disk.position.y = 0.09 + d * 0.082;
+    disk.castShadow = true;
+    disk.userData = meldeHangingMass.userData;
+    meldeHangingMass.add(disk);
+    slottedWeightDisks.push(disk);
+  }
   meldePulleyCarrier.add(meldeHangingMass);
 
   const meldeTensionArrow = createVectorArrowGroup(0xf43f5e);
   meldeGroup.add(meldeTensionArrow);
 
-  // 81-vertex dynamic standing wave line + upper & lower ghost envelope lines
+  // 81-sample volumetric standing wave string + translucent glowing harmonic envelope ribbon!
   const MELDE_SAMPLES = 81;
-  const meldeWavePos = new Float32Array(MELDE_SAMPLES * 3);
+  const MELDE_SEGS = MELDE_SAMPLES - 1;
+  const meldeStringSegGeo = new THREE.CylinderGeometry(0.026, 0.026, 1.0, 8);
+  meldeStringSegGeo.rotateZ(Math.PI / 2);
+  const meldeStringSegMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.95,
+    roughness: 0.2,
+  });
+  const meldeStringInst = new THREE.InstancedMesh(meldeStringSegGeo, meldeStringSegMat, MELDE_SEGS);
+  meldeGroup.add(meldeStringInst);
+  const _meldeDummy = new THREE.Object3D();
+
+  // Translucent persistence-of-vision harmonic envelope ribbon mesh (fills between upper & lower crests!)
+  const envRibbonPositions = new Float32Array(MELDE_SAMPLES * 2 * 3);
+  const envRibbonIndices: number[] = [];
+  for (let i = 0; i < MELDE_SEGS; i++) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    envRibbonIndices.push(a, b, c, b, d, c);
+  }
+  const meldeEnvRibbonGeo = new THREE.BufferGeometry();
+  meldeEnvRibbonGeo.setAttribute('position', new THREE.BufferAttribute(envRibbonPositions, 3));
+  meldeEnvRibbonGeo.setIndex(envRibbonIndices);
+  const meldeEnvRibbonMat = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    transparent: true,
+    opacity: 0.24,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const meldeEnvRibbonMesh = new THREE.Mesh(meldeEnvRibbonGeo, meldeEnvRibbonMat);
+  meldeGroup.add(meldeEnvRibbonMesh);
+
+  // Crisp upper & lower envelope boundary curves
   const meldeEnvUpPos = new Float32Array(MELDE_SAMPLES * 3);
   const meldeEnvLowPos = new Float32Array(MELDE_SAMPLES * 3);
-
-  const meldeWaveGeo = new THREE.BufferGeometry();
-  meldeWaveGeo.setAttribute('position', new THREE.BufferAttribute(meldeWavePos, 3));
-  const meldeWaveLine = new THREE.Line(
-    meldeWaveGeo,
-    new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 })
-  );
-
   const meldeEnvUpGeo = new THREE.BufferGeometry();
   meldeEnvUpGeo.setAttribute('position', new THREE.BufferAttribute(meldeEnvUpPos, 3));
   const meldeEnvUpLine = new THREE.Line(
     meldeEnvUpGeo,
-    new THREE.LineDashedMaterial({
-      color: 0x22d3ee,
-      dashSize: 0.14,
-      gapSize: 0.08,
-      transparent: true,
-      opacity: 0.55,
-    })
+    new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.72 })
   );
-
   const meldeEnvLowGeo = new THREE.BufferGeometry();
   meldeEnvLowGeo.setAttribute('position', new THREE.BufferAttribute(meldeEnvLowPos, 3));
   const meldeEnvLowLine = new THREE.Line(
     meldeEnvLowGeo,
-    new THREE.LineDashedMaterial({
-      color: 0x22d3ee,
-      dashSize: 0.14,
-      gapSize: 0.08,
-      transparent: true,
-      opacity: 0.55,
-    })
+    new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.72 })
   );
-  meldeGroup.add(meldeWaveLine, meldeEnvUpLine, meldeEnvLowLine);
+  meldeGroup.add(meldeEnvUpLine, meldeEnvLowLine);
 
-  // Node (cyan spheres) & Antinode (emerald spheres) markers
+  // Node (rose spheres) & Antinode (emerald spheres) markers
   const MAX_MELDE_MARKERS = 16;
   const meldeNodePool = createInstancedParticlePool(
     MAX_MELDE_MARKERS,
-    new THREE.SphereGeometry(0.068, 12, 12),
+    new THREE.SphereGeometry(0.072, 12, 12),
     new THREE.MeshBasicMaterial({ color: 0xf43f5e }),
     meldeGroup
   );
   const meldeAntinodePool = createInstancedParticlePool(
     MAX_MELDE_MARKERS,
-    new THREE.SphereGeometry(0.075, 12, 12),
+    new THREE.SphereGeometry(0.08, 12, 12),
     new THREE.MeshBasicMaterial({ color: 0x10b981 }),
     meldeGroup
   );
@@ -1484,6 +1756,7 @@ export function buildPhysicsSpecialRigs(
   };
   faradayGroup.add(bobbinTube);
 
+  const faradayFlanges: THREE.Mesh[] = [];
   [-1.76, 0.46].forEach((fx) => {
     const flange = new THREE.Mesh(
       new THREE.RingGeometry(0.62, 0.94, 32),
@@ -1492,6 +1765,7 @@ export function buildPhysicsSpecialRigs(
     flange.rotation.y = Math.PI / 2;
     flange.position.set(fx, 1.48, 0);
     faradayGroup.add(flange);
+    faradayFlanges.push(flange);
   });
 
   const copperCoilMat = new THREE.MeshStandardMaterial({
@@ -1669,12 +1943,15 @@ export function buildPhysicsSpecialRigs(
     new THREE.Mesh(new THREE.TubeGeometry(faradayWireCurve, 36, 0.028, 8, false), copperCoilMat)
   );
 
-  // Live Faraday Oscilloscope Board showing Φ(t) vs ε(t) quadrature + numeric telemetry
+  // Live Faraday Oscilloscope Board showing Φ(t) vs ε(t) quadrature + numeric telemetry on grounded steel stanchions
   const faradayOscCanvas = document.createElement('canvas');
-  faradayOscCanvas.width = 512;
-  faradayOscCanvas.height = 224;
+  faradayOscCanvas.width = 768;
+  faradayOscCanvas.height = 336;
   const faradayOscTex = new THREE.CanvasTexture(faradayOscCanvas);
   faradayOscTex.colorSpace = THREE.SRGBColorSpace;
+  faradayOscTex.minFilter = THREE.LinearMipmapLinearFilter;
+  faradayOscTex.magFilter = THREE.LinearFilter;
+  faradayOscTex.anisotropy = 8;
   disposableTextures.push(faradayOscTex);
 
   const faradayOscHousing = new THREE.Mesh(
@@ -1682,12 +1959,289 @@ export function buildPhysicsSpecialRigs(
     darkFrameMat
   );
   faradayOscHousing.position.set(1.05, 2.92, -1.28);
+  faradayOscHousing.castShadow = true;
   const faradayOscScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(3.12, 1.36),
     new THREE.MeshBasicMaterial({ map: faradayOscTex })
   );
   faradayOscScreen.position.set(1.05, 2.92, -1.19);
+  // Twin brushed-steel mounting stanchions grounding oscilloscope firmly onto faradayBase (y=0.28 -> y=2.16)
+  [0.05, 2.05].forEach((px) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.072, 1.92, 16), brushedSteelMat);
+    post.position.set(px, 1.24, -1.28);
+    post.castShadow = true;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 18), darkFrameMat);
+    collar.position.set(px, 0.33, -1.28);
+    faradayGroup.add(post, collar);
+  });
   faradayGroup.add(faradayOscHousing, faradayOscScreen);
+
+  // =========================================================
+  // 9. ARCHIMEDES BUOYANCY, OVERFLOW TANK & HYDROMETER 3D RIG
+  // =========================================================
+  const archimedesGroup = new THREE.Group();
+  scene.add(archimedesGroup);
+
+  const archBasePlate = new THREE.Mesh(
+    new RoundedBoxGeometry(8.2, 0.24, 3.6, 3, 0.04),
+    darkFrameMat
+  );
+  archBasePlate.position.set(-0.3, 0.12, 0);
+  archBasePlate.receiveShadow = true;
+  archimedesGroup.add(archBasePlate);
+
+  // Gantry Support Stand holding Overhead Spring Dynamometer
+  const archPillarLeft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.105, 5.1, 18),
+    brushedSteelMat
+  );
+  archPillarLeft.position.set(-2.05, 2.72, -0.55);
+  archPillarLeft.castShadow = true;
+  const archCrossArm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.075, 0.075, 1.95, 16),
+    brushedSteelMat
+  );
+  archCrossArm.rotation.z = Math.PI / 2;
+  archCrossArm.position.set(-1.15, 5.12, -0.55);
+  const archHookArm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 0.65, 14),
+    brassMat
+  );
+  archHookArm.rotation.x = Math.PI / 2;
+  archHookArm.position.set(-0.45, 5.12, -0.25);
+  const archClampCollar = new THREE.Mesh(
+    new RoundedBoxGeometry(0.32, 0.28, 0.32, 2, 0.03),
+    darkFrameMat
+  );
+  archClampCollar.position.set(-2.05, 5.12, -0.55);
+  archimedesGroup.add(archPillarLeft, archCrossArm, archHookArm, archClampCollar);
+
+  // Spring Dynamometer Tube + Internal Brass Scale + Pointer
+  const dynTube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, 1.25, 22),
+    glassCylMat
+  );
+  dynTube.position.set(-0.45, 4.46, 0);
+  dynTube.name = 'Dinamometer Pegas Kalibrasi';
+  const dynTopCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.21, 0.21, 0.14, 20),
+    brassMat
+  );
+  dynTopCap.position.set(-0.45, 5.1, 0);
+  const dynBotCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.16, 0.14, 20),
+    brassMat
+  );
+  dynBotCap.position.set(-0.45, 3.82, 0);
+  const dynSpringCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.065, 0.92, 14),
+    brushedSteelMat
+  );
+  dynSpringCore.position.set(-0.45, 4.48, 0);
+  const dynPointerMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,
+    emissive: 0xf43f5e,
+    emissiveIntensity: 0.45,
+    roughness: 0.25,
+  });
+  const dynPointer = new THREE.Mesh(
+    new THREE.TorusGeometry(0.19, 0.03, 10, 24),
+    dynPointerMat
+  );
+  dynPointer.rotation.x = Math.PI / 2;
+  dynPointer.position.set(-0.45, 4.45, 0);
+  archimedesGroup.add(dynTube, dynTopCap, dynBotCap, dynSpringCore, dynPointer);
+
+  // Suspension wire connecting dynamometer bottom hook to test cylinder
+  const archWireMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    metalness: 0.85,
+    roughness: 0.2,
+  });
+  const archWire = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 1.0, 10),
+    archWireMat
+  );
+  archWire.position.set(-0.45, 3.2, 0);
+  archimedesGroup.add(archWire);
+
+  // Main Borosilicate Overflow Tank (Eureka Vessel) at x = -0.45
+  const archTankGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.18, 1.18, 2.72, 36, 1, true),
+    glassCylMat
+  );
+  archTankGlass.position.set(-0.45, 1.6, 0);
+  archTankGlass.name = 'Tangki Bejana Pancuran (Eureka)';
+  archTankGlass.userData = {
+    draggableParam: 'fluidDensity',
+    min: 600,
+    max: 2000,
+    step: 25,
+    label: 'Massa Jenis Fluida ρf',
+  };
+  const archTankRim = new THREE.Mesh(
+    new THREE.TorusGeometry(1.18, 0.036, 12, 36),
+    glassCylMat
+  );
+  archTankRim.rotation.x = Math.PI / 2;
+  archTankRim.position.set(-0.45, 2.96, 0);
+  const archTankBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.22, 1.26, 0.14, 32),
+    darkFrameMat
+  );
+  archTankBase.position.set(-0.45, 0.28, 0);
+  const archScaleTex = createGraduatedScaleTexture(5, 'L', 1, {
+    width: 128,
+    height: 512,
+  });
+  disposableTextures.push(archScaleTex);
+  if (archScaleTex) {
+    const archTankScale = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.195, 1.195, 2.25, 32, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: archScaleTex,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+    );
+    archTankScale.position.set(-0.45, 1.56, 0);
+    archTankScale.rotation.y = -Math.PI * 0.35;
+    archimedesGroup.add(archTankScale);
+  }
+  archimedesGroup.add(archTankGlass, archTankRim, archTankBase);
+
+  // Dynamic Fluid Volume inside Main Tank
+  const archFluidMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0ea5e9,
+    transparent: true,
+    opacity: 0.44,
+    roughness: 0.12,
+    metalness: 0.05,
+    depthWrite: false,
+  });
+  const archFluidMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.12, 1.12, 2.02, 32),
+    archFluidMat
+  );
+  archFluidMesh.position.set(-0.45, 1.36, 0);
+  const archMeniscusRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.11, 0.025, 12, 36),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72 })
+  );
+  archMeniscusRing.rotation.x = Math.PI / 2;
+  archMeniscusRing.position.set(-0.45, 2.37, 0);
+  archimedesGroup.add(archFluidMesh, archMeniscusRing);
+
+  // Side Overflow Spout leading to Catch Beaker (x = 1.65)
+  const archSpoutTube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.095, 1.12, 16),
+    glassCylMat
+  );
+  archSpoutTube.rotation.z = Math.PI * 0.38;
+  archSpoutTube.position.set(1.05, 2.16, 0);
+  const archStreamMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.72,
+  });
+  const archOverflowStream = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.036, 0.048, 1.2, 12),
+    archStreamMat
+  );
+  archOverflowStream.position.set(1.56, 1.38, 0);
+  archimedesGroup.add(archSpoutTube, archOverflowStream);
+
+  // Catch Graduated Beaker measuring Displaced Fluid Volume
+  const archCatchGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.64, 1.72, 28, 1, true),
+    glassCylMat
+  );
+  archCatchGlass.position.set(1.75, 1.12, 0);
+  archCatchGlass.name = 'Gelas Ukur Fluida Tumpah';
+  const archCatchBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.72, 0.1, 28),
+    darkFrameMat
+  );
+  archCatchBase.position.set(1.75, 0.28, 0);
+  const archDisplacedFluidGeo = new THREE.CylinderGeometry(0.62, 0.6, 1.0, 24);
+  archDisplacedFluidGeo.translate(0, 0.5, 0);
+  const archDisplacedFluid = new THREE.Mesh(archDisplacedFluidGeo, archFluidMat);
+  archDisplacedFluid.position.set(1.75, 0.33, 0);
+  archDisplacedFluid.scale.set(1, 0.3, 1);
+  archimedesGroup.add(archCatchGlass, archCatchBase, archDisplacedFluid);
+
+  // Multi-Part Test Cylinder (Archimedes Block)
+  const archimedesBlock = new THREE.Group();
+  archimedesBlock.position.set(-0.45, 1.85, 0);
+  const archBlockMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    metalness: 0.65,
+    roughness: 0.28,
+  });
+  const archBlockCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46, 0.46, 0.92, 28),
+    archBlockMat
+  );
+  archBlockCore.castShadow = true;
+  archBlockCore.name = 'Silinder Uji Massa Jenis';
+  archBlockCore.userData = {
+    draggableParam: 'objectDensity',
+    min: 250,
+    max: 4000,
+    step: 50,
+    label: 'Massa Jenis Benda ρb',
+  };
+  const archBlockBand1 = new THREE.Mesh(
+    new THREE.TorusGeometry(0.47, 0.025, 10, 28),
+    brassMat
+  );
+  archBlockBand1.rotation.x = Math.PI / 2;
+  archBlockBand1.position.y = 0.24;
+  const archBlockBand2 = new THREE.Mesh(
+    new THREE.TorusGeometry(0.47, 0.025, 10, 28),
+    brassMat
+  );
+  archBlockBand2.rotation.x = Math.PI / 2;
+  archBlockBand2.position.y = -0.24;
+  const archBlockHook = new THREE.Mesh(
+    new THREE.TorusGeometry(0.11, 0.026, 10, 20),
+    brassMat
+  );
+  archBlockHook.position.y = 0.54;
+  archimedesBlock.add(archBlockCore, archBlockBand1, archBlockBand2, archBlockHook);
+  archimedesGroup.add(archimedesBlock);
+
+  // 3D Force Vectors for Archimedes: Weight (rose down), Buoyancy (emerald up), Tension (sky up)
+  const archWeightArrow = createVectorArrowGroup(0xf43f5e);
+  const archBuoyArrow = createVectorArrowGroup(0x10b981);
+  const archTensionArrow = createVectorArrowGroup(0x38bdf8);
+  archimedesGroup.add(archWeightArrow, archBuoyArrow, archTensionArrow);
+
+  // Live Digital Hydrostatic & Buoyancy Console (x = -3.15)
+  const archConsoleBox = new THREE.Mesh(
+    new RoundedBoxGeometry(2.15, 1.36, 0.68, 3, 0.04),
+    darkFrameMat
+  );
+  archConsoleBox.position.set(-3.15, 0.96, 0.15);
+  archConsoleBox.rotation.y = 0.24;
+  archConsoleBox.castShadow = true;
+  const archConsoleTex = createInstrumentPanelTexture({
+    title: 'ARCHIMEDES HYDROSTATICS',
+    primaryText: 'Fa = 14.7 N · W\' = 11.8 N',
+    secondaryText: 'Tercelup 100% · Ph = 7.85 kPa',
+    accentHex: '#38bdf8',
+    width: 320,
+    height: 160,
+  });
+  disposableTextures.push(archConsoleTex);
+  const archConsoleScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.92, 1.06),
+    new THREE.MeshBasicMaterial({ map: archConsoleTex ?? undefined })
+  );
+  archConsoleScreen.position.set(0, 0.02, 0.348);
+  archConsoleBox.add(archConsoleScreen);
+  archimedesGroup.add(archConsoleBox);
 
   let lastCollisionImpactIndex = -1;
   let lastFringeKey = '';
@@ -1695,6 +2249,7 @@ export function buildPhysicsSpecialRigs(
   let lastPePanelKey = '';
   let lastMeldePanelKey = '';
   let lastFaradayOscKey = '';
+  let lastArchPanelKey = '';
 
   const _rigOrigin1 = new THREE.Vector3();
   const _rigOrigin2 = new THREE.Vector3();
@@ -1725,6 +2280,7 @@ export function buildPhysicsSpecialRigs(
     photoelectricGroup.visible = p.mode === 'photoelectric-planck';
     meldeGroup.visible = p.mode === 'standing-wave-melde';
     faradayGroup.visible = p.mode === 'faraday-induction';
+    archimedesGroup.visible = p.mode === 'archimedes-buoyancy';
 
     const showEnergyBars =
       p.mode === 'newton-incline' ||
@@ -1810,11 +2366,35 @@ export function buildPhysicsSpecialRigs(
       const sx = Math.cos(angle) * orbitRadius;
       const sz = Math.sin(angle) * orbitRadius;
       centralPlanetBody.rotation.y = nowSec * 0.25;
+      planetCloudShell.rotation.y = nowSec * 0.14;
       centralPlanetBody.scale.setScalar(orbDyn.planetScale);
       gravityWellFunnel.scale.set(1, orbDyn.wellDepthScale, 1);
       satelliteBody.position.set(sx, 2.2, sz);
       satelliteBody.rotation.y = -angle;
+      satNavLedMat.emissiveIntensity = Math.sin(nowSec * 7.5) > 0.2 ? 1.8 : 0.2;
       orbitRingMesh.scale.setScalar(orbitRadius / 3.79);
+
+      // Update glowing trailing orbital trajectory arc
+      const trailAttr = orbitTrailGeo.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < ORBIT_TRAIL_PTS; i++) {
+        const u = i / (ORBIT_TRAIL_PTS - 1);
+        const aTrail = angle - u * 1.45;
+        trailAttr.setXYZ(i, Math.cos(aTrail) * orbitRadius, 2.2, Math.sin(aTrail) * orbitRadius);
+      }
+      trailAttr.needsUpdate = true;
+
+      // Update Benchtop Orbital Telemetry OLED Console
+      const orbKey = `${sepDist.toFixed(1)}|${(p.mass ?? 10).toFixed(0)}|${(m.universalGravityForce ?? 0).toExponential(2)}`;
+      if (orbitalScreenTex && orbKey !== lastOrbitalPanelKey) {
+        lastOrbitalPanelKey = orbKey;
+        const vOrb = (m.escapeVelocitySurface ?? 11.2) / Math.SQRT2;
+        updateInstrumentPanelTexture(orbitalScreenTex, {
+          title: 'ORBITAL TELEMETRY',
+          primaryText: `v = ${vOrb.toFixed(2)} km/s`,
+          secondaryText: `r=${sepDist.toFixed(1)}m · Fg=${(m.universalGravityForce ?? 0).toFixed(2)}µN`,
+          accentHex: '#38bdf8',
+        });
+      }
 
       if (showVec) {
         _rigDir1.set(sx, 0, sz).normalize();
@@ -1946,10 +2526,11 @@ export function buildPhysicsSpecialRigs(
       slitLineMat.color.setHex(beamColor);
       diffractionConeMat.color.setHex(beamColor);
 
-      // Physically shift micro-slit separation with d (mm) and screen carrier with L (m)
+      // Physically shift micro-slit separation with d (mm), rotate brass micrometer drum, and slide screen carrier with L (m)
       const visualSlitHalf = Math.max(0.035, Math.min(0.24, 0.035 + (dMm / 0.8) * 0.205));
       slitLeft.position.z = -visualSlitHalf;
       slitRight.position.z = visualSlitHalf;
+      slitMicrometerDrum.rotation.y = (dMm / 0.8) * Math.PI * 6;
 
       const screenX = Math.max(1.2, Math.min(4.8, 1.2 + ((screenLM - 0.5) / 2.5) * 3.6));
       screenCarrier.position.x = screenX;
@@ -1957,10 +2538,39 @@ export function buildPhysicsSpecialRigs(
       diffractionCone.scale.set(1, coneLen / 5.0, 1);
       diffractionCone.position.set(-1.2 + coneLen * 0.5, 1.2, 0);
 
+      // Animate 3D Volumetric Dual-Source Huygens Wavefront Interference Arcs from S1 & S2
+      const waveSpeed = 1.15 * (550 / Math.max(380, wl));
+      const maxArcR = Math.max(0.8, coneLen - 0.18);
+      for (let i = 0; i < HUYGENS_RINGS_PER_SLIT; i++) {
+        const phase = (nowSec * waveSpeed + i / HUYGENS_RINGS_PER_SLIT) % 1;
+        const r = 0.22 + phase * (maxArcR - 0.22);
+        const fade = Math.sin(phase * Math.PI) * 0.52;
+
+        const a1 = huygensArcsS1[i];
+        a1.mesh.position.set(-1.2, 1.2, -visualSlitHalf);
+        a1.mesh.scale.set(r, r, 1);
+        a1.mat.color.setHex(beamColor);
+        a1.mat.opacity = fade;
+
+        const a2 = huygensArcsS2[i];
+        a2.mesh.position.set(-1.2, 1.2, visualSlitHalf);
+        a2.mesh.scale.set(r, r, 1);
+        a2.mat.color.setHex(beamColor);
+        a2.mat.opacity = fade;
+      }
+
       // Exact mm-calibrated Young interference + single-slit diffraction envelope I(y) = cos²(πdy/λL)·sinc²(πay/λL)
       const fringeKey = `${beamColor}:${dMm.toFixed(3)}:${screenLM.toFixed(2)}`;
       if (fringeKey !== lastFringeKey) {
         lastFringeKey = fringeKey;
+        const fringeSpacingMm = (wl * 1e-6 * screenLM * 1000) / Math.max(0.02, dMm);
+        const accentRgbHex = `#${beamColor.toString(16).padStart(6, '0')}`;
+        updateInstrumentPanelTexture(youngConsoleTex, {
+          title: 'INTERFEROMETER YOUNG',
+          primaryText: `Δy ${fringeSpacingMm.toFixed(2)} mm`,
+          secondaryText: `${Math.round(wl)}nm · d ${dMm.toFixed(2)} · L ${screenLM.toFixed(1)}m`,
+          accentHex: accentRgbHex,
+        });
         const ctx2d = fringeCanvas.getContext('2d');
         if (ctx2d) {
           ctx2d.fillStyle = '#050811';
@@ -2080,37 +2690,61 @@ export function buildPhysicsSpecialRigs(
       const cordThickness = Math.max(0.7, Math.min(2.2, Math.sqrt(mu / 0.004)));
       verticalDropCord.scale.set(cordThickness, 1, cordThickness);
 
-      const massScale = 0.72 + Math.min(0.65, (p.mass ?? 0.2) * 0.45);
-      meldeHangingMass.scale.set(massScale, massScale, massScale);
+      // Dynamically show stacked slotted brass weights according to mass m (kg)
+      const activeDisks = Math.max(1, Math.min(slottedWeightDisks.length, Math.ceil(((p.mass ?? 0.2) / 1.5) * slottedWeightDisks.length)));
+      slottedWeightDisks.forEach((disk, idx) => {
+        disk.visible = idx < activeDisks;
+      });
 
       // Resonance amplification when nHarmonic is close to an integer
       const nearestInt = Math.max(1, Math.round(nHarmonic));
       const detune = Math.abs(nHarmonic - nearestInt);
-      const resonanceFactor = 0.28 + 0.34 * Math.exp(-detune * detune * 18);
+      const isResonant = detune < 0.12;
+      const resonanceFactor = 0.3 + 0.36 * Math.exp(-detune * detune * 18);
       const phase = Math.cos(nowSec * Math.min(26, freq * 0.38));
 
-      vibratorProng.position.y = 1.35 + Math.sin(nowSec * 28) * 0.035;
+      vibratorProng.position.y = 1.35 + Math.sin(nowSec * 28) * 0.04;
+      meldeResLedMat.color.setHex(isResonant ? 0x10b981 : 0x38bdf8);
+      meldeResLedMat.emissive.setHex(isResonant ? 0x10b981 : 0x0284c7);
+      meldeEnvRibbonMat.color.setHex(isResonant ? 0x10b981 : 0x22d3ee);
+      meldeEnvRibbonMat.opacity = isResonant ? 0.32 : 0.18;
 
-      const waveAttr = meldeWaveGeo.getAttribute('position') as THREE.BufferAttribute;
       const envUpAttr = meldeEnvUpGeo.getAttribute('position') as THREE.BufferAttribute;
       const envLowAttr = meldeEnvLowGeo.getAttribute('position') as THREE.BufferAttribute;
+      const ribbonAttr = meldeEnvRibbonGeo.getAttribute('position') as THREE.BufferAttribute;
 
+      let prevX = startX;
+      let prevY = 1.35;
       for (let i = 0; i < MELDE_SAMPLES; i++) {
         const u = i / (MELDE_SAMPLES - 1);
         const x = startX + u * visualSpan;
         const spatialSin = Math.sin(nHarmonic * Math.PI * u) * Math.sin(Math.PI * u * 0.98 + 0.03);
         const envY = resonanceFactor * Math.sin(nearestInt * Math.PI * u);
+        const absEnv = Math.abs(envY);
         const liveY = 1.35 + envY * phase + (detune > 0.08 ? 0.06 * spatialSin * Math.sin(nowSec * 15) : 0);
 
-        waveAttr.setXYZ(i, x, liveY, 0);
-        envUpAttr.setXYZ(i, x, 1.35 + Math.abs(envY), 0);
-        envLowAttr.setXYZ(i, x, 1.35 - Math.abs(envY), 0);
+        envUpAttr.setXYZ(i, x, 1.35 + absEnv, 0);
+        envLowAttr.setXYZ(i, x, 1.35 - absEnv, 0);
+        ribbonAttr.setXYZ(i * 2, x, 1.35 + absEnv, 0);
+        ribbonAttr.setXYZ(i * 2 + 1, x, 1.35 - absEnv, 0);
+
+        if (i > 0) {
+          const dx = x - prevX;
+          const dy = liveY - prevY;
+          const segLen = Math.hypot(dx, dy);
+          _meldeDummy.position.set((prevX + x) * 0.5, (prevY + liveY) * 0.5, 0);
+          _meldeDummy.rotation.set(0, 0, Math.atan2(dy, dx));
+          _meldeDummy.scale.set(segLen * 1.04, cordThickness * 0.95, cordThickness * 0.95);
+          _meldeDummy.updateMatrix();
+          meldeStringInst.setMatrixAt(i - 1, _meldeDummy.matrix);
+        }
+        prevX = x;
+        prevY = liveY;
       }
-      waveAttr.needsUpdate = true;
+      meldeStringInst.instanceMatrix.needsUpdate = true;
       envUpAttr.needsUpdate = true;
       envLowAttr.needsUpdate = true;
-      meldeEnvUpLine.computeLineDistances();
-      meldeEnvLowLine.computeLineDistances();
+      ribbonAttr.needsUpdate = true;
 
       // Update node and antinode markers along string
       const nodeCount = Math.min(MAX_MELDE_MARKERS, nearestInt + 1);
@@ -2160,12 +2794,21 @@ export function buildPhysicsSpecialRigs(
       actuatorShaft.scale.y = Math.max(0.4, (fState.magnetCenterX + 3.55) / 2.2);
       actuatorShaft.position.x = -3.55 + (fState.magnetCenterX + 3.55) * 0.5;
 
-      // Update visible solenoid copper windings & cross-section radius
+      // Update visible solenoid copper windings evenly distributed across the entire bobbin span [-1.66, +0.36]
+      const visibleTurns = Math.max(4, Math.min(MAX_FARADAY_COILS, fState.coilTurnsVisible));
       for (let i = 0; i < MAX_FARADAY_COILS; i++) {
-        faradayCoilRings[i].visible = i < fState.coilTurnsVisible;
-        faradayCoilRings[i].scale.set(1, fState.coilRadiusScale, fState.coilRadiusScale);
+        const isVis = i < visibleTurns;
+        faradayCoilRings[i].visible = isVis;
+        if (isVis) {
+          const frac = visibleTurns === 1 ? 0.5 : i / (visibleTurns - 1);
+          faradayCoilRings[i].position.x = -1.66 + frac * 2.02;
+          faradayCoilRings[i].scale.set(1, fState.coilRadiusScale, fState.coilRadiusScale);
+        }
       }
       bobbinTube.scale.set(1, fState.coilRadiusScale, fState.coilRadiusScale);
+      faradayFlanges.forEach((fl) => {
+        fl.scale.set(fState.coilRadiusScale, fState.coilRadiusScale, 1);
+      });
 
       // Flux line brightness & reach scales with magnetic field strength B
       fluxLineMat.opacity = Math.min(0.95, 0.25 + bField * 0.55);
@@ -2195,27 +2838,29 @@ export function buildPhysicsSpecialRigs(
         lenzOpposeArrow.visible = false;
       }
 
-      // Live Faraday Oscilloscope canvas redraw (Φ(t) cyan cosine vs ε(t) amber sine)
+      // Live Faraday Oscilloscope canvas redraw (768x336 HiDPI: Φ(t) cyan cosine vs ε(t) amber sine)
       const oscKey = `${Math.round(phase * 18)}_${fState.peakEmfV.toFixed(2)}_${fState.instantFluxMwb.toFixed(2)}`;
       if (oscKey !== lastFaradayOscKey) {
         lastFaradayOscKey = oscKey;
         const oCtx = faradayOscCanvas.getContext('2d');
         if (oCtx) {
-          const W = faradayOscCanvas.width;
-          const H = faradayOscCanvas.height;
+          oCtx.save();
+          oCtx.scale(1.5, 1.5);
+          const W = 512;
+          const H = 224;
           oCtx.fillStyle = '#070d19';
           oCtx.fillRect(0, 0, W, H);
-          oCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          oCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
           oCtx.lineWidth = 2;
           oCtx.strokeRect(2, 2, W - 4, H - 4);
 
-          oCtx.fillStyle = '#94a3b8';
-          oCtx.font = 'bold 13px monospace';
-          oCtx.fillText('OSILOSKOP FARADAY–LENZ · Φ(t) vs ε(t)', 16, 22);
+          oCtx.fillStyle = '#cbd5e1';
+          oCtx.font = 'bold 14px "IBM Plex Mono", ui-monospace, monospace';
+          oCtx.fillText('OSILOSKOP FARADAY–LENZ · Φ(t) vs ε(t)', 16, 24);
 
           // Zero centerline
-          const midY = 104;
-          oCtx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+          const midY = 102;
+          oCtx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
           oCtx.beginPath();
           oCtx.moveTo(16, midY);
           oCtx.lineTo(W - 16, midY);
@@ -2223,12 +2868,12 @@ export function buildPhysicsSpecialRigs(
 
           // Cyan Flux curve cos(θ)
           oCtx.strokeStyle = '#38bdf8';
-          oCtx.lineWidth = 2.4;
+          oCtx.lineWidth = 2.6;
           oCtx.beginPath();
-          for (let px = 16; px <= W - 16; px += 4) {
+          for (let px = 16; px <= W - 16; px += 3) {
             const u = (px - 16) / (W - 32);
             const theta = phase - (1 - u) * Math.PI * 4;
-            const py = midY - Math.cos(theta) * 44;
+            const py = midY - Math.cos(theta) * 42;
             if (px === 16) oCtx.moveTo(px, py);
             else oCtx.lineTo(px, py);
           }
@@ -2236,28 +2881,130 @@ export function buildPhysicsSpecialRigs(
 
           // Amber EMF curve sin(θ) (90 deg quadrature!)
           oCtx.strokeStyle = '#f59e0b';
-          oCtx.lineWidth = 2.8;
+          oCtx.lineWidth = 3.0;
           oCtx.beginPath();
-          for (let px = 16; px <= W - 16; px += 4) {
+          for (let px = 16; px <= W - 16; px += 3) {
             const u = (px - 16) / (W - 32);
             const theta = phase - (1 - u) * Math.PI * 4;
-            const py = midY - Math.sin(theta) * 52;
+            const py = midY - Math.sin(theta) * 50;
             if (px === 16) oCtx.moveTo(px, py);
             else oCtx.lineTo(px, py);
           }
           oCtx.stroke();
 
           oCtx.fillStyle = '#38bdf8';
-          oCtx.font = 'bold 13px monospace';
-          oCtx.fillText(`Φ(t) = ${fState.instantFluxMwb.toFixed(2)} mWb`, 16, 184);
+          oCtx.font = 'bold 14px "IBM Plex Mono", ui-monospace, monospace';
+          oCtx.fillText(`Φ(t) = ${fState.instantFluxMwb.toFixed(2)} mWb`, 16, 182);
 
           oCtx.fillStyle = '#f59e0b';
-          oCtx.fillText(`ε(t) = ${fState.instantEmfV >= 0 ? '+' : ''}${fState.instantEmfV.toFixed(2)} V (εₘₐₓ = ${fState.peakEmfV.toFixed(2)} V)`, 205, 184);
+          oCtx.fillText(`ε(t) = ${fState.instantEmfV >= 0 ? '+' : ''}${fState.instantEmfV.toFixed(2)} V (max ${fState.peakEmfV.toFixed(2)} V)`, 210, 182);
 
           oCtx.fillStyle = '#34d399';
-          oCtx.fillText(`I(t) = ${fState.instantCurrentMa.toFixed(1)} mA · Iₘₐₓ = ${m.faradayPeakCurrentMa.toFixed(1)} mA · P = ${m.faradayAvgPowerW.toFixed(2)} W`, 16, 208);
+          oCtx.fillText(`I(t) = ${fState.instantCurrentMa.toFixed(1)} mA · Imax = ${m.faradayPeakCurrentMa.toFixed(1)} mA · P = ${m.faradayAvgPowerW.toFixed(2)} W`, 16, 206);
+          oCtx.restore();
           faradayOscTex.needsUpdate = true;
         }
+      }
+    } else if (m.mode === 'archimedes-buoyancy') {
+      const rhoObj = p.objectDensity ?? 1800;
+      const rhoFlu = p.fluidDensity ?? 1000;
+      const volL = p.objectVolumeL ?? 1.5;
+      const depthM = p.immersionDepthM ?? 0.8;
+      const subFrac = Math.max(0.05, Math.min(1.0, m.archimedesSubmergedPct / 100));
+
+      // Scale test cylinder volume subtly with cube root of objectVolumeL
+      const vScale = Math.max(0.68, Math.min(1.38, Math.cbrt(volL / 1.5)));
+      archimedesBlock.scale.setScalar(vScale);
+
+      // Material appearance shifts cleanly with density: wood -> ice -> aluminum -> heavy iron/brass
+      if (rhoObj < 860) {
+        archBlockMat.color.setHex(0xb45309); // warm cedar wood
+        archBlockMat.metalness = 0.08;
+        archBlockMat.roughness = 0.68;
+      } else if (rhoObj < 995) {
+        archBlockMat.color.setHex(0xbae6fd); // glacial ice
+        archBlockMat.metalness = 0.1;
+        archBlockMat.roughness = 0.18;
+      } else if (rhoObj < 2800) {
+        archBlockMat.color.setHex(0x94a3b8); // brushed aluminum
+        archBlockMat.metalness = 0.72;
+        archBlockMat.roughness = 0.28;
+      } else {
+        archBlockMat.color.setHex(0x475569); // dense steel/iron
+        archBlockMat.metalness = 0.86;
+        archBlockMat.roughness = 0.22;
+      }
+
+      // Fluid tint responds to density: oil (amber) -> freshwater (sky) -> glycerin/brine (teal-emerald)
+      const fluidHex =
+        rhoFlu < 900 ? 0xf59e0b : rhoFlu > 1180 ? 0x10b981 : 0x0ea5e9;
+      archFluidMat.color.setHex(fluidHex);
+      archStreamMat.color.setHex(fluidHex);
+
+      // Water surface Y inside main tank = 2.37; cylinder half-height = 0.46 * vScale
+      const surfaceY = 2.37;
+      const halfH = 0.46 * vScale;
+      const bob = Math.sin(nowSec * 2.4) * (rhoObj < rhoFlu ? 0.045 : 0.014);
+      let targetBlockY: number;
+      if (rhoObj < rhoFlu) {
+        // Floating equilibrium: submerged height = subFrac * (2 * halfH)
+        targetBlockY = surfaceY + halfH - subFrac * 2 * halfH + bob;
+      } else {
+        // Submerged: sink depth scales smoothly with immersionDepthM inside tank (0.92 .. 1.72)
+        const sinkFrac = Math.max(0, Math.min(1, (depthM - 0.1) / 2.9));
+        targetBlockY = 1.72 - sinkFrac * 0.78 + bob;
+      }
+      archimedesBlock.position.y = THREE.MathUtils.lerp(archimedesBlock.position.y, targetBlockY, 0.16);
+
+      // Update suspension wire between dynamometer bottom (y = 3.75) and block top hook
+      const hookTopY = archimedesBlock.position.y + 0.54 * vScale;
+      const wireLen = Math.max(0.15, 3.78 - hookTopY);
+      archWire.scale.set(1, wireLen, 1);
+      archWire.position.set(-0.45, hookTopY + wireLen * 0.5, 0);
+
+      // Dynamometer pointer deflects downward proportionally to apparent weight W'
+      const wAppNorm = Math.min(1, m.archimedesApparentWeightN / 90);
+      dynPointer.position.y = THREE.MathUtils.lerp(dynPointer.position.y, 4.92 - wAppNorm * 0.94, 0.18);
+
+      // Displaced fluid height inside catch beaker proportional to displacedVolumeL
+      const dispH = Math.max(0.08, Math.min(1.48, (m.archimedesDisplacedVolumeL / 5.0) * 1.48));
+      archDisplacedFluid.scale.y = THREE.MathUtils.lerp(archDisplacedFluid.scale.y, dispH, 0.16);
+      archOverflowStream.visible = m.archimedesDisplacedVolumeL > 0.05;
+      archStreamMat.opacity = 0.42 + 0.25 * Math.sin(nowSec * 7.5);
+
+      // 3D Vector Force Arrows
+      if (showVec) {
+        const by = archimedesBlock.position.y;
+        const wLen = Math.max(0.35, Math.min(1.85, m.archimedesWeightN * 0.025));
+        _rigOrigin1.set(-0.45, by, 0);
+        orientAndScaleVectorArrow(archWeightArrow, _rigOrigin1, _rigDown, wLen);
+
+        const faLen = Math.max(0.3, Math.min(1.85, m.archimedesBuoyantForceN * 0.025));
+        _rigOrigin2.set(-0.78, by, 0);
+        orientAndScaleVectorArrow(archBuoyArrow, _rigOrigin2, _rigUp, faLen);
+
+        if (m.archimedesApparentWeightN > 0.2) {
+          const tLen = Math.max(0.25, Math.min(1.65, m.archimedesApparentWeightN * 0.025));
+          _rigOrigin1.set(-0.12, by, 0);
+          orientAndScaleVectorArrow(archTensionArrow, _rigOrigin1, _rigUp, tLen);
+        } else {
+          archTensionArrow.visible = false;
+        }
+      } else {
+        archWeightArrow.visible = false;
+        archBuoyArrow.visible = false;
+        archTensionArrow.visible = false;
+      }
+
+      const archKey = `${m.archimedesBuoyantForceN.toFixed(1)}|${m.archimedesApparentWeightN.toFixed(1)}|${m.archimedesSubmergedPct.toFixed(0)}|${m.archimedesHydrostaticKpa.toFixed(1)}`;
+      if (archKey !== lastArchPanelKey) {
+        lastArchPanelKey = archKey;
+        updateInstrumentPanelTexture(archConsoleTex, {
+          title: 'ARCHIMEDES HYDROSTATICS',
+          primaryText: `Fa ${m.archimedesBuoyantForceN.toFixed(1)} · W' ${m.archimedesApparentWeightN.toFixed(1)}N`,
+          secondaryText: `Celup ${m.archimedesSubmergedPct.toFixed(0)}% · Ph=${m.archimedesHydrostaticKpa.toFixed(1)} kPa`,
+          accentHex: rhoObj < rhoFlu ? '#10b981' : '#38bdf8',
+        });
       }
     }
   };
@@ -2271,12 +3018,14 @@ export function buildPhysicsSpecialRigs(
     orbitalGroup,
     meldeGroup,
     faradayGroup,
+    archimedesGroup,
     energyWidgetGroup,
     stokesSphere,
     cart1Mesh,
     cart2Mesh,
     satelliteBody,
     meldeHangingMass,
+    archimedesBlock,
     update,
     dispose: () => {
       fringeTexture.dispose();

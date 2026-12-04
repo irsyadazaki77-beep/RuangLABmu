@@ -123,8 +123,12 @@ test('PILAR 4: computeStemRadarScores computes 5 STEM Competency axes within 0..
 
 test('PILAR 5: LAB_ONBOARDING_STEPS defines 4 structured spotlight steps', () => {
   assert.equal(LAB_ONBOARDING_STEPS.length, 4);
-  assert.equal(LAB_ONBOARDING_STEPS[0].targetSelector, '[data-onboarding="canvas-3d"]');
-  assert.equal(LAB_ONBOARDING_STEPS[1].targetSelector, '[data-onboarding="telemetry-ribbon"]');
-  assert.equal(LAB_ONBOARDING_STEPS[2].targetSelector, '[data-onboarding="workflow-stepper"]');
-  assert.equal(LAB_ONBOARDING_STEPS[3].targetSelector, '[data-onboarding="dr-labmu-trigger"]');
+  assert.deepEqual(
+    LAB_ONBOARDING_STEPS.map((step) => step.stepNumber),
+    [1, 2, 3, 4]
+  );
+  assert.ok(LAB_ONBOARDING_STEPS[0].targetSelector.includes('[data-onboarding="canvas-3d"]'));
+  assert.ok(LAB_ONBOARDING_STEPS[1].targetSelector.includes('[data-testid="spatial-left-drawer"]'));
+  assert.ok(LAB_ONBOARDING_STEPS[2].targetSelector.includes('[data-onboarding="workflow-stepper"]'));
+  assert.ok(LAB_ONBOARDING_STEPS[3].targetSelector.includes('[data-onboarding="dr-labmu-trigger"]'));
 });

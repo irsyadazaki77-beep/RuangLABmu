@@ -89,13 +89,13 @@ export const PreLabTheoryPanel: React.FC<PreLabTheoryPanelProps> = ({
               </p>
             )}
 
-            {/* Primary Equation */}
+            {/* Primary Equation Plate */}
             {primaryEquation && (
-              <div className="px-3.5 py-2.5 rounded-lg bg-[var(--comfort-surface-subtle)]/65 border border-[var(--comfort-border)]/70 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-2xs font-semibold text-[var(--comfort-text-muted)]">
+              <div className="lab-formula-plate px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
                   Persamaan Utama
                 </span>
-                <div className="font-mono text-xs sm:text-[0.8125rem] text-[var(--comfort-accent)] font-semibold">
+                <div className="font-mono text-sm sm:text-base text-[var(--comfort-accent)] font-bold tracking-tight">
                   <SciFormula text={formatCleanEquation(primaryEquation)} wrap />
                 </div>
               </div>
@@ -160,11 +160,11 @@ export const PreLabTheoryPanel: React.FC<PreLabTheoryPanelProps> = ({
                 <div className="text-xs font-semibold text-[var(--comfort-text)]">
                   Persamaan Pendukung
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {secondaryEquations.map((eq, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-lg bg-[var(--comfort-surface-subtle)]/65 border border-[var(--comfort-border)]/70 font-mono text-xs text-[var(--comfort-accent)] font-semibold leading-relaxed"
+                      className="lab-formula-plate px-3 py-2.5 rounded-lg font-mono text-xs text-[var(--comfort-accent)] font-semibold leading-relaxed"
                     >
                       <SciFormula text={formatCleanEquation(eq)} wrap />
                     </div>
@@ -272,47 +272,48 @@ export const PreLabSafetyAndApparatusCard: React.FC<PreLabSafetyAndApparatusCard
         toggleTestId="prelab-k3-detail-toggle"
         previewClassName="px-4 sm:px-5 py-3.5"
         contentClassName="px-4 sm:px-5 pb-4 pt-3 border-t border-[var(--comfort-border)]"
-        headerRight={
-          <>
-            <button
-              type="button"
-              onClick={onToggleK3Narration}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[36px] ${
-                isSpeakingK3
-                  ? 'comfort-accent-soft border'
-                  : 'comfort-btn-secondary'
-              }`}
-            >
-              <Volume2 className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
-              <span>{isSpeakingK3 ? stopLabel : listenLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onComplyK3}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[36px] ${
-                k3Complied
-                  ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] border border-[var(--comfort-success)]/30'
-                  : 'comfort-btn-primary'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{k3Complied ? compliedLabel : complyLabel}</span>
-            </button>
-          </>
-        }
         preview={
-          <ul className="divide-y divide-[var(--comfort-border)]">
-            {coreSafetyNotes.map((note, idx) => (
-              <li
-                key={idx}
-                className="py-2.5 first:pt-0 last:pb-0 text-xs text-[var(--comfort-text)] flex items-start gap-2.5 leading-relaxed comfort-prose"
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--comfort-border)]/70">
+              <button
+                type="button"
+                onClick={onComplyK3}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[34px] border ${
+                  k3Complied
+                    ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] border-[var(--comfort-success)]/35'
+                    : 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)] border-[var(--comfort-warning-border)] hover:bg-[var(--comfort-surface-subtle)]'
+                }`}
               >
-                <AlertTriangle className="w-3.5 h-3.5 text-[var(--comfort-warning)] shrink-0 mt-1" aria-hidden="true" />
-                <span>{note}</span>
-              </li>
-            ))}
-          </ul>
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{k3Complied ? compliedLabel : complyLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleK3Narration}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
+                  isSpeakingK3
+                    ? 'comfort-accent-soft border'
+                    : 'comfort-btn-secondary'
+                }`}
+              >
+                <Volume2 className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+                <span>{isSpeakingK3 ? stopLabel : listenLabel}</span>
+              </button>
+            </div>
+
+            <ul className="divide-y divide-[var(--comfort-border)]">
+              {coreSafetyNotes.map((note, idx) => (
+                <li
+                  key={idx}
+                  className="py-2.5 first:pt-0 last:pb-0 text-xs text-[var(--comfort-text)] flex items-start gap-2.5 leading-relaxed comfort-prose"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--comfort-warning)] shrink-0 mt-1" aria-hidden="true" />
+                  <span>{note}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         }
       >
         {extraSafetyNotes.length > 0 ? (

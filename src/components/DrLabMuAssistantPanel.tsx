@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Lightbulb,
@@ -21,6 +21,7 @@ import {
   FileCheck2,
   Square,
   ChevronDown,
+  Sigma,
 } from 'lucide-react';
 import {
   ScienceDomain,
@@ -38,6 +39,7 @@ import { useLabStore } from '../stores/useLabStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useDrLabMuChat } from '../hooks/useDrLabMuChat';
 import { formatDrLabMuActionChipLabel } from '../utils/drLabMuActions';
+import { computeErrorPropagationSummary } from '../utils/errorPropagationAnalyzer';
 
 export type DrawerTabMode = 'dr-labmu' | 'notifications';
 
@@ -90,6 +92,7 @@ export const DrLabMuAssistantPanel: React.FC<DrLabMuAssistantPanelProps> = ({
   const [internalTab, setInternalTab] = useState<DrawerTabMode>('dr-labmu');
   const [savedTurnIds, setSavedTurnIds] = useState<Record<string, boolean>>({});
   const [show3DContext, setShow3DContext] = useState<boolean>(false);
+  const [showErrorPropagation, setShowErrorPropagation] = useState<boolean>(false);
   const [expandNextStep, setExpandNextStep] = useState<boolean>(false);
   const [expandedTurnIds, setExpandedTurnIds] = useState<Record<string, boolean>>({});
 
@@ -158,6 +161,17 @@ export const DrLabMuAssistantPanel: React.FC<DrLabMuAssistantPanelProps> = ({
       : liveTelemetry.analytics.rSquared;
   const hasLowR2Alert =
     effectiveR2 < 0.85 && liveTelemetry.recordedData.length >= 3;
+
+  const errorPropSummary = useMemo(
+    () =>
+      computeErrorPropagationSummary(
+        records,
+        domain,
+        activeModuleTitle || readableTopic,
+        hypothesisText
+      ),
+    [activeModuleTitle, domain, hypothesisText, readableTopic, records]
+  );
 
   useEffect(() => {
     if (isEmbedded || !isOpen) return;
@@ -378,6 +392,26 @@ export const DrLabMuAssistantPanel: React.FC<DrLabMuAssistantPanelProps> = ({
                     </button>
                   </>
                 )}
+                <span aria-hidden="true" className="opacity-45">·</span>
+                <button
+                  type="button"
+                  data-testid="dr-labmu-error-prop-toggle"
+                  onClick={() => {
+                    labSound.playClick();
+                    setShowErrorPropagation((prev) => !prev);
+                  }}
+                  aria-expanded={showErrorPropagation}
+                  className="inline-flex items-center gap-1 text-2xs font-semibold text-[var(--comfort-accent)] hover:underline cursor-pointer"
+                >
+                  <Sigma className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Ralat A/B</span>
+                  <ChevronDown
+                    className={`w-3 h-3 transition-transform duration-150 ${
+                      showErrorPropagation ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
@@ -419,6 +453,80 @@ export const DrLabMuAssistantPanel: React.FC<DrLabMuAssistantPanelProps> = ({
                     {key}: <strong className="text-[var(--comfort-text)]">{(val as number).toFixed(2)}</strong>
                   </span>
                 ))}
+              </div>
+            )}
+
+            {/* Collapsible Type A & Type B Error-Propagation Diagnostic Card */}
+            {showErrorPropagation && (
+              <div
+                data-testid="dr-labmu-error-prop-card"
+                className="px-4 py-2.5 border-t border-[var(--comfort-border)] bg-[var(--comfort-surface)] space-y-1.5 text-2xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[var(--comfort-text)]">
+                    Propagasi Ketidakpastian (Tipe A OLS &amp; Tipe B ±½ NST)
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--comfort-accent)] tabular-nums">
+                    {errorPropSummary.precisionGrade}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 font-mono tabular-nums text-[var(--comfort-text-muted)]">
+                  <div>
+                    Tipe A (s<sub>m</sub>):{' '}
+                    <strong className="text-[var(--comfort-text)]">
+                      ±{errorPropSummary.typeASlopeStdError.toFixed(3)}
+                    </strong>
+                  </div>
+                  <div>
+                    Tipe B (±½NST):{' '}
+                    <strong className="text-[var(--comfort-text)]">
+                      ±{errorPropSummary.typeBHalfNst.toFixed(3)}
+                    </strong>
+                  </div>
+                  <div>
+                    KR Total:{' '}
+                    <strong className="text-[var(--comfort-text)]">
+                      {errorPropSummary.relativeUncertaintyPct.toFixed(1)}%
+                    </strong>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">
+                  {onSaveSummaryToNotes && (
+                    <button
+                      type="button"
+                      data-testid="dr-labmu-save-error-note-btn"
+                      onClick={() => {
+                        labSound.playSuccessChime();
+                        onSaveSummaryToNotes(errorPropSummary.reportDiscussionParagraph);
+                        setSavedTurnIds((prev) => ({ ...prev, errorPropCard: true }));
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[var(--comfort-surface-subtle)] hover:bg-[var(--comfort-accent-soft)] text-[var(--comfort-text)] border border-[var(--comfort-border)] font-semibold text-2xs inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      {savedTurnIds.errorPropCard ? (
+                        <>
+                          <Check className="w-3 h-3 text-[var(--comfort-success)]" aria-hidden="true" />
+                          <span>Ralat Tersimpan ke Catatan</span>
+                        </>
+                      ) : (
+                        <>
+                          <BookmarkPlus className="w-3 h-3 text-[var(--comfort-accent)]" aria-hidden="true" />
+                          <span>Simpan Ralat ke Catatan</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="dr-labmu-run-error-audit-btn"
+                    onClick={() => {
+                      labSound.playClick();
+                      handleAskDrLabMu(errorPropSummary.diagnosticPrompt);
+                    }}
+                    className="px-2.5 py-1 rounded-lg comfort-btn-primary font-semibold text-2xs cursor-pointer"
+                  >
+                    Minta Dr. LabMu Audit Ralat Ini
+                  </button>
+                </div>
               </div>
             )}
 
@@ -717,6 +825,15 @@ export const DrLabMuAssistantPanel: React.FC<DrLabMuAssistantPanelProps> = ({
               >
                 <FileCheck2 className="w-3 h-3 text-[var(--comfort-accent)]" />
                 <span>Tinjau Draf LKS</span>
+              </button>
+              <button
+                type="button"
+                data-testid="dr-labmu-error-audit-chip"
+                onClick={() => handleAskDrLabMu(errorPropSummary.diagnosticPrompt)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg comfort-btn-secondary font-semibold cursor-pointer whitespace-nowrap"
+              >
+                <Sigma className="w-3 h-3 text-[var(--comfort-accent)]" />
+                <span>Audit Ralat A/B</span>
               </button>
             </div>
 

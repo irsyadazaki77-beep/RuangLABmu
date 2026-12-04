@@ -199,7 +199,7 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
       container,
       fallbackSize: { width: 720, height: 460 },
       backgroundHex: initialColors.backgroundHex,
-      fogDensity: 0.045,
+      fogDensity: 0.015,
       domainPreset: 'anatomy',
       camera: {
         fov: 44,
@@ -271,11 +271,11 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
       } else {
         scene.background = new THREE.Color(colors.backgroundHex);
       }
-      scene.fog = new THREE.FogExp2(colors.fogHex, 0.045);
+      scene.fog = new THREE.Fog(colors.fogHex, 24, 58);
       pedestalMat.color.setHex(colors.tableHex);
       anatomyHemiLight.color.setHex(colors.ambientSkyHex);
       anatomyHemiLight.groundColor.setHex(colors.ambientGroundHex);
-      anatomyHemiLight.intensity = Math.min(0.75, colors.ambientIntensity);
+      anatomyHemiLight.intensity = Math.min(0.48, colors.ambientIntensity * 0.88);
     };
     const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
     pedestal.position.y = -2.28;
@@ -397,20 +397,20 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
 
     if (mode === 'anatomy-cardiovascular-heart') {
       heartO2Arrow = new THREE.ArrowHelper(
-        new THREE.Vector3(0.22, 1, 0).normalize(),
-        new THREE.Vector3(0.25, 1.55, 0.14),
-        0.78,
+        new THREE.Vector3(0.36, 0.93, 0).normalize(),
+        new THREE.Vector3(0.34, 1.42, 0.12),
+        0.48,
         0xf43f5e,
-        0.22,
-        0.12
+        0.16,
+        0.09
       );
       heartCo2Arrow = new THREE.ArrowHelper(
-        new THREE.Vector3(-0.25, -1, 0).normalize(),
-        new THREE.Vector3(-0.76, 1.55, -0.1),
-        0.78,
+        new THREE.Vector3(-0.22, -1, 0).normalize(),
+        new THREE.Vector3(-0.76, 1.52, -0.1),
+        0.62,
         0x38bdf8,
-        0.22,
-        0.12
+        0.18,
+        0.1
       );
       rootGroup.add(heartO2Arrow, heartCo2Arrow);
     } else if (mode === 'anatomy-respiratory-lungs') {
@@ -554,13 +554,13 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
       const pulmArtery = new THREE.Mesh(new THREE.TubeGeometry(pulmCurve, 20, 0.145, 14, false), venaMat);
       pulmArtery.castShadow = true;
 
-      // Grounded 3D Clinical ECG / Hemodynamic Monitor on Pedestal
+      // Grounded 3D Clinical ECG / Hemodynamic Monitor on Pedestal (elevated cleanly into viewport)
       const ecgStandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.34 });
-      const ecgPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.85, 14), ecgStandMat);
-      ecgPole.position.set(1.85, -1.78, 0.65);
-      const ecgBox = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.64, 0.16), ecgStandMat);
-      ecgBox.position.set(1.85, -1.32, 0.65);
-      ecgBox.rotation.y = -0.35;
+      const ecgPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.18, 14), ecgStandMat);
+      ecgPole.position.set(1.92, -1.61, 0.32);
+      const ecgBox = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.66, 0.16), ecgStandMat);
+      ecgBox.position.set(1.92, -0.98, 0.32);
+      ecgBox.rotation.y = -0.38;
       const ecgScreenTex = createInstrumentPanelTexture({
         title: 'HEMODYNAMIC MONITOR',
         primaryText: '72 bpm',
@@ -569,7 +569,7 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
       });
       if (ecgScreenTex) disposableBioTextures.push(ecgScreenTex);
       const ecgScreenMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.02, 0.48),
+        new THREE.PlaneGeometry(1.08, 0.5),
         new THREE.MeshBasicMaterial({ map: ecgScreenTex })
       );
       ecgScreenMesh.position.set(0, 0, 0.086);
@@ -639,21 +639,44 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
         innerGroup.add(leaflet);
       });
 
-      const rbcCount = 120;
-      const rbcGeo = new THREE.SphereGeometry(0.055, 10, 10);
-      rbcGeo.scale(1, 0.45, 1);
+      const rbcCount = 96;
+      const rbcGeo = new THREE.SphereGeometry(0.042, 10, 10);
+      rbcGeo.scale(1, 0.48, 1);
       const sysRbcMat = new THREE.MeshStandardMaterial({
         color: 0xff2a55,
         emissive: 0x991b1b,
-        emissiveIntensity: 0.55,
+        emissiveIntensity: 0.45,
       });
       const sysStream = new THREE.InstancedMesh(rbcGeo, sysRbcMat, rbcCount);
       const pulStream = new THREE.InstancedMesh(
         rbcGeo,
-        new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.45 }),
+        new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.4 }),
         rbcCount
       );
       innerGroup.add(sysStream, pulStream);
+
+      // Anatomically routed closed-lumen blood flow trajectories (strictly inside heart chambers & vessels — zero atrial wall clipping)
+      const sysFlowCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.92, 0.58, -0.14),
+        new THREE.Vector3(0.52, 0.56, -0.06),
+        new THREE.Vector3(0.36, 0.12, 0.02),
+        new THREE.Vector3(0.28, -0.45, 0.04),
+        new THREE.Vector3(0.2, 0.25, 0.06),
+        new THREE.Vector3(0.3, 1.2, 0.08),
+        new THREE.Vector3(0.05, 1.58, 0.0),
+        new THREE.Vector3(-0.32, 1.38, -0.18),
+        new THREE.Vector3(-0.36, 0.74, -0.24),
+      ]);
+      const pulFlowCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.76, 1.56, -0.15),
+        new THREE.Vector3(-0.62, 0.54, 0.06),
+        new THREE.Vector3(-0.42, 0.05, 0.12),
+        new THREE.Vector3(-0.34, -0.42, 0.16),
+        new THREE.Vector3(-0.2, 0.34, 0.34),
+        new THREE.Vector3(-0.14, 0.9, 0.27),
+        new THREE.Vector3(-0.54, 1.08, 0.1),
+      ]);
+      const rbcPoint = new THREE.Vector3();
 
       // Visible yellow lipid atherosclerotic plaque collar inside/around ascending aorta when vesselRadiusRatio < 1
       const plaqueMat = new THREE.MeshStandardMaterial({
@@ -728,19 +751,21 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
           lf.rotation.z = dir * (0.15 + diastoleOpen * 0.85);
         });
 
-        // Poiseuille-synced RBC stream speed (drops steeply with vasoconstriction or high viscosity!)
-        const speed = hk.rbcFlowSpeed;
+        // Poiseuille-synced RBC stream speed routed strictly inside anatomical vessels & chambers
+        const speed = hk.rbcFlowSpeed * 0.75;
         for (let i = 0; i < rbcCount; i++) {
           const u = (i / rbcCount + t * speed) % 1;
-          const ang = u * Math.PI * 2;
-          dummy.position.set(0.35 + Math.cos(ang) * 0.62, 0.2 + Math.sin(ang) * 1.15, Math.sin(ang * 2) * 0.28);
-          dummy.rotation.set(ang, u * 3, 0);
+          sysFlowCurve.getPointAt(u, rbcPoint);
+          const jitterA = ((i % 5) - 2) * 0.016;
+          dummy.position.set(rbcPoint.x + jitterA, rbcPoint.y, rbcPoint.z + jitterA * 0.7);
+          dummy.rotation.set(u * Math.PI * 4, u * 3, 0);
           dummy.updateMatrix();
           sysStream.setMatrixAt(i, dummy.matrix);
 
           const u2 = (i / rbcCount + t * speed + 0.5) % 1;
-          const ang2 = u2 * Math.PI * 2;
-          dummy.position.set(-0.42 - Math.cos(ang2) * 0.55, 0.15 + Math.sin(ang2) * 1.05, Math.cos(ang2 * 2) * 0.28);
+          pulFlowCurve.getPointAt(u2, rbcPoint);
+          dummy.position.set(rbcPoint.x - jitterA, rbcPoint.y, rbcPoint.z + jitterA * 0.7);
+          dummy.rotation.set(u2 * Math.PI * 4, u2 * 3, 0);
           dummy.updateMatrix();
           pulStream.setMatrixAt(i, dummy.matrix);
         }

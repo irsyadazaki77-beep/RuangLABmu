@@ -16,6 +16,7 @@ import {
   createInstrumentPanelTexture,
   updateInstrumentPanelTexture,
 } from '../../utils/threeStudioKit';
+import { createLiquidCausticGlowDisc } from '../../utils/threeVisualUpgrade';
 import {
   ChemistryParams,
   ChemistryMetrics,
@@ -89,23 +90,27 @@ export function createLiquidWobbleMaterial(initialHex: number, initialOpacity = 
         vec3 normal = normalize(vNormal);
         vec3 viewDir = normalize(vViewPos);
         float ndotv = abs(dot(viewDir, normal));
-        float fresnel = pow(1.0 - ndotv, 2.5);
-        float topSheen = smoothstep(0.62, 0.99, normal.y) * 0.22;
+        float fresnel = pow(1.0 - ndotv, 2.6);
+        float topSheen = smoothstep(0.66, 0.99, normal.y) * 0.11;
 
-        // Crisp studio softbox specular glint across liquid surface & meniscus
+        // Calibrated studio softbox specular glints across meniscus & glass curvature without whiteout glare
         vec3 keyLightDir = normalize(vec3(0.48, 0.78, 0.42));
-        vec3 halfVec = normalize(keyLightDir + viewDir);
-        float specGlint = pow(max(dot(normal, halfVec), 0.0), 44.0) * 0.55;
+        vec3 halfKey = normalize(keyLightDir + viewDir);
+        float keyGlint = pow(max(dot(normal, halfKey), 0.0), 64.0) * 0.28;
 
-        // Subtle Beer-Lambert vertical optical depth + capillary meniscus rim sheen
-        vec3 deepColor = uColor * (0.72 + 0.34 * vUv.y);
+        vec3 fillLightDir = normalize(vec3(-0.62, 0.55, 0.56));
+        vec3 halfFill = normalize(fillLightDir + viewDir);
+        float fillGlint = pow(max(dot(normal, halfFill), 0.0), 40.0) * 0.12;
+
+        // Beer-Lambert vertical optical absorption + subtle refractive rim
+        vec3 deepColor = uColor * (0.68 + 0.32 * vUv.y);
         vec3 surfaceHighlight = mix(
           deepColor,
           uRimColor,
-          clamp(fresnel * 0.44 + topSheen + clamp(vWaveHeight * 1.8, 0.0, 0.12), 0.0, 0.68)
-        ) + uRimColor * specGlint;
+          clamp(fresnel * 0.34 + topSheen + clamp(vWaveHeight * 1.4, 0.0, 0.1), 0.0, 0.5)
+        ) + uRimColor * (keyGlint + fillGlint);
 
-        gl_FragColor = vec4(surfaceHighlight, clamp(uOpacity + fresnel * 0.14 + specGlint * 0.15, 0.0, 0.94));
+        gl_FragColor = vec4(surfaceHighlight, clamp(uOpacity + fresnel * 0.12 + keyGlint * 0.12, 0.0, 0.94));
       }
     `,
     transparent: true,
@@ -155,31 +160,39 @@ export function buildChemistryCoreStage(
   const beakerScaleTex = createGraduatedScaleTexture(250, 'mL', 25);
 
   const darkFrameMat = new THREE.MeshStandardMaterial({
-    color: 0x2c3a4e,
+    color: 0x36465c,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
     bumpScale: 0.005,
-    metalness: 0.72,
-    roughness: 0.28,
-    envMapIntensity: 0.88,
+    metalness: 0.56,
+    roughness: 0.34,
+    envMapIntensity: 1.18,
   });
   const brushedSteelMat = new THREE.MeshStandardMaterial({
-    color: 0xdce4ee,
+    color: 0xe2eaf2,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
     bumpScale: 0.006,
-    metalness: 0.9,
-    roughness: 0.2,
-    envMapIntensity: 1.18,
+    metalness: 0.92,
+    roughness: 0.18,
+    envMapIntensity: 1.28,
   });
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xe5a524,
+  const brassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xeab02a,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.26, 0.26),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
     bumpScale: 0.004,
-    metalness: 0.9,
-    roughness: 0.2,
-    envMapIntensity: 1.18,
+    metalness: 0.92,
+    roughness: 0.17,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 1.32,
   });
   const glassMat = createBorosilicateGlassMaterial(initialLiteOrSw, {
     color: 0xecfeff,
@@ -211,6 +224,12 @@ export function buildChemistryCoreStage(
   calVessel.position.set(0, 0.29, 0);
   calVessel.castShadow = true;
   thermoGroup.add(calVessel);
+
+  const calContactShadow = createContactShadowPlane(1.78, 1.78, 0.36);
+  calContactShadow.position.set(0, 0.295, 0);
+  const calCausticDisc = createLiquidCausticGlowDisc(1.65, 0x38bdf8, 0.22);
+  calCausticDisc.mesh.position.set(0, 0.298, 0);
+  thermoGroup.add(calContactShadow, calCausticDisc.mesh);
 
   // Realistic lab Dewar insulating jacket with front observation cutout window so students see liquid volume & catalyst pellets
   const calJacketMat = new THREE.MeshStandardMaterial({
@@ -353,7 +372,10 @@ export function buildChemistryCoreStage(
   );
   calOledPlane.position.set(0, 0.04, 0.348);
   calConsoleBox.add(calOledPlane);
-  thermoGroup.add(calConsoleBox);
+  const calConsoleShadow = createContactShadowPlane(0.92, 0.62, 0.34);
+  calConsoleShadow.position.set(2.35, 0.296, 0.35);
+  calConsoleShadow.rotation.z = -0.32;
+  thermoGroup.add(calConsoleBox, calConsoleShadow);
 
   // Exothermic rising heat shimmer vapor particles + Endothermic icy frost condensation sleeve + Catalyst pellets
   const CAL_VAPOR_COUNT = 16;
@@ -490,12 +512,12 @@ export function buildChemistryCoreStage(
   const porcelainTile = new THREE.Mesh(
     new RoundedBoxGeometry(2.12, 0.06, 2.12, 2, 0.02),
     new THREE.MeshPhysicalMaterial({
-      color: 0xf8fafc,
-      roughness: 0.14,
+      color: 0xdbe2ea,
+      roughness: 0.42,
       metalness: 0.02,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.05,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 0.62,
     })
   );
   porcelainTile.position.set(0, 0.56, 0);
@@ -513,9 +535,13 @@ export function buildChemistryCoreStage(
   hotplateRing.rotation.x = -Math.PI / 2;
   hotplateRing.position.set(0, 0.593, 0);
 
+  const flaskCausticDisc = createLiquidCausticGlowDisc(1.32, 0x38bdf8, 0.22);
+  flaskCausticDisc.mesh.position.set(0, 0.596, 0);
+  titrationGroup.add(flaskCausticDisc.mesh);
+
   const titrationStirBar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.05, 0.52, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18 })
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28 })
   );
   titrationStirBar.rotation.z = Math.PI / 2;
   titrationStirBar.position.set(0, 0.68, 0);
@@ -534,16 +560,17 @@ export function buildChemistryCoreStage(
   rodCollar.position.set(-2.2, 0.57, 0);
   titrationGroup.add(rodCollar);
 
-  const retRod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.4, 20), brushedSteelMat);
-  retRod.position.set(-2.2, 3.6, 0);
+  // Elevated retort stand & burette assembly (+0.96 Y) so burette tip (y=2.70) & stopcock (y=3.22) stay cleanly ABOVE Erlenmeyer neck lip (y=2.69)
+  const retRod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7.2, 20), brushedSteelMat);
+  retRod.position.set(-2.2, 4.08, 0);
   retRod.castShadow = true;
   titrationGroup.add(retRod);
 
-  titrationGroup.add(createBuretteClampAssembly(-2.2, 0, 5.2, brushedSteelMat, darkFrameMat));
-  titrationGroup.add(createBuretteClampAssembly(-2.2, 0, 3.3, brushedSteelMat, darkFrameMat));
+  titrationGroup.add(createBuretteClampAssembly(-2.2, 0, 6.1, brushedSteelMat, darkFrameMat));
+  titrationGroup.add(createBuretteClampAssembly(-2.2, 0, 4.25, brushedSteelMat, darkFrameMat));
 
   const buretteTube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 4.1, 28), glassMat);
-  buretteTube.position.set(0, 4.45, 0);
+  buretteTube.position.set(0, 5.41, 0);
   buretteTube.castShadow = true;
   titrationGroup.add(buretteTube);
 
@@ -552,13 +579,13 @@ export function buildChemistryCoreStage(
       new THREE.CylinderGeometry(0.186, 0.186, 3.7, 28, 1, true),
       graduationOverlayMat(buretteScaleTex)
     );
-    buretteScaleMesh.position.set(0, 4.45, 0);
+    buretteScaleMesh.position.set(0, 5.41, 0);
     buretteScaleMesh.rotation.y = -Math.PI * 0.45;
     titrationGroup.add(buretteScaleMesh);
   }
 
   const buretteTip = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.032, 0.48, 20), glassMat);
-  buretteTip.position.set(0, 1.98, 0);
+  buretteTip.position.set(0, 2.94, 0);
   titrationGroup.add(buretteTip);
 
   globalMultiApparatusEngine.seedDefaultDomainNodes('Kimia');
@@ -572,7 +599,7 @@ export function buildChemistryCoreStage(
     buildLatheFromProfile(createFunnelProfilePoints(0.32, 0.08, 0.36, 0.22), 32),
     glassMat
   );
-  buretteFunnel.position.set(0, 6.38, 0);
+  buretteFunnel.position.set(0, 7.34, 0);
   titrationGroup.add(buretteFunnel);
 
   const buretteLiquidMat = createLiquidWobbleMaterial(0x38bdf8, 0.75);
@@ -581,7 +608,7 @@ export function buildChemistryCoreStage(
     new THREE.CylinderGeometry(0.145, 0.145, 3.8, 24, 12),
     buretteLiquidMat
   );
-  buretteLiquid.position.set(0, 4.4, 0);
+  buretteLiquid.position.set(0, 5.36, 0);
   titrationGroup.add(buretteLiquid);
 
   const buretteMeniscusRing = new THREE.Mesh(
@@ -594,19 +621,19 @@ export function buildChemistryCoreStage(
     })
   );
   buretteMeniscusRing.rotation.x = Math.PI / 2;
-  buretteMeniscusRing.position.set(0, 6.26, 0);
+  buretteMeniscusRing.position.set(0, 7.22, 0);
   titrationGroup.add(buretteMeniscusRing);
 
   const stopcockBody = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.16, 0.36, 20),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38 })
   );
   stopcockBody.rotation.z = Math.PI / 2;
-  stopcockBody.position.set(0, 2.26, 0);
+  stopcockBody.position.set(0, 3.22, 0);
   titrationGroup.add(stopcockBody);
 
   const stopcock = new THREE.Group();
-  stopcock.position.set(0, 2.26, 0);
+  stopcock.position.set(0, 3.22, 0);
   const stopcockAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.72, 16), brassMat);
   stopcockAxle.rotation.z = Math.PI / 2;
   stopcockAxle.castShadow = true;
@@ -632,7 +659,7 @@ export function buildChemistryCoreStage(
     fallingDropMat
   );
   fallingDropMesh.scale.set(0.82, 1.38, 0.82);
-  fallingDropMesh.position.set(0, 1.82, 0);
+  fallingDropMesh.position.set(0, 2.68, 0);
   titrationGroup.add(fallingDropMesh);
 
   const flaskGeo = buildLatheFromProfile(createErlenmeyerProfilePoints(1.24, 0.38, 2.15, 0.045), 48);
@@ -650,7 +677,7 @@ export function buildChemistryCoreStage(
   flaskBaseRim.position.set(0, 0.61, 0);
   const buretteLipRing = new THREE.Mesh(new THREE.TorusGeometry(0.184, 0.018, 10, 28), glassRimMat);
   buretteLipRing.rotation.x = Math.PI / 2;
-  buretteLipRing.position.set(0, 6.49, 0);
+  buretteLipRing.position.set(0, 7.45, 0);
   titrationGroup.add(flaskLipRing, flaskBaseRim, buretteLipRing);
 
   // Realistic glass pH electrode probe dipped into the Erlenmeyer flask with arched coaxial cable to pH meter
@@ -1055,9 +1082,16 @@ export function buildChemistryCoreStage(
     }
 
     if (p.mode === 'acid-base-titration') {
-      analyteLiquidMat.uniforms.uColor.value.setStyle(m.indicatorColorHex);
-      flaskMeniscusMat.color.setStyle(m.indicatorColorHex);
-      radialColorDiscMat.color.setStyle(m.indicatorColorHex);
+      const rawIndicatorHex = (m.indicatorColorHex || '#cfe8ff').toLowerCase();
+      // Give clear colorless acidic solution a subtle translucent optical-water tint so it doesn't blow out white
+      const opticalLiquidHex =
+        rawIndicatorHex === '#ffffff' || rawIndicatorHex === '#f8fafc' || rawIndicatorHex === '#f1f5f9'
+          ? '#bfdcf5'
+          : m.indicatorColorHex;
+      analyteLiquidMat.uniforms.uColor.value.setStyle(opticalLiquidHex);
+      flaskMeniscusMat.color.setStyle(opticalLiquidHex);
+      radialColorDiscMat.color.setStyle(opticalLiquidHex);
+      flaskCausticDisc.setColorStyle(opticalLiquidHex);
 
       const va = p.analyteVolumeMl ?? 50;
       const vb = p.titrantAddedMl ?? 0;
@@ -1065,10 +1099,10 @@ export function buildChemistryCoreStage(
       const tempC = p.initialTempC ?? 25;
       const titState = computeTitrationVisualState(va, vb, rpm);
 
-      // Burette liquid drains over full 0..100 mL slider capacity
+      // Burette liquid drains over full 0..100 mL slider capacity (aligned with raised burette at y=5.41)
       const level = Math.max(0.14, 3.8 * titState.buretteFillFrac);
       buretteLiquid.scale.set(1, level / 3.8, 1);
-      const liquidCenterY = 2.45 + level / 2;
+      const liquidCenterY = 3.41 + level / 2;
       buretteLiquid.position.set(0, liquidCenterY, 0);
       buretteMeniscusRing.position.set(0, liquidCenterY + level / 2 - 0.02, 0);
 
@@ -1092,8 +1126,9 @@ export function buildChemistryCoreStage(
         fallingDropMesh.visible = dropPhase < 0.72;
         if (fallingDropMesh.visible) {
           const fallProgress = dropPhase / 0.72;
-          const fallSpan = Math.max(0.18, 1.92 - flaskSurfaceY);
-          const dropY = 1.92 - fallProgress * fallProgress * fallSpan;
+          const fallStartY = 2.68;
+          const fallSpan = Math.max(0.24, fallStartY - flaskSurfaceY);
+          const dropY = fallStartY - fallProgress * fallProgress * fallSpan;
           fallingDropMesh.position.set(0, dropY, 0);
         } else if (isSimTimeAdvancing && reacting && lastDropImpactCycle !== dropCycle) {
           lastDropImpactCycle = dropCycle;
@@ -1180,6 +1215,7 @@ export function buildChemistryCoreStage(
       calMeniscusRing.position.set(0, 0.34 + liqH - 0.01, 0);
       calLiquidMat.uniforms.uColor.value.setHex(calState.liquidColorHex);
       (calMeniscusRing.material as THREE.MeshPhysicalMaterial).color.setHex(calState.liquidColorHex);
+      calCausticDisc.setColorHex(calState.liquidColorHex);
 
       // Thermometer alcohol/mercury column matches live T(t)
       calThermColumn.scale.y = THREE.MathUtils.lerp(calThermColumn.scale.y, calState.mercuryFillScale, 0.16);
@@ -1378,6 +1414,18 @@ export function buildChemistryCoreStage(
       reusableConceptPos[2].set(3.0, 2.35, -0.05);
       reusableConceptEntries[2].text = `Arus I = ${(p.electrolysisCurrentA ?? 2.5).toFixed(2)} A · Q = ${(m.electrolysisChargeC ?? 0).toFixed(0)} C`;
       reusableConceptEntries[2].active = true;
+    } else if (p.mode === 'buffer-henderson') {
+      reusableConceptPos[0].set(-1.75, 2.55, 0.25);
+      reusableConceptEntries[0].text = `Penyangga: pH ${(m.bufferPh ?? 4.76).toFixed(2)} (ΔpH ±${(m.bufferDeltaPh ?? 0).toFixed(2)})`;
+      reusableConceptEntries[0].active = true;
+
+      reusableConceptPos[1].set(1.75, 2.55, 0.25);
+      reusableConceptEntries[1].text = `Air Kontrol: pH ${(m.unbufferedWaterPh ?? 7.0).toFixed(2)}`;
+      reusableConceptEntries[1].active = true;
+
+      reusableConceptPos[2].set(0, 2.28, -1.25);
+      reusableConceptEntries[2].text = `Kapasitas Buffer β = ${(m.bufferCapacityBeta ?? 0.115).toFixed(3)} M/pH`;
+      reusableConceptEntries[2].active = true;
     }
     return reusableConceptEntries;
   };
@@ -1390,6 +1438,8 @@ export function buildChemistryCoreStage(
     update,
     buildConceptEntries,
     dispose: () => {
+      calCausticDisc.dispose();
+      flaskCausticDisc.dispose();
       metalTex?.dispose();
       buretteScaleTex?.dispose();
       beakerScaleTex?.dispose();

@@ -302,6 +302,67 @@ export const PRESET_MYSTERY_CHALLENGES: MysterySampleChallenge[] = [
     explanationSolution:
       'Karena R = (3.5 / 3.5) / (r/r₀)⁴ = 5.602 PRU, maka (r/r₀)⁴ = 1 / 5.602 ≈ 0.1785, sehingga r/r₀ = (0.1785)^(1/4) = 0.65 (penyempitan lumen 35%).',
   },
+
+  // 10. Kebumian: Penentuan Jarak Episentrum Gempa dari Selisih Tiba S-P
+  {
+    id: 'earth-mystery-seismic',
+    domain: 'Kebumian',
+    moduleId: 'earth-seismic-waves',
+    title: 'Pelacakan Episentrum Gempa Tektonik Sunda-X',
+    codename: 'SEISMO-EPIC-180',
+    difficulty: 'Sedang',
+    storyDescription:
+      'Stasiun pemantauan BMKG mencatat gelombang gempa dangkal dengan kedalaman fokus h = 20 km pada kerak benua standar (vₚ = 6.5 km/s, vₛ = 3.7 km/s). Seismograf merekam selisih waktu kedatangan S−P sebesar Δt = 21.09 detik. Tentukan jarak episentrum gempa di permukaan bumi (D dalam km)!',
+    hiddenParamKey: 'epicenterDistance',
+    hiddenParamLabel: 'Jarak Episentrum (D)',
+    hiddenParamUnit: 'km',
+    actualHiddenValue: 180,
+    acceptableTolerancePct: 5.0,
+    clues: [
+      'Gunakan modul Gelombang Seismik P & S dengan parameter kontrol: h = 20 km, vₚ = 6.5 km/s, vₛ = 3.7 km/s.',
+      'Hitung jarak hiposentrum terlebih dahulu: d = Δt / (1/vₛ − 1/vₚ).',
+      'Konversikan jarak hiposentrum miring d ke jarak episentrum permukaan D menggunakan Pythagoras: D = √(d² − h²).',
+    ],
+    suggestedProcedure: [
+      '1. Atur kedalaman fokus h = 20 km, vₚ = 6.5 km/s, dan vₛ = 3.7 km/s.',
+      '2. Hitung faktor kecepatan kerak (1/3.7 − 1/6.5) ≈ 0.11642 s/km.',
+      '3. Tentukan d = 21.09 / 0.11642 ≈ 181.1 km, lalu cari D = √(181.1² − 20²).',
+      '4. Verifikasi pada simulasi bahwa selisih waktu S−P terbaca tepat ~21.09 detik.',
+    ],
+    formulaHint: 'D = \\sqrt{\\left(\\frac{\\Delta t}{1/v_s - 1/v_p}\\right)^2 - h^2}',
+    explanationSolution:
+      'Jarak hiposentrum d = 21.09 / (1/3.7 − 1/6.5) ≈ 181.11 km. Dengan kedalaman fokus h = 20 km, jarak episentrum D = √(181.11² − 20²) = 180.0 km.',
+  },
+
+  // 11. Kebumian: Penanggalan Radiometrik Fosil Karbon-14
+  {
+    id: 'earth-mystery-carbon14',
+    domain: 'Kebumian',
+    moduleId: 'earth-radioactive-decay',
+    title: 'Penanggalan Fosil Kayu Purba Gua Karst Maros',
+    codename: 'RADIO-C14-AGE',
+    difficulty: 'Mudah',
+    storyDescription:
+      'Tim arkeolog menemukan fragmen arang kayu purba di gua prasejarah. Analisis spektrometer massa menunjukkan jumlah atom Karbon-14 tersisa tinggal tepat 25.0% dari kadar awalnya (waktu paruh T₁/₂ = 5.73 ribu tahun). Tentukan umur sampel fosil tersebut (t dalam kyr / ribu tahun)!',
+    hiddenParamKey: 'elapsedTime',
+    hiddenParamLabel: 'Umur Fosil Karbon-14 (t)',
+    hiddenParamUnit: 'kyr',
+    actualHiddenValue: 11.46,
+    acceptableTolerancePct: 5.0,
+    clues: [
+      'Gunakan modul Peluruhan Radioaktif & Penanggalan Karbon-14 dengan waktu paruh T₁/₂ = 5.73 kyr.',
+      'Setiap satu waktu paruh, jumlah inti radioaktif berkurang menjadi setengahnya: 100% → 50% → 25%.',
+      'Anda juga dapat menghitung langsung dengan rumus logaritma: t = T₁/₂ × log₂(N₀ / N).',
+    ],
+    suggestedProcedure: [
+      '1. Setel waktu paruh Karbon-14 pada T₁/₂ = 5.73 kyr dan N₀ = 10.000 inti.',
+      '2. Tentukan berapa kali waktu paruh yang dibutuhkan agar sisa inti menjadi 25% (1/4 dari awal).',
+      '3. Kalikan jumlah waktu paruh tersebut dengan 5.73 kyr dan masukkan jawaban dalam satuan kyr.',
+    ],
+    formulaHint: 't = T_{1/2} \\cdot \\frac{\\ln(N_0 / N)}{\\ln(2)}',
+    explanationSolution:
+      'Karena 25% = 1/4 = (1/2)², sampel telah melewati tepat 2 kali waktu paruh: t = 2 × 5.73 kyr = 11.46 kyr (11.460 tahun).',
+  },
 ];
 
 export function evaluateMysterySubmission(

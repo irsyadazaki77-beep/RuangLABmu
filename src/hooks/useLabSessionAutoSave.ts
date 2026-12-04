@@ -18,7 +18,44 @@ import {
   flushOfflineOutbox,
   generateMutationUuid,
 } from '../utils/offlineOutbox';
-import { apiFetch } from '../utils/apiClient';
+import { apiFetch, ensureClientSession } from '../utils/apiClient';
+import { useAuthStore, type ClientAuthSession } from '../stores/useAuthStore';
+
+export interface RemoteAutosaveScope {
+  remoteStudentId: string;
+  remoteStorageKey: string;
+  schoolId: string;
+}
+
+/**
+ * Resolves the canonical server autosave scope. When the client holds an authenticated
+ * student session, `remoteStudentId` and `remoteStorageKey` strictly match `authSession.sub`
+ * so server-side ownership checks on POST /api/session/autosave succeed without 403 mismatches.
+ */
+export function resolveRemoteAutosaveScope(options: {
+  localStudentId: string;
+  activeModuleId: string;
+  sessionToken: string;
+  authSession?: Pick<ClientAuthSession, 'sub' | 'role' | 'schoolId'> | null;
+}): RemoteAutosaveScope {
+  const { localStudentId, activeModuleId, sessionToken, authSession } = options;
+  const schoolId = authSession?.schoolId?.trim() || DEFAULT_SCHOOL_ID;
+  if (authSession?.role === 'student' && authSession.sub?.trim()) {
+    const remoteStudentId = authSession.sub.trim();
+    return {
+      remoteStudentId,
+      remoteStorageKey: getSessionStorageKey(remoteStudentId, activeModuleId),
+      schoolId,
+    };
+  }
+  const cleanTokenSuffix = sessionToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(-16) || 'local';
+  const remoteStudentId = `${localStudentId}__${cleanTokenSuffix}`;
+  return {
+    remoteStudentId,
+    remoteStorageKey: getSessionStorageKey(remoteStudentId, activeModuleId),
+    schoolId,
+  };
+}
 
 export interface AutoSaveSyncTicket {
   version: number;
@@ -176,29 +213,37 @@ export function useLabSessionAutoSave({
   }, [studentId]);
 
   const buildRemoteScope = useCallback(
-    (sessionToken: string) => {
-      const cleanTokenSuffix = sessionToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(-16) || 'local';
-      const remoteStudentId = `${studentId}__${cleanTokenSuffix}`;
-      const remoteStorageKey = getSessionStorageKey(remoteStudentId, activeModuleId);
-      return { remoteStudentId, remoteStorageKey };
-    },
+    (sessionToken: string): RemoteAutosaveScope =>
+      resolveRemoteAutosaveScope({
+        localStudentId: studentId,
+        activeModuleId,
+        sessionToken,
+        authSession: useAuthStore.getState().session,
+      }),
     [studentId, activeModuleId]
   );
 
   const postAutosaveWithConflictRecovery = useCallback(
     async (
       localStorageKey: string,
-      remoteStorageKey: string,
-      remoteStudentId: string,
       initialVersion: number,
       initialSnapshot: SavedLabSession,
       signal: AbortSignal
     ): Promise<void> => {
+      const sessionToken = getOrCreateSessionToken();
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+
+      // Ensure authenticated student session exists before deriving the canonical remote storageKey
+      if (isOnline && !useAuthStore.getState().session) {
+        await ensureClientSession();
+        if (signal.aborted || !isMountedRef.current) return;
+      }
+
+      const { remoteStudentId, remoteStorageKey, schoolId } = buildRemoteScope(sessionToken);
+
       if (rejectedRemoteKeysRef.current.has(remoteStorageKey)) {
         return;
       }
-
-      const sessionToken = getOrCreateSessionToken();
 
       const enqueueAutosaveToOutbox = async (
         targetVersion: number,
@@ -214,7 +259,7 @@ export function useLabSessionAutoSave({
           endpoint: '/api/session/autosave',
           method: 'POST',
           coalesceKey: `autosave:${remoteStorageKey}`,
-          schoolId: DEFAULT_SCHOOL_ID,
+          schoolId,
           headers: {
             'X-Session-Token': sessionToken,
           },
@@ -223,6 +268,7 @@ export function useLabSessionAutoSave({
             version: targetVersion,
             sessionToken,
             studentId: remoteStudentId,
+            schoolId,
             session: {
               ...targetSnapshot,
               studentId: remoteStudentId,
@@ -231,7 +277,7 @@ export function useLabSessionAutoSave({
         }).catch(() => undefined);
       };
 
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!isOnline) {
         await enqueueAutosaveToOutbox(initialVersion, initialSnapshot);
         return;
       }
@@ -255,7 +301,7 @@ export function useLabSessionAutoSave({
             version: targetVersion,
             sessionToken,
             studentId: remoteStudentId,
-            schoolId: DEFAULT_SCHOOL_ID,
+            schoolId,
             clientMutationId,
             session: {
               ...targetSnapshot,
@@ -322,7 +368,7 @@ export function useLabSessionAutoSave({
         return;
       }
     },
-    [getOrCreateSessionToken]
+    [buildRemoteScope, getOrCreateSessionToken]
   );
 
   // Track mount status & flush queued IndexedDB outbox mutations once connectivity returns
@@ -474,7 +520,6 @@ export function useLabSessionAutoSave({
 
       const localStorageKey = getSessionStorageKey(studentId, activeModuleId);
       const sessionToken = getOrCreateSessionToken();
-      const { remoteStudentId, remoteStorageKey } = buildRemoteScope(sessionToken);
 
       const snapshot: SavedLabSession = {
         version: 1,
@@ -508,8 +553,6 @@ export function useLabSessionAutoSave({
         try {
           await postAutosaveWithConflictRecovery(
             localStorageKey,
-            remoteStorageKey,
-            remoteStudentId,
             currentSequenceVersion,
             snapshot,
             signal
@@ -518,6 +561,7 @@ export function useLabSessionAutoSave({
           if (err instanceof DOMException && err.name === 'AbortError') {
             return;
           }
+          const { remoteStudentId, remoteStorageKey, schoolId } = buildRemoteScope(sessionToken);
           pendingOfflineSyncRef.current = {
             remoteStorageKey,
             remoteStudentId,
@@ -528,7 +572,7 @@ export function useLabSessionAutoSave({
             endpoint: '/api/session/autosave',
             method: 'POST',
             coalesceKey: `autosave:${remoteStorageKey}`,
-            schoolId: DEFAULT_SCHOOL_ID,
+            schoolId,
             headers: {
               'X-Session-Token': sessionToken,
             },
@@ -537,6 +581,7 @@ export function useLabSessionAutoSave({
               version: currentSequenceVersion,
               sessionToken,
               studentId: remoteStudentId,
+              schoolId,
               session: {
                 ...snapshot,
                 studentId: remoteStudentId,

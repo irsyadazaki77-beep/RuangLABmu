@@ -1,4 +1,4 @@
-﻿import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Globe2, RotateCcw } from 'lucide-react';
 import { ExperimentRecord } from '../utils/scienceEngine';
 import { EARTH_SCIENCE_MODULES } from '../registry/modules/earthScienceModules';
@@ -19,6 +19,7 @@ import { LabPresetAndSweepBar } from './labs/LabPresetAndSweepBar';
 import { LabSidebarActionHeader } from './layout/LabSidebarActionHeader';
 import { DualRealityLabViewport } from './ui/DualRealityLabViewport';
 import { useTimelineRecorder } from '../hooks/useTimelineRecorder';
+import { useSimulationClock } from '../hooks/useSimulationClock';
 import { LAB_EVENTS, subscribeLabEvent } from '../utils/labEventBus';
 import { filterRecordsForModule } from '../utils/spatialHudHelpers';
 import {
@@ -106,27 +107,11 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
     });
   }, [activeMod]);
 
-  const [simTime, setSimTime] = useState(0);
-  const simTimeRef = useRef(0);
-
-  useEffect(() => {
-    let animId = 0;
-    let lastStamp = performance.now();
-    const loop = (stamp: number) => {
-      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
-      lastStamp = stamp;
-      if (isPlaying && !isTimeTraveling) {
-        setSimTime((prev) => {
-          const next = Math.max(0, prev + dt * playbackSpeed);
-          simTimeRef.current = next;
-          return next;
-        });
-      }
-      animId = requestAnimationFrame(loop);
-    };
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isPlaying, isTimeTraveling, playbackSpeed]);
+  const { simTime, simTimeRef, setSimTimeImmediate } = useSimulationClock({
+    isPlaying,
+    isTimeTraveling,
+    playbackSpeed,
+  });
 
   const outputs = useMemo(
     () => activeMod.computeStep(params, Math.max(0.1, simTime)),
@@ -147,16 +132,47 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
   );
 
   const telemetryMetrics: TelemetryMetricDescriptor[] = useMemo(() => {
-    return activeMod.outputs.map((out, idx) => ({
-      id: out.key,
-      label: out.label,
-      value: outputs[out.key] ?? 0,
-      min: 0,
-      max: Math.max(10, Math.abs(outputs[out.key] ?? 10) * 1.5),
-      unit: out.unit,
-      precision: out.precision,
-      color: idx === 0 ? '#10b981' : idx === 1 ? '#38bdf8' : '#f59e0b',
-    }));
+    const EARTH_GAUGE_RANGES: Record<string, [number, number]> = {
+      pArrivalSec: [0, 120],
+      sArrivalSec: [0, 200],
+      spLagSec: [0, 90],
+      waveAmplitudeMm: [0, 600],
+      surfaceTempC: [-40, 60],
+      equilibriumTempC: [-50, 20],
+      greenhouseDeltaC: [0, 65],
+      radiativeForcingWm2: [-5, 15],
+      darcyFluxMPerDay: [0, 20],
+      dischargeM3PerDay: [0, 400],
+      hydraulicGradient: [0, 0.6],
+      remainingPercent: [0, 100],
+      remainingAtoms: [0, 10000],
+      activityRate: [0, 600],
+      estimatedAgeKyr: [0, 35],
+      logViscosityPaS: [2, 10],
+      plumeHeightKm: [0, 40],
+      veiIndex: [0, 7],
+      magmaPressureMpa: [0, 450],
+      deepWaveSpeedMs: [0, 300],
+      coastalWaveHeightM: [0, 30],
+      shoalingFactor: [0, 12],
+      etaMinutes: [0, 180],
+    };
+    return activeMod.outputs.map((out, idx) => {
+      const val = outputs[out.key] ?? 0;
+      const range = EARTH_GAUGE_RANGES[out.key];
+      const min = range ? range[0] : 0;
+      const max = range ? Math.max(range[1], val * 1.1) : Math.max(10, Math.pow(10, Math.ceil(Math.log10(Math.max(1, Math.abs(val) + 1)))));
+      return {
+        id: out.key,
+        label: out.label,
+        value: val,
+        min,
+        max,
+        unit: out.unit,
+        precision: out.precision,
+        color: idx === 0 ? '#10b981' : idx === 1 ? '#38bdf8' : '#f59e0b',
+      };
+    });
   }, [activeMod, outputs]);
 
   const moduleRecords = filterRecordsForModule(records, 'Kebumian', activeMod.id);
@@ -173,8 +189,7 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
     },
     onRestoreFrame: (frame) => {
       setIsPlaying(false);
-      simTimeRef.current = frame.simTime;
-      setSimTime(frame.simTime);
+      setSimTimeImmediate(frame.simTime);
       setParams(frame.parameters);
     },
   });
@@ -225,8 +240,7 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
       setIsPlaying((prev) => (data?.isSimulating !== undefined ? data.isSimulating : !prev));
     });
     const unsubReset = subscribeLabEvent(LAB_EVENTS.RESET_TRIAL, () => {
-      setSimTime(0);
-      simTimeRef.current = 0;
+      setSimTimeImmediate(0);
       setIsPlaying(false);
     });
     const unsubCapture = subscribeLabEvent(LAB_EVENTS.CAPTURE_SNAPSHOT, () => {
@@ -335,8 +349,7 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
             onClick={() => {
               labSound.playClick(420);
               setParams(buildDefaultParams(activeMod));
-              setSimTime(0);
-              simTimeRef.current = 0;
+              setSimTimeImmediate(0);
             }}
             className="w-full py-1.5 px-3 rounded-lg border border-[var(--comfort-border)] hover:bg-[var(--comfort-surface-subtle)] text-2xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
@@ -349,12 +362,16 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
       <CollapsibleLabSection title="Rumus & Kalkulator Interaktif" defaultOpen={false}>
         <InteractiveFormulaCard
           title={activeMod.title}
-          tokens={activeMod.parameters.slice(0, 3).map((p) => ({
-            symbol: p.label.split(' ')[0],
-            value: params[p.key] ?? p.defaultValue,
-            unit: p.unit,
-            description: p.label,
-          }))}
+          tokens={activeMod.parameters.slice(0, 3).map((p) => {
+            const symMatch = p.label.match(/\(([^)]+)\)/);
+            const symbol = symMatch ? symMatch[1].trim() : p.unit || p.label.split(' ')[0];
+            return {
+              symbol,
+              value: params[p.key] ?? p.defaultValue,
+              unit: p.unit,
+              description: p.label,
+            };
+          })}
         />
       </CollapsibleLabSection>
     </>

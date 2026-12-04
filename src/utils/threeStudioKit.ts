@@ -21,6 +21,10 @@ import {
   type PostProcessingSettings,
 } from './threePostProcessing';
 import type { QualityTier } from '../hooks/useAdaptiveQuality';
+import {
+  canvasHeightToNormalTexture,
+  createArchitecturalLabWallTexture,
+} from './threeVisualUpgrade';
 
 export interface ProfilePoint2D {
   x: number;
@@ -222,6 +226,7 @@ export interface LabBenchTextureSet {
   map: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
+  normalMap?: THREE.DataTexture | null;
   dispose: () => void;
 }
 
@@ -341,15 +346,18 @@ export function createLabBenchTextures(
   const map = configure(albedoCanvas, true);
   const roughnessMap = configure(roughCanvas, false);
   const bumpMap = configure(bumpCanvas, false);
+  const normalMap = canvasHeightToNormalTexture(bumpCanvas, 1.65, repeatX, repeatY);
 
   return {
     map,
     roughnessMap,
     bumpMap,
+    normalMap,
     dispose: () => {
       map.dispose();
       roughnessMap.dispose();
       bumpMap.dispose();
+      normalMap?.dispose();
     },
   };
 }
@@ -447,15 +455,18 @@ export function createLabFloorTileTextures(
   const map = configure(albedoCanvas, true);
   const roughnessMap = configure(roughCanvas, false);
   const bumpMap = configure(bumpCanvas, false);
+  const normalMap = canvasHeightToNormalTexture(bumpCanvas, 2.0, repeatX, repeatY);
 
   return {
     map,
     roughnessMap,
     bumpMap,
+    normalMap,
     dispose: () => {
       map.dispose();
       roughnessMap.dispose();
       bumpMap.dispose();
+      normalMap?.dispose();
     },
   };
 }
@@ -551,6 +562,7 @@ export function createCuttingMatOverlayTexture(): THREE.CanvasTexture | null {
 export interface BrushedMetalTextureSet {
   roughnessMap: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
+  normalMap?: THREE.DataTexture | null;
   dispose: () => void;
 }
 
@@ -612,13 +624,16 @@ export function createBrushedMetalTextures(): BrushedMetalTextureSet | null {
 
   const roughnessMap = makeTex(rCanvas);
   const bumpMap = makeTex(bCanvas);
+  const normalMap = canvasHeightToNormalTexture(bCanvas, 1.5, 2, 2);
 
   return {
     roughnessMap,
     bumpMap,
+    normalMap,
     dispose: () => {
       roughnessMap.dispose();
       bumpMap.dispose();
+      normalMap?.dispose();
     },
   };
 }
@@ -1175,17 +1190,20 @@ export function createStudioWorkbenchGroup(
   const metalTex = createBrushedMetalTextures();
   const floorTileTex = createLabFloorTileTextures(14, 14);
   const cuttingMatTex = createCuttingMatOverlayTexture();
+  const wallTex = createArchitecturalLabWallTexture();
 
   const floorGeo = new THREE.PlaneGeometry(54, 54);
   const floorMat = new THREE.MeshStandardMaterial({
-    color: colors.floorHex ?? 0xd8e0ea,
+    color: colors.floorHex ?? 0xd2dce8,
     map: floorTileTex?.map ?? null,
     roughnessMap: floorTileTex?.roughnessMap ?? null,
-    bumpMap: floorTileTex?.bumpMap ?? null,
+    normalMap: floorTileTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    bumpMap: floorTileTex?.normalMap ? null : (floorTileTex?.bumpMap ?? null),
     bumpScale: 0.012,
-    roughness: 0.68,
-    metalness: 0.06,
-    envMapIntensity: 0.65,
+    roughness: 0.64,
+    metalness: 0.07,
+    envMapIntensity: 0.72,
   });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -1197,19 +1215,19 @@ export function createStudioWorkbenchGroup(
   const gridHelper = new THREE.GridHelper(
     options?.gridSize ?? 28,
     gridDivisions,
-    colors.gridPrimaryHex ?? 0x9aa8ba,
-    colors.gridSecondaryHex ?? 0xc7d0dc
+    colors.gridPrimaryHex ?? 0x94a3b8,
+    colors.gridSecondaryHex ?? 0xc4d0de
   );
   gridHelper.position.y = floorY + 0.012;
   (gridHelper.material as THREE.Material).transparent = true;
-  (gridHelper.material as THREE.Material).opacity = 0.16;
+  (gridHelper.material as THREE.Material).opacity = 0.14;
   group.add(gridHelper);
 
   const applyGridColors = (primaryHex?: number, secondaryHex?: number) => {
     const colorAttr = gridHelper.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
     if (!colorAttr) return;
-    const c1 = new THREE.Color(primaryHex ?? 0x9aa8ba);
-    const c2 = new THREE.Color(secondaryHex ?? 0xc7d0dc);
+    const c1 = new THREE.Color(primaryHex ?? 0x94a3b8);
+    const c2 = new THREE.Color(secondaryHex ?? 0xc4d0de);
     const halfVerts = colorAttr.count / 2;
     const centerLineStart = Math.floor(gridDivisions / 2) * 4;
     for (let i = 0; i < colorAttr.count; i++) {
@@ -1222,16 +1240,17 @@ export function createStudioWorkbenchGroup(
     colorAttr.needsUpdate = true;
   };
 
-  // Subtle architectural laboratory back-wall & wainscoting rail (gives studio room depth without visual clutter)
+  // Architectural laboratory back-wall with frosted-glass daylight bays & subtle acoustic seams
   const wallGeo = new THREE.PlaneGeometry(52, 20);
   const wallMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colors.backgroundHex ?? 0xdce4ee).lerp(
-      new THREE.Color(colors.floorHex ?? 0xc8d2df),
-      0.32
+    color: new THREE.Color(colors.backgroundHex ?? 0xe6edf6).lerp(
+      new THREE.Color(colors.floorHex ?? 0xd2dce8),
+      0.16
     ),
-    roughness: 0.9,
-    metalness: 0.02,
-    envMapIntensity: 0.3,
+    map: wallTex,
+    roughness: 0.86,
+    metalness: 0.04,
+    envMapIntensity: 0.38,
   });
   const backWall = new THREE.Mesh(wallGeo, wallMat);
   backWall.position.set(0, floorY + 10, -13.5);
@@ -1240,12 +1259,12 @@ export function createStudioWorkbenchGroup(
 
   const dadoRailGeo = new THREE.BoxGeometry(52, 0.09, 0.08);
   const dadoRailMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colors.backgroundHex ?? 0xdce4ee).lerp(
-      new THREE.Color(colors.floorHex ?? 0xc8d2df),
-      0.52
+    color: new THREE.Color(colors.backgroundHex ?? 0xe6edf6).lerp(
+      new THREE.Color(colors.floorHex ?? 0xd2dce8),
+      0.46
     ),
-    roughness: 0.72,
-    metalness: 0.12,
+    roughness: 0.68,
+    metalness: 0.14,
   });
   const dadoRail = new THREE.Mesh(dadoRailGeo, dadoRailMat);
   dadoRail.position.set(0, benchTopY + 0.48, -13.44);
@@ -1256,17 +1275,19 @@ export function createStudioWorkbenchGroup(
   baseboardMesh.position.set(0, floorY + 0.12, -13.42);
   group.add(baseboardMesh);
 
-  // Beveled phenolic laboratory benchtop
+  // Beveled phenolic laboratory benchtop with tangent-space micro-relief normal map
   const benchGeo = new RoundedBoxGeometry(width, thickness, depth, 4, 0.045);
   const benchTopMat = new THREE.MeshStandardMaterial({
-    color: colors.tableHex ?? 0x6b7c90,
+    color: colors.tableHex ?? 0x45566c,
     map: benchTex?.map ?? null,
     roughnessMap: benchTex?.roughnessMap ?? null,
-    bumpMap: benchTex?.bumpMap ?? null,
+    normalMap: benchTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.42, 0.42),
+    bumpMap: benchTex?.normalMap ? null : (benchTex?.bumpMap ?? null),
     bumpScale: 0.007,
-    roughness: 0.42,
-    metalness: 0.08,
-    envMapIntensity: 0.82,
+    roughness: 0.4,
+    metalness: 0.1,
+    envMapIntensity: 0.92,
   });
   const benchMesh = new THREE.Mesh(benchGeo, benchTopMat);
   benchMesh.position.y = benchY;
@@ -1279,10 +1300,12 @@ export function createStudioWorkbenchGroup(
   const matInsetD = depth - 0.82;
   const workMatGeo = new THREE.PlaneGeometry(matInsetW, matInsetD);
   const workMatMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colors.tableHex ?? 0x6b7c90).multiplyScalar(0.86),
+    color: new THREE.Color(colors.tableHex ?? 0x45566c).multiplyScalar(0.84),
     roughnessMap: benchTex?.roughnessMap ?? null,
-    roughness: 0.78,
-    metalness: 0.04,
+    normalMap: benchTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+    roughness: 0.76,
+    metalness: 0.05,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -1298,7 +1321,7 @@ export function createStudioWorkbenchGroup(
   const matScaleMat = new THREE.MeshBasicMaterial({
     map: cuttingMatTex,
     transparent: true,
-    opacity: cuttingMatTex ? 0.78 : 0,
+    opacity: cuttingMatTex ? 0.82 : 0,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -1313,13 +1336,15 @@ export function createStudioWorkbenchGroup(
   // Anodized brushed aluminum bullnose front/perimeter trim band
   const trimGeo = new RoundedBoxGeometry(width + 0.12, thickness * 0.44, depth + 0.12, 3, 0.028);
   const trimMat = new THREE.MeshStandardMaterial({
-    color: colors.trimHex ?? 0x94a3b8,
+    color: colors.trimHex ?? 0xcbd5e1,
     roughnessMap: metalTex?.roughnessMap ?? null,
-    bumpMap: metalTex?.bumpMap ?? null,
+    normalMap: metalTex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    bumpMap: metalTex?.normalMap ? null : (metalTex?.bumpMap ?? null),
     bumpScale: 0.004,
-    metalness: 0.84,
-    roughness: 0.22,
-    envMapIntensity: 1.05,
+    metalness: 0.88,
+    roughness: 0.2,
+    envMapIntensity: 1.18,
   });
   const trimMesh = new THREE.Mesh(trimGeo, trimMat);
   trimMesh.position.y = benchY - thickness * 0.24;
@@ -1484,16 +1509,16 @@ export function createStudioWorkbenchGroup(
   group.add(contactPad);
 
   const updateTheme = (nextColors: SceneThemeColors) => {
-    benchTopMat.color.setHex(nextColors.tableHex ?? 0x6b7c90);
-    workMatMat.color.setHex(nextColors.tableHex ?? 0x6b7c90).multiplyScalar(0.86);
-    floorMat.color.setHex(nextColors.floorHex ?? 0xd8e0ea);
-    trimMat.color.setHex(nextColors.trimHex ?? 0x94a3b8);
+    benchTopMat.color.setHex(nextColors.tableHex ?? 0x45566c);
+    workMatMat.color.setHex(nextColors.tableHex ?? 0x45566c).multiplyScalar(0.84);
+    floorMat.color.setHex(nextColors.floorHex ?? 0xd2dce8);
+    trimMat.color.setHex(nextColors.trimHex ?? 0xcbd5e1);
     dadoRailMat.color
-      .setHex(nextColors.backgroundHex ?? 0xdce4ee)
-      .lerp(new THREE.Color(nextColors.floorHex ?? 0xc8d2df), 0.52);
+      .setHex(nextColors.backgroundHex ?? 0xe6edf6)
+      .lerp(new THREE.Color(nextColors.floorHex ?? 0xd2dce8), 0.46);
     wallMat.color
-      .setHex(nextColors.backgroundHex ?? 0xdce4ee)
-      .lerp(new THREE.Color(nextColors.floorHex ?? 0xc8d2df), 0.32);
+      .setHex(nextColors.backgroundHex ?? 0xe6edf6)
+      .lerp(new THREE.Color(nextColors.floorHex ?? 0xd2dce8), 0.16);
     applyGridColors(nextColors.gridPrimaryHex, nextColors.gridSecondaryHex);
   };
 
@@ -1502,6 +1527,7 @@ export function createStudioWorkbenchGroup(
     floorMat.dispose();
     wallGeo.dispose();
     wallMat.dispose();
+    wallTex?.dispose();
     dadoRailGeo.dispose();
     dadoRailMat.dispose();
     baseboardGeo.dispose();
@@ -1515,6 +1541,11 @@ export function createStudioWorkbenchGroup(
     trimMat.dispose();
     boltGeo.dispose();
     boltMat.dispose();
+    inlayPlateGeo.dispose();
+    inlayPlateMat.dispose();
+    tickGeo.dispose();
+    tickMajorGeo.dispose();
+    tickMat.dispose();
     curbGeo.dispose();
     curbRailGeo.dispose();
     outletBoxGeo.dispose();
@@ -1868,14 +1899,14 @@ export function createStudioComposer(
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  // 2. Glass-Safe Screen-Space Ambient Occlusion (SSAO) for contact depth & crevice realism
+  // 2. Glass-Safe Screen-Space Ambient Occlusion (SSAO) at device-pixel resolution for crisp contact depth
   let ssaoPass: SSAOPass | undefined;
   if (domainProfile.ssaoAllowed) {
     ssaoPass = new SSAOPass(
       scene,
       camera,
-      safeInitW,
-      safeInitH,
+      Math.max(1, Math.floor(safeInitW * pixelRatio)),
+      Math.max(1, Math.floor(safeInitH * pixelRatio)),
       effectiveState.ssaoKernelSize
     );
     ssaoPass.output = SSAOPass.OUTPUT.Default;
@@ -1968,7 +1999,7 @@ export function createStudioComposer(
     const safePixelH = Math.max(1, Math.floor(safeH * nextPr));
     composer.setPixelRatio(nextPr);
     composer.setSize(safeW, safeH);
-    ssaoPass?.setSize(safeW, safeH);
+    ssaoPass?.setSize(safePixelW, safePixelH);
     bloomPass.setSize(safeW, safeH);
     smaaPass.setSize(safePixelW, safePixelH);
     fxaaPass.uniforms['resolution'].value.set(1 / safePixelW, 1 / safePixelH);
@@ -2142,27 +2173,34 @@ export function captureComposerSnapshot(
  */
 export function createVectorArrowGroup(
   colorHex: number,
-  emissiveIntensity = 0.22
+  emissiveIntensity = 0.26
 ): THREE.Group {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.22,
-    metalness: 0.32,
+    roughness: 0.16,
+    metalness: 0.38,
     emissive: colorHex,
     emissiveIntensity,
+    envMapIntensity: 1.2,
   });
-  const collarGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.045, 16);
-  collarGeo.translate(0, 0.022, 0);
-  const collar = new THREE.Mesh(collarGeo, mat);
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.18,
+    metalness: 0.9,
+    envMapIntensity: 1.25,
+  });
+  const collarGeo = new THREE.CylinderGeometry(0.062, 0.062, 0.048, 18);
+  collarGeo.translate(0, 0.024, 0);
+  const collar = new THREE.Mesh(collarGeo, collarMat);
   collar.name = 'collar';
 
-  const shaftGeo = new THREE.CylinderGeometry(0.036, 0.036, 1, 14);
+  const shaftGeo = new THREE.CylinderGeometry(0.036, 0.036, 1, 16);
   shaftGeo.translate(0, 0.5, 0);
   const shaft = new THREE.Mesh(shaftGeo, mat);
   shaft.name = 'shaft';
 
-  const headGeo = new THREE.ConeGeometry(0.115, 0.34, 18);
+  const headGeo = new THREE.ConeGeometry(0.118, 0.34, 20);
   headGeo.translate(0, 0.17, 0);
   const head = new THREE.Mesh(headGeo, mat);
   head.name = 'head';
@@ -2264,14 +2302,14 @@ export function createBorosilicateGlassMaterial(
   } = options;
 
   if (liteDeviceMode) {
-    // High-gloss optical borosilicate look with crisp Fresnel specular reflections (fast on 3T/SwiftShader)
+    // High-gloss optical borosilicate look with crisp specular reflections (fast on 3T/SwiftShader)
     return new THREE.MeshStandardMaterial({
       color,
-      metalness: 0.18,
-      roughness: 0.04,
+      metalness: 0.24,
+      roughness: 0.03,
       transparent: true,
       opacity: Math.max(0.24, Math.min(0.42, tintOpacity)),
-      envMapIntensity: 1.95,
+      envMapIntensity: 2.35,
       emissive,
       emissiveIntensity,
       depthWrite: false,
@@ -2281,7 +2319,7 @@ export function createBorosilicateGlassMaterial(
   const mat = new THREE.MeshPhysicalMaterial({
     color,
     metalness: 0.0,
-    roughness: 0.035,
+    roughness: 0.03,
     transmission: 0.93,
     transparent: true,
     opacity: tintOpacity,
@@ -2292,8 +2330,8 @@ export function createBorosilicateGlassMaterial(
     attenuationColor: new THREE.Color(0xcce6f8),
     attenuationDistance: 3.4,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.025,
-    envMapIntensity: 1.55,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 1.75,
     emissive,
     emissiveIntensity,
     depthWrite: false,
@@ -2455,14 +2493,16 @@ export function createContactShadowPlane(
       const grad = ctx.createRadialGradient(
         size / 2,
         size / 2,
-        size * 0.08,
+        size * 0.04,
         size / 2,
         size / 2,
         size * 0.5
       );
-      grad.addColorStop(0, 'rgba(15, 23, 42, 0.72)');
-      grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.28)');
-      grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      grad.addColorStop(0.0, 'rgba(9, 15, 28, 0.84)');
+      grad.addColorStop(0.32, 'rgba(11, 18, 32, 0.58)');
+      grad.addColorStop(0.62, 'rgba(15, 23, 42, 0.24)');
+      grad.addColorStop(0.84, 'rgba(15, 23, 42, 0.06)');
+      grad.addColorStop(1.0, 'rgba(15, 23, 42, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
       tex = new THREE.CanvasTexture(canvas);
@@ -2474,8 +2514,11 @@ export function createContactShadowPlane(
     map: tex,
     color: tex ? 0xffffff : 0x0f172a,
     transparent: true,
-    opacity: Math.max(0.08, Math.min(0.6, opacity)),
+    opacity: Math.max(0.08, Math.min(0.65, opacity)),
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;
@@ -2494,7 +2537,30 @@ export interface InstrumentPanelTextureOptions {
 }
 
 /**
- * Renders or updates a dark-glass OLED/LED laboratory digital readout panel onto a CanvasTexture.
+ * Computes an auto-fitted font size so OLED readout lines never clip past the bezel width.
+ */
+export function fitCanvasTextFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  preferredPx: number,
+  minPx: number,
+  weight = 'bold',
+  family = '"IBM Plex Mono", ui-monospace, monospace'
+): number {
+  let size = preferredPx;
+  while (size > minPx) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) {
+      return size;
+    }
+    size -= 1;
+  }
+  return minPx;
+}
+
+/**
+ * Renders or updates a crisp high-DPI dark-glass OLED/LED laboratory digital readout panel onto a CanvasTexture.
  */
 export function drawInstrumentPanelCanvas(
   canvas: HTMLCanvasElement,
@@ -2506,45 +2572,64 @@ export function drawInstrumentPanelCanvas(
   const h = canvas.height;
   const accent = options.accentHex ?? '#38bdf8';
 
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
+
+  // Normalize drawing coordinate space to 512x256 (2x crispness vs legacy 256x128)
+  const sx = w / 512;
+  const sy = h / 256;
+  ctx.scale(sx, sy);
+
+  const vw = 512;
+  const vh = 256;
+
   ctx.fillStyle = '#060b14';
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(0, 0, vw, vh);
 
   // Subtle recessed metallic bezel & inner LCD window
   ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, w - 4, h - 4);
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, vw - 6, vh - 6);
 
   ctx.fillStyle = '#091220';
-  ctx.fillRect(10, 10, w - 20, h - 20);
+  ctx.fillRect(18, 18, vw - 36, vh - 36);
   ctx.strokeStyle = accent;
   ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(18, 18, vw - 36, vh - 36);
   ctx.globalAlpha = 1;
 
   // Power / active status LED indicator dot
   ctx.fillStyle = '#10b981';
   ctx.beginPath();
-  ctx.arc(24, 24, 5, 0, Math.PI * 2);
+  ctx.arc(44, 48, 9, 0, Math.PI * 2);
   ctx.fill();
 
-  // Header model title
+  // Header model title (auto-fit so long Indonesian titles stay cleanly inside bezel)
+  const titleText = options.title.toUpperCase();
+  const titlePx = fitCanvasTextFontSize(ctx, titleText, vw - 98, 25, 16, 'bold');
   ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 13px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.font = `bold ${titlePx}px "IBM Plex Mono", ui-monospace, monospace`;
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(options.title.toUpperCase(), 36, 24);
+  ctx.fillText(titleText, 66, 48);
 
-  // Primary high-contrast digital readout
+  // Primary high-contrast digital readout with automatic width fitting (zero right-edge clipping)
+  const primaryMaxW = vw - 80;
+  const primaryPx = fitCanvasTextFontSize(ctx, options.primaryText, primaryMaxW, 64, 30, 'bold');
   ctx.fillStyle = accent;
-  ctx.font = 'bold 34px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText(options.primaryText, 22, h * 0.56);
+  ctx.font = `bold ${primaryPx}px "IBM Plex Mono", ui-monospace, monospace`;
+  ctx.fillText(options.primaryText, 40, vh * 0.56);
 
-  // Secondary telemetry line
+  // Secondary telemetry line with automatic width fitting
   if (options.secondaryText) {
+    const secMaxW = vw - 80;
+    const secPx = fitCanvasTextFontSize(ctx, options.secondaryText, secMaxW, 28, 16, '600');
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = '600 15px "IBM Plex Mono", ui-monospace, monospace';
-    ctx.fillText(options.secondaryText, 22, h - 24);
+    ctx.font = `600 ${secPx}px "IBM Plex Mono", ui-monospace, monospace`;
+    ctx.fillText(options.secondaryText, 40, vh - 46);
   }
+  ctx.restore();
 }
 
 export function createInstrumentPanelTexture(
@@ -2552,12 +2637,17 @@ export function createInstrumentPanelTexture(
 ): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
-  canvas.width = options.width ?? 256;
-  canvas.height = options.height ?? 128;
+  // Ensure at least 2x crisp internal resolution (default 512x256 even when callers request 256x128)
+  const reqW = options.width ?? 256;
+  const reqH = options.height ?? 128;
+  canvas.width = reqW < 512 ? reqW * 2 : reqW;
+  canvas.height = reqH < 256 ? reqH * 2 : reqH;
   drawInstrumentPanelCanvas(canvas, options);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -2581,24 +2671,27 @@ export interface AnalogGaugeDialOptions {
 }
 
 /**
- * Generates a calibrated radial analog meter face texture (for galvanometers, pressure manometers, etc.).
+ * Generates a crisp 512x512 calibrated radial analog meter face texture (for galvanometers, pressure manometers, etc.).
  */
 export function createAnalogGaugeDialTexture(
   options: AnalogGaugeDialOptions
 ): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
-  const size = 256;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size * 0.46;
+  ctx.save();
+  ctx.scale(2, 2);
+  const baseSize = 256;
+  const cx = baseSize / 2;
+  const cy = baseSize / 2;
+  const r = baseSize * 0.46;
 
-  ctx.clearRect(0, 0, size, size);
+  ctx.clearRect(0, 0, baseSize, baseSize);
 
   // Dial face plate
   const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, r);
@@ -2644,7 +2737,7 @@ export function createAnalogGaugeDialTexture(
       const val = options.min + u * (options.max - options.min);
       const label = Number.isInteger(val) ? `${val}` : val.toFixed(1);
       const textR = r * 0.52;
-      ctx.fillStyle = isZeroCenter ? '#34d399' : '#cbd5e1';
+      ctx.fillStyle = isZeroCenter ? '#34d399' : '#e2e8f0';
       ctx.font = 'bold 15px "IBM Plex Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -2663,10 +2756,13 @@ export function createAnalogGaugeDialTexture(
     ctx.font = 'bold 12px "IBM Plex Mono", ui-monospace, monospace';
     ctx.fillText(options.title.toUpperCase(), cx, cy + r * 0.54);
   }
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }

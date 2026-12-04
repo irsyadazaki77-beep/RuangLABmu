@@ -33,6 +33,7 @@ import { LAB_EVENTS, subscribeLabEvent } from '../utils/labEventBus';
 import { useLabStore } from '../stores/useLabStore';
 import { normalizeEducationLevel } from '../utils/pedagogicalHelpers';
 import { useTimelineRecorder } from '../hooks/useTimelineRecorder';
+import { useSimulationClock } from '../hooks/useSimulationClock';
 import { DualRealityLabViewport } from './ui/DualRealityLabViewport';
 import { PrecisionSlider } from './controls/PrecisionSlider';
 import { filterRecordsForModule } from '../utils/spatialHudHelpers';
@@ -118,8 +119,11 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
   const [shutterFlash, setShutterFlash] = useState<boolean>(false);
   const [hazardModalDismissed, setHazardModalDismissed] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [simTime, setSimTime] = useState<number>(0);
-  const simTimeRef = useRef<number>(0);
+  const { simTime, simTimeRef, setSimTimeImmediate } = useSimulationClock({
+    isPlaying,
+    isTimeTraveling,
+    playbackSpeed,
+  });
   const [isDualRealityMode, setIsDualRealityMode] = useState<boolean>(false);
 
   const buildInitialRealityB = (base: ChemistryParams): ChemistryParams => {
@@ -136,6 +140,8 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
         return { ...base, equilibriumTempC: Math.min(100, (base.equilibriumTempC ?? 25) + 35) };
       case 'electrolysis-faraday':
         return { ...base, electrolysisCurrentA: Math.min(8.0, Number(((base.electrolysisCurrentA ?? 2.5) * 1.6).toFixed(2))) };
+      case 'buffer-henderson':
+        return { ...base, addedStrongAcidMm: Math.min(60, (base.addedStrongAcidMm ?? 0) + 30) };
       default:
         return {
           ...base,
@@ -154,7 +160,7 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
     }
   }, [params]);
 
-  const metrics = calculateChemistryMetrics(params);
+  const metrics = useMemo(() => calculateChemistryMetrics(params), [params]);
   useLabSonification({
     kind: 'chemistry',
     ph: metrics.currentPh ?? 7,
@@ -168,7 +174,7 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
     }
     prevHazardRef.current = safetyHazard.isHazardous;
   }, [safetyHazard.isHazardous]);
-  const metricsB = calculateChemistryMetrics(realityBParams);
+  const metricsB = useMemo(() => calculateChemistryMetrics(realityBParams), [realityBParams]);
 
   const telemetryMetrics =
     params.mode === 'acid-base-titration'
@@ -207,6 +213,12 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
           { id: 'charge', label: 'Muatan Listrik (Q)', value: metrics.electrolysisChargeC ?? 4500, min: 0, max: 60000, unit: 'C', color: '#0ea5e9' },
           { id: 'o2', label: 'Volume Gas O₂', value: metrics.electrolysisAnodeGasMl ?? 261.3, min: 0, max: 3000, unit: 'mL', color: '#10b981' },
         ]
+      : params.mode === 'buffer-henderson'
+      ? [
+          { id: 'bufph', label: 'pH Buffer', value: metrics.bufferPh ?? 4.76, min: 0, max: 14, unit: 'pH', color: '#14b8a6' },
+          { id: 'waterph', label: 'pH Air Kontrol', value: metrics.unbufferedWaterPh ?? 7.0, min: 0, max: 14, unit: 'pH', color: '#0ea5e9' },
+          { id: 'beta', label: 'Kapasitas β', value: metrics.bufferCapacityBeta ?? 0.115, min: 0, max: 0.6, unit: 'M/pH', color: '#10b981' },
+        ]
       : [
           { id: 'tf', label: 'Suhu Akhir (Tf)', value: metrics.finalTempC, min: 0, max: 100, unit: '°C', color: '#14b8a6' },
           { id: 'dt', label: 'Perubahan ΔT', value: metrics.deltaTempC, min: -30, max: 60, unit: '°C', color: '#0ea5e9' },
@@ -225,30 +237,10 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
     },
     onRestoreFrame: (frame) => {
       setIsPlaying(false);
-      simTimeRef.current = frame.simTime;
-      setSimTime(frame.simTime);
+      setSimTimeImmediate(frame.simTime);
       onChangeParams(frame.parameters);
     },
   });
-
-  useEffect(() => {
-    let animId = 0;
-    let lastStamp = performance.now();
-    const loop = (stamp: number) => {
-      const dt = Math.max(0, Math.min((stamp - lastStamp) / 1000, 0.1));
-      lastStamp = stamp;
-      if (isPlaying && !isTimeTraveling) {
-        setSimTime((prev) => {
-          const next = Math.max(0, prev + dt * playbackSpeed);
-          simTimeRef.current = next;
-          return next;
-        });
-      }
-      animId = requestAnimationFrame(loop);
-    };
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isPlaying, isTimeTraveling, playbackSpeed]);
 
   // Reaction Preset lookup
   const currentPreset =
@@ -264,8 +256,7 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
       setIsPlaying((prev) => (data?.isSimulating !== undefined ? data.isSimulating : !prev));
     });
     const unsubReset = subscribeLabEvent(LAB_EVENTS.RESET_TRIAL, () => {
-      setSimTime(0);
-      simTimeRef.current = 0;
+      setSimTimeImmediate(0);
       setIsPlaying(false);
     });
     const unsubCapture = subscribeLabEvent(LAB_EVENTS.CAPTURE_SNAPSHOT, () => {
@@ -292,6 +283,7 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
     'spectrophotometry-beer': 'spectrophotometry-beer',
     'chemical-equilibrium-lechatelier': 'chemical-equilibrium-lechatelier',
     'electrolysis-faraday': 'electrolysis-faraday',
+    'buffer-henderson': 'buffer-henderson',
   };
   const moduleRecords = filterRecordsForModule(records, 'Kimia', modeToCatalogId[params.mode]);
 
@@ -323,6 +315,8 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
         ? 'Uji Kesetimbangan Le Chatelier N₂O₄ ⇌ 2NO₂'
         : p.mode === 'electrolysis-faraday'
         ? 'Uji Sel Elektrolisis & Hukum I Faraday'
+        : p.mode === 'buffer-henderson'
+        ? 'Uji Larutan Penyangga & Kapasitas Buffer'
         : 'Uji Termokimia & Reaksi';
 
     const pSum =
@@ -338,6 +332,8 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
         ? `T=${p.equilibriumTempC ?? 25}°C, P=${p.equilibriumPressureAtm ?? 1.0}atm, [N₂O₄]₀=${p.n2o4InitialConcM ?? 0.5}M`
         : p.mode === 'electrolysis-faraday'
         ? `I=${p.electrolysisCurrentA ?? 2.5}A, t=${p.electrolysisTimeMin ?? 30}mnt, Logam=${m.electrolysisMetalSymbol ?? 'Cu'}`
+        : p.mode === 'buffer-henderson'
+        ? `[HA]=${p.bufferAcidConcM ?? 0.2}M, [A⁻]=${p.bufferSaltConcM ?? 0.2}M, ΔAsam=${p.addedStrongAcidMm ?? 0}mmol/L`
         : `T=${p.initialTempC}°C, [M]=${p.reactantConcentration}M`;
 
     const numX =
@@ -353,6 +349,8 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
         ? p.equilibriumTempC ?? 25
         : p.mode === 'electrolysis-faraday'
         ? p.electrolysisCurrentA ?? 2.5
+        : p.mode === 'buffer-henderson'
+        ? p.addedStrongAcidMm ?? 0
         : p.initialTempC;
 
     const numY1 =
@@ -368,6 +366,8 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
         ? m.no2MoleFractionPct ?? 31.4
         : p.mode === 'electrolysis-faraday'
         ? m.electrolysisMassDepositedG ?? 1.48
+        : p.mode === 'buffer-henderson'
+        ? m.bufferPh ?? 4.76
         : m.deltaTempC;
 
     const recordMetrics: Record<string, number | string> =
@@ -376,6 +376,12 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
             'Massa Endapan (m)': `${m.electrolysisMassDepositedG ?? 1.48} g`,
             'Muatan Listrik (Q)': `${m.electrolysisChargeC ?? 4500} C`,
             'Volume Gas O₂': `${m.electrolysisAnodeGasMl ?? 261.3} mL`,
+          }
+        : p.mode === 'buffer-henderson'
+        ? {
+            'pH Buffer': m.bufferPh ?? 4.76,
+            'pH Air Kontrol': m.unbufferedWaterPh ?? 7.0,
+            'Kapasitas β': `${m.bufferCapacityBeta ?? 0.115} M/pH`,
           }
         : {
             'pH Larutan': m.currentPh,
@@ -391,7 +397,12 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
       {
         x: numX ?? 0,
         y1: numY1 ?? 0,
-        y2: p.mode === 'electrolysis-faraday' ? (m.electrolysisAnodeGasMl ?? 261.3) : m.currentPh,
+        y2:
+          p.mode === 'electrolysis-faraday'
+            ? (m.electrolysisAnodeGasMl ?? 261.3)
+            : p.mode === 'buffer-henderson'
+            ? (m.unbufferedWaterPh ?? 7.0)
+            : m.currentPh,
       }
     );
   };
@@ -435,6 +446,11 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
               return {
                 label: `Hukum I Faraday: ${primaryTxt} · ${secondaryTxt}`,
                 detail: `Reduksi kation mengendap di katoda sesuai m = (Ar·I·t)/(n·F), sementara gas O₂ terbentuk di anoda.`,
+              };
+            case 'buffer-henderson':
+              return {
+                label: `Penyangga (${metrics.bufferStatusLabel ?? 'Stabil'}): ΔpH = ±${(metrics.bufferDeltaPh ?? 0).toFixed(2)}`,
+                detail: `Pasangan konjugat HA/A⁻ menetralkan gangguan ion H⁺/OH⁻ sehingga pH buffer (${(metrics.bufferPh ?? 4.76).toFixed(2)}) jauh lebih stabil daripada air murni (${(metrics.unbufferedWaterPh ?? 7.0).toFixed(2)}).`,
               };
             case 'acid-base-titration':
               return {
@@ -540,6 +556,21 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
                   delta: `Δm = ${(deltaM >= 0 ? '+' : '')}${deltaM.toFixed(3)} g`,
                 };
               }
+              case 'buffer-henderson': {
+                const deltaPh = (metricsB.bufferPh ?? 4.76) - (metrics.bufferPh ?? 4.76);
+                return {
+                  key: 'addedStrongAcidMm' as const,
+                  label: 'Gangguan Asam/Basa (B)',
+                  unit: 'mmol/L',
+                  min: -60,
+                  max: 60,
+                  step: 5,
+                  valB: realityBParams.addedStrongAcidMm ?? 30,
+                  summaryA: `Δ=${params.addedStrongAcidMm ?? 0}mM · pH=${metrics.bufferPh ?? 4.76}`,
+                  summaryB: `Δ=${realityBParams.addedStrongAcidMm ?? 30}mM · pH=${metricsB.bufferPh ?? 4.76}`,
+                  delta: `ΔpH = ${(deltaPh >= 0 ? '+' : '')}${deltaPh.toFixed(2)}`,
+                };
+              }
               default:
                 return {
                   key: 'initialTempC' as const,
@@ -592,6 +623,8 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
                         ? params.equilibriumTempC ?? 25
                         : chemVar.key === 'electrolysisCurrentA'
                         ? params.electrolysisCurrentA ?? 2.5
+                        : chemVar.key === 'addedStrongAcidMm'
+                        ? params.addedStrongAcidMm ?? 0
                         : params.initialTempC
                     }
                     onChange={(nextVal) =>
@@ -718,6 +751,7 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
               <option value="spectrophotometry-beer">Spektrofotometri UV-Vis Beer-Lambert</option>
               <option value="chemical-equilibrium-lechatelier">Kesetimbangan Kimia Dinamis &amp; Asas Le Chatelier</option>
               <option value="electrolysis-faraday">Sel Elektrolisis &amp; Hukum I Faraday</option>
+              <option value="buffer-henderson">Larutan Penyangga (Buffer) &amp; Henderson–Hasselbalch</option>
             </select>
           </div>
 

@@ -139,8 +139,12 @@ describe('Multi-Tenant LabRepository, Migration 002 & Idempotency Keys', () => {
     const dbFile = path.join(tmpDir, 'lab.db');
     const state = createLabServerState({ dbPath: dbFile });
 
+    const { attachSessionMiddleware, signSessionToken } = await import(
+      '../auth/sessionToken'
+    );
     const app = express();
     app.use(express.json());
+    app.use(attachSessionMiddleware);
     app.use(createLabRouter({ state, getPort: () => 0 }));
     app.use(
       await createSubmissionRouter({
@@ -156,6 +160,13 @@ describe('Multi-Tenant LabRepository, Migration 002 & Idempotency Keys', () => {
     const baseUrl = `http://127.0.0.1:${addr.port}`;
 
     try {
+      const studentNttToken = signSessionToken({
+        sub: 'stu-ntt-1',
+        role: 'student',
+        schoolId: 'school-ntt-01',
+        displayName: 'Petrus Ndolu',
+      }).token;
+
       // 1. Duplicate submission with same clientMutationId returns identical ticketCode without duplicate rows
       const subMutationId = crypto.randomUUID();
       const subPayload = {
@@ -173,7 +184,10 @@ describe('Multi-Tenant LabRepository, Migration 002 & Idempotency Keys', () => {
 
       const res1 = await fetch(`${baseUrl}/api/submissions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentNttToken}`,
+        },
         body: JSON.stringify(subPayload),
       });
       assert.equal(res1.status, 201);
@@ -182,7 +196,10 @@ describe('Multi-Tenant LabRepository, Migration 002 & Idempotency Keys', () => {
 
       const res2 = await fetch(`${baseUrl}/api/submissions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentNttToken}`,
+        },
         body: JSON.stringify(subPayload),
       });
       assert.equal(res2.status, 200);
@@ -194,7 +211,6 @@ describe('Multi-Tenant LabRepository, Migration 002 & Idempotency Keys', () => {
       assert.equal(json2.idempotentReplay, true);
 
       // Verify schoolId query filtering on GET /api/submissions and GET /api/gradebook
-      const { signSessionToken } = await import('../auth/sessionToken');
       const nttToken = signSessionToken({
         sub: 'teacher-ntt',
         role: 'teacher',

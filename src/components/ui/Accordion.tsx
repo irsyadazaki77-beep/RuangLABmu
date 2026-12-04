@@ -1,6 +1,8 @@
 import React, { useId, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { labSound } from '../../utils/soundEngine';
+import { ACCORDION_BODY_VARIANTS, EASE_STUDIO } from '../../styles/motionPresets';
 
 export type AccordionVariant = 'default' | 'subtle' | 'warning' | 'accent';
 
@@ -161,16 +163,25 @@ export const Accordion: React.FC<AccordionProps> = ({
         <div className={previewClassName ?? defaultPreviewClasses}>{preview}</div>
 
         {/* Expanded Detail Body */}
-        {hasExpandableContent && isOpen && (
-          <div
-            id={panelId}
-            role="region"
-            aria-labelledby={headingId}
-            className={contentClassName ?? defaultContentClasses}
-          >
-            {children}
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {hasExpandableContent && isOpen && (
+            <motion.div
+              key="accordion-mode-a-body"
+              id={panelId}
+              role="region"
+              aria-labelledby={headingId}
+              variants={ACCORDION_BODY_VARIANTS}
+              initial="collapsed"
+              animate="expanded"
+              exit="collapsed"
+              className="overflow-hidden"
+            >
+              <div className={contentClassName ?? defaultContentClasses}>
+                {children}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Progressive Disclosure Footer Toggle */}
         {hasExpandableContent && (
@@ -191,12 +202,14 @@ export const Accordion: React.FC<AccordionProps> = ({
               className="ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--comfort-accent)] hover:bg-[var(--comfort-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
             >
               <span>{toggleText}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-                  isOpen ? 'rotate-180' : ''
-                }`}
+              <motion.span
                 aria-hidden="true"
-              />
+                animate={{ rotate: isOpen ? 180 : 0 }}
+                transition={{ duration: 0.2, ease: EASE_STUDIO }}
+                className="inline-flex shrink-0"
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+              </motion.span>
             </button>
           </div>
         )}
@@ -254,12 +267,16 @@ export const Accordion: React.FC<AccordionProps> = ({
           </div>
 
           {!headerRight && (
-            <ChevronDown
-              className={`w-4 h-4 text-[var(--comfort-text-muted)] transition-transform duration-150 shrink-0 ${
-                isOpen ? 'rotate-180 text-[var(--comfort-accent)]' : ''
-              }`}
+            <motion.span
               aria-hidden="true"
-            />
+              animate={{ rotate: isOpen ? 180 : 0 }}
+              transition={{ duration: 0.2, ease: EASE_STUDIO }}
+              className={`inline-flex shrink-0 transition-colors duration-150 ${
+                isOpen ? 'text-[var(--comfort-accent)]' : 'text-[var(--comfort-text-muted)]'
+              }`}
+            >
+              <ChevronDown className="w-4 h-4" />
+            </motion.span>
           )}
         </button>
 
@@ -274,27 +291,40 @@ export const Accordion: React.FC<AccordionProps> = ({
               aria-label={`${isOpen ? expandedLabel : collapsedLabel} ${title}`}
               className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] transition-colors cursor-pointer"
             >
-              <ChevronDown
-                className={`w-4 h-4 transition-transform duration-150 shrink-0 ${
-                  isOpen ? 'rotate-180 text-[var(--comfort-accent)]' : ''
-                }`}
+              <motion.span
                 aria-hidden="true"
-              />
+                animate={{ rotate: isOpen ? 180 : 0 }}
+                transition={{ duration: 0.2, ease: EASE_STUDIO }}
+                className={`inline-flex shrink-0 transition-colors duration-150 ${
+                  isOpen ? 'text-[var(--comfort-accent)]' : ''
+                }`}
+              >
+                <ChevronDown className="w-4 h-4" />
+              </motion.span>
             </button>
           </div>
         )}
       </div>
 
-      {hasExpandableContent && isOpen && (
-        <div
-          id={panelId}
-          role="region"
-          aria-labelledby={headingId}
-          className={contentClassName ?? defaultContentClasses}
-        >
-          {children}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {hasExpandableContent && isOpen && (
+          <motion.div
+            key="accordion-mode-b-body"
+            id={panelId}
+            role="region"
+            aria-labelledby={headingId}
+            variants={ACCORDION_BODY_VARIANTS}
+            initial="collapsed"
+            animate="expanded"
+            exit="collapsed"
+            className="overflow-hidden"
+          >
+            <div className={contentClassName ?? defaultContentClasses}>
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

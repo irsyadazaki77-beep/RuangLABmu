@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { areScene3DPropsEqual } from '../utils/simulationClockHelper';
 import {
   createStudioWorkbenchGroup,
   smoothCameraDamp,
@@ -72,7 +73,7 @@ interface ChemistryScene3DProps {
 type CameraPreset = 'isometric' | 'front' | 'top' | 'focus';
 const CHEM_ORDERED_PRESETS: readonly CameraPreset[] = ['isometric', 'front', 'top', 'focus'];
 
-export const ChemistryScene3D: React.FC<ChemistryScene3DProps> = ({
+const ChemistryScene3DInner: React.FC<ChemistryScene3DProps> = ({
   params,
   metrics,
   preset,
@@ -257,7 +258,7 @@ export const ChemistryScene3D: React.FC<ChemistryScene3DProps> = ({
       shadowBound: 8,
       shadowNear: 0.5,
       shadowFar: 35,
-      shadowMapSize: isSoftwareGl ? 512 : 1024,
+      shadowMapSize: isSoftwareGl ? 512 : 2048,
     });
     host.registerShadowLight(lightingRig.keyLight);
 
@@ -452,15 +453,19 @@ export const ChemistryScene3D: React.FC<ChemistryScene3DProps> = ({
         if (probeHandle.group.visible) {
           const usePh =
             p.mode === 'acid-base-titration' ||
+            p.mode === 'buffer-henderson' ||
             isRedox ||
             p.mode === 'spectrophotometry-beer';
-          const probeVal = usePh
-            ? m.currentPh ?? 7.0
-            : p.mode === 'reaction-kinetics-arrhenius'
-            ? p.kineticsTempC ?? 25
-            : p.mode === 'ideal-gas-boyle'
-            ? (p.gasTemperatureK ?? 300) - 273.15
-            : m.finalTempC ?? p.initialTempC ?? 25;
+          const probeVal =
+            p.mode === 'buffer-henderson'
+              ? m.bufferPh ?? 4.76
+              : usePh
+              ? m.currentPh ?? 7.0
+              : p.mode === 'reaction-kinetics-arrhenius'
+              ? p.kineticsTempC ?? 25
+              : p.mode === 'ideal-gas-boyle'
+              ? (p.gasTemperatureK ?? 300) - 273.15
+              : m.finalTempC ?? p.initialTempC ?? 25;
           const probeOut = probeHandle.setReading(
             usePh ? 'ph' : 'thermometer',
             probeVal
@@ -640,5 +645,10 @@ export const ChemistryScene3D: React.FC<ChemistryScene3DProps> = ({
     </div>
   );
 };
+
+export const ChemistryScene3D = React.memo(ChemistryScene3DInner, (prev, next) =>
+  areScene3DPropsEqual(prev, next)
+);
+ChemistryScene3D.displayName = 'ChemistryScene3D';
 
 export default ChemistryScene3D;

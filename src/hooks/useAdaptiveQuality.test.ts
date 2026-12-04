@@ -17,10 +17,10 @@ test('normalizeQualityTier maps legacy medium/low tiers to balanced/3t-saver', (
   assert.equal(normalizeQualityTier('3t-saver'), '3t-saver');
 });
 
-test('getPixelRatioForTier caps high tier at 1.5 and locks balanced/3t-saver to 1.0', () => {
-  assert.equal(getPixelRatioForTier('high', 3), 1.5);
+test('getPixelRatioForTier caps high tier at 2.0, balanced at 1.25, and locks 3t-saver to 1.0', () => {
+  assert.equal(getPixelRatioForTier('high', 3), 2.0);
   assert.equal(getPixelRatioForTier('high', 1.25), 1.25);
-  assert.equal(getPixelRatioForTier('balanced', 2.5), 1.0);
+  assert.equal(getPixelRatioForTier('balanced', 2.5), 1.25);
   assert.equal(getPixelRatioForTier('3t-saver', 3.0), 1.0);
 });
 

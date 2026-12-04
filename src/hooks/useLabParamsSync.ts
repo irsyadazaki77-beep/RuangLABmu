@@ -130,6 +130,7 @@ export function useLabParamsSync({
       'orbital-gravity': 'orbital-gravity',
       'standing-wave-melde': 'standing-wave-melde',
       'faraday-induction': 'faraday-induction',
+      'archimedes-buoyancy': 'archimedes-buoyancy',
     };
     const chemistryModeMap: Record<string, typeof chemistryParams.mode> = {
       'thermo-calorimetry': 'thermo-calorimetry',
@@ -141,6 +142,7 @@ export function useLabParamsSync({
       'spectrophotometry-beer': 'spectrophotometry-beer',
       'chemical-equilibrium-lechatelier': 'chemical-equilibrium-lechatelier',
       'electrolysis-faraday': 'electrolysis-faraday',
+      'buffer-henderson': 'buffer-henderson',
     };
     const astronomyModeMap: Record<string, typeof astronomyParams.mode> = {
       'solar-kepler': 'solar-kepler',
@@ -153,6 +155,7 @@ export function useLabParamsSync({
       'hubble-expansion-universe': 'hubble-expansion',
       'planetary-atmosphere-greenhouse': 'planetary-atmosphere-greenhouse',
       'doppler-redshift-binary': 'doppler-redshift-binary',
+      'gravitational-lensing': 'gravitational-lensing',
     };
 
     if (physicsModeMap[activeModuleId]) {

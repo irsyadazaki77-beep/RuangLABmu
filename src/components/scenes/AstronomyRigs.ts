@@ -23,7 +23,6 @@ import {
   createTerrestrialPbrMaps,
   createVectorArrowGroup,
   orientAndScaleVectorArrow,
-  wavelengthNmToHex,
 } from '../../utils/threeStudioKit';
 import {
   createSolarPhotosphereShaderMaterial,
@@ -967,8 +966,9 @@ export function buildSolarKeplerRig(): AstronomyRigHandle {
 export function buildMilkyWayRig(): AstronomyRigHandle {
   const milkyWayGroup = new THREE.Group();
   const starSpriteTex = createRadialGlowTexture();
+  const disposables: Array<{ dispose: () => void }> = [starSpriteTex];
 
-  // Sgr A* supermassive black hole event horizon core inside luminous golden galactic bulge
+  // 1. Sgr A* supermassive black hole + elongated Golden Galactic Bar + Accretion Disk
   const sgrAEventHorizon = new THREE.Mesh(
     new THREE.SphereGeometry(0.42, 24, 24),
     new THREE.MeshBasicMaterial({ color: 0x020617 })
@@ -977,42 +977,81 @@ export function buildMilkyWayRig(): AstronomyRigHandle {
   milkyWayGroup.add(sgrAEventHorizon);
 
   const sgrABulge = new THREE.Mesh(
-    new THREE.SphereGeometry(0.92, 28, 28),
-    createFresnelCoronaMaterial(0xfef08a, 0xf59e0b, 1.65)
+    new THREE.SphereGeometry(0.95, 28, 28),
+    createFresnelCoronaMaterial(0xfef08a, 0xf59e0b, 1.68)
   );
+  sgrABulge.scale.set(1.65, 0.72, 0.92); // Barred central galactic bulge
   milkyWayGroup.add(sgrABulge);
 
   const accretionRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.18, 0.065, 14, 56),
-    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 })
+    new THREE.TorusGeometry(1.18, 0.068, 14, 56),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.72 })
   );
   accretionRing.rotation.x = Math.PI / 2;
   milkyWayGroup.add(accretionRing);
 
-  // Dark Matter Halo Outer Shell
-  const dmHaloMat = createFresnelCoronaMaterial(0x818cf8, 0xa855f7, 0.95);
-  const dmHaloMesh = new THREE.Mesh(new THREE.SphereGeometry(8.8, 32, 32), dmHaloMat);
+  // Subtle bipolar relativistic Sgr A* core jets
+  const jetMat = new THREE.MeshBasicMaterial({
+    color: 0x93c5fd,
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const jetTop = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.1, 14, 1, true), jetMat);
+  jetTop.position.y = 1.25;
+  jetTop.rotation.x = Math.PI;
+  const jetBot = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.1, 14, 1, true), jetMat);
+  jetBot.position.y = -1.25;
+  milkyWayGroup.add(jetTop, jetBot);
+
+  // 2. Dark Matter Halo Outer Shell
+  const dmHaloMat = createFresnelCoronaMaterial(0x818cf8, 0xa855f7, 0.98);
+  const dmHaloMesh = new THREE.Mesh(new THREE.SphereGeometry(9.0, 32, 32), dmHaloMat);
   milkyWayGroup.add(dmHaloMesh);
 
-  // Spiral Arms Particle Disk (1600 colored stars with radial glow map)
-  const GALAXY_PARTICLES = 1600;
+  // 3. 4-Arm Barred Spiral Milky Way Disk (2400 stars + pink H-II star-forming nebulae knots + globular halo)
+  const GALAXY_PARTICLES = 2400;
   const diskPositions = new Float32Array(GALAXY_PARTICLES * 3);
   const diskColors = new Float32Array(GALAXY_PARTICLES * 3);
   const coreCol = new THREE.Color(0xfef08a);
-  const armCol = new THREE.Color(0x38bdf8);
+  const armBlueCol = new THREE.Color(0x38bdf8);
+  const armWhiteCol = new THREE.Color(0xe0f2fe);
+  const h2PinkCol = new THREE.Color(0xf472b6);
+  const haloAmberCol = new THREE.Color(0xfcd34d);
   const mixCol = new THREE.Color();
 
   for (let i = 0; i < GALAXY_PARTICLES; i++) {
     const u = ((i * 73) % 1000) / 1000;
-    const r = 1.1 + Math.pow(u, 1.35) * 8.4;
-    const arm = (i % 2) * Math.PI + ((i % 4) >= 2 ? 0.35 : 0);
-    const scatter = (((i * 31) % 100) / 100 - 0.5) * (0.45 + r * 0.04);
-    const spiralTheta = arm + r * 0.85 + scatter;
-    diskPositions[i * 3] = r * Math.cos(spiralTheta);
-    diskPositions[i * 3 + 1] = ((((i * 19) % 100) / 100) - 0.5) * 0.45 * Math.exp(-r / 4.2);
-    diskPositions[i * 3 + 2] = r * Math.sin(spiralTheta);
+    const isHaloCluster = i >= GALAXY_PARTICLES - 220;
+    if (isHaloCluster) {
+      // Diffuse spherical globular cluster halo
+      const theta = ((i * 137.5) % 360) * (Math.PI / 180);
+      const phi = Math.acos(1 - 2 * (((i * 29) % 100) / 100));
+      const rh = 2.2 + u * 6.4;
+      diskPositions[i * 3] = rh * Math.sin(phi) * Math.cos(theta);
+      diskPositions[i * 3 + 1] = rh * Math.cos(phi) * 0.45;
+      diskPositions[i * 3 + 2] = rh * Math.sin(phi) * Math.sin(theta);
+      mixCol.copy(haloAmberCol).lerp(armWhiteCol, 0.35);
+    } else {
+      const r = 1.05 + Math.pow(u, 1.32) * 8.4;
+      const armIndex = i % 4;
+      const armBaseAngle = (armIndex * Math.PI) / 2;
+      const scatter = (((i * 31) % 100) / 100 - 0.5) * (0.38 + r * 0.045);
+      const spiralTheta = armBaseAngle + r * 0.82 + scatter;
+      diskPositions[i * 3] = r * Math.cos(spiralTheta);
+      diskPositions[i * 3 + 1] = ((((i * 19) % 100) / 100) - 0.5) * 0.42 * Math.exp(-r / 4.4);
+      diskPositions[i * 3 + 2] = r * Math.sin(spiralTheta);
 
-    mixCol.copy(coreCol).lerp(armCol, Math.min(1, (r - 1.0) / 6.0));
+      const isH2Knot = i % 19 === 0 && r > 2.2 && r < 7.8;
+      if (isH2Knot) {
+        mixCol.copy(h2PinkCol);
+      } else if (i % 7 === 0 && r > 2.0) {
+        mixCol.copy(armWhiteCol);
+      } else {
+        mixCol.copy(coreCol).lerp(armBlueCol, Math.min(1, (r - 1.0) / 5.5));
+      }
+    }
     diskColors[i * 3] = mixCol.r;
     diskColors[i * 3 + 1] = mixCol.g;
     diskColors[i * 3 + 2] = mixCol.b;
@@ -1027,28 +1066,43 @@ export function buildMilkyWayRig(): AstronomyRigHandle {
       map: starSpriteTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
   milkyWayGroup.add(diskParticles);
 
-  // Guide ring at active galactocentric radius
+  // 4. Concentric Galactocentric Scale Rings (5, 10, 15, 20, 25 kpc)
+  const scaleRingMat = new THREE.MeshBasicMaterial({
+    color: 0x64748b,
+    transparent: true,
+    opacity: 0.24,
+    side: THREE.DoubleSide,
+  });
+  [5, 10, 15, 20, 25].forEach((kpc) => {
+    const rScene = (kpc / 25.0) * 8.5;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(rScene - 0.02, rScene + 0.02, 72), scaleRingMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = -0.02;
+    milkyWayGroup.add(ring);
+  });
+
+  // Active galactocentric radius highlight ring
   const radiusGuideRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.98, 1.03, 64),
-    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    new THREE.RingGeometry(0.985, 1.025, 72),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.68, side: THREE.DoubleSide })
   );
   radiusGuideRing.rotation.x = -Math.PI / 2;
   milkyWayGroup.add(radiusGuideRing);
 
-  // Observed Marker Star (with Dark Matter boost)
+  // 5. Observed Marker Star + Glowing Orbital Wake Arc
   const galacticMarkerStar = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 20, 20),
+    new THREE.SphereGeometry(0.34, 22, 22),
     new THREE.MeshStandardMaterial({
       color: 0xfacc15,
       emissive: 0xfacc15,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 1.55,
     })
   );
   galacticMarkerStar.name = 'Bintang Pelacak (Kecepatan Observasi)';
@@ -1061,37 +1115,201 @@ export function buildMilkyWayRig(): AstronomyRigHandle {
   };
   milkyWayGroup.add(galacticMarkerStar);
 
-  // Theoretical Keplerian Ghost Reference Star (without Dark Matter)
+  const TRAIL_PTS = 28;
+  const obsTrailPos = new Float32Array(TRAIL_PTS * 3);
+  const obsTrailGeo = new THREE.BufferGeometry();
+  obsTrailGeo.setAttribute('position', new THREE.BufferAttribute(obsTrailPos, 3));
+  const obsTrailLine = new THREE.Line(
+    obsTrailGeo,
+    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+  );
+  milkyWayGroup.add(obsTrailLine);
+
+  // Theoretical Keplerian Ghost Reference Star + Rose Wake Arc
   const keplerGhostStar = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 16, 16),
+    new THREE.SphereGeometry(0.25, 18, 18),
     new THREE.MeshStandardMaterial({
       color: 0xf43f5e,
       emissive: 0xe11d48,
-      emissiveIntensity: 1.0,
+      emissiveIntensity: 1.15,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
     })
   );
   milkyWayGroup.add(keplerGhostStar);
+
+  const kepTrailPos = new Float32Array(TRAIL_PTS * 3);
+  const kepTrailGeo = new THREE.BufferGeometry();
+  kepTrailGeo.setAttribute('position', new THREE.BufferAttribute(kepTrailPos, 3));
+  const kepTrailLine = new THREE.Line(
+    kepTrailGeo,
+    new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.72 })
+  );
+  milkyWayGroup.add(kepTrailLine);
 
   const observedVelArrow = createVectorArrowGroup(0x38bdf8);
   const keplerVelArrow = createVectorArrowGroup(0xf43f5e);
   milkyWayGroup.add(observedVelArrow, keplerVelArrow);
 
+  // 6. 3D Live Galactic Rotation Curve Observatory Board (v_obs vs v_Kepler)
+  let rotCurveCanvas: HTMLCanvasElement | null = null;
+  let rotCurveTex: THREE.CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    rotCurveCanvas = document.createElement('canvas');
+    rotCurveCanvas.width = 512;
+    rotCurveCanvas.height = 288;
+    rotCurveTex = new THREE.CanvasTexture(rotCurveCanvas);
+    rotCurveTex.colorSpace = THREE.SRGBColorSpace;
+    disposables.push(rotCurveTex);
+
+    const boardGroup = new THREE.Group();
+    boardGroup.position.set(3.55, 2.05, -4.7);
+    boardGroup.rotation.y = -0.32;
+    boardGroup.rotation.x = 0.18;
+    boardGroup.scale.setScalar(0.76);
+
+    const boardFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(5.6, 3.25, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.35 })
+    );
+    const boardScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.32, 2.98),
+      new THREE.MeshBasicMaterial({ map: rotCurveTex })
+    );
+    boardScreen.position.z = 0.08;
+    boardGroup.add(boardFrame, boardScreen);
+    milkyWayGroup.add(boardGroup);
+  }
+
+  let lastCurveKey = '';
   let obsAngle = 0;
   let kepAngle = 0;
   let prevT = 0;
   const obsDirVec = new THREE.Vector3();
   const kepDirVec = new THREE.Vector3();
-  const anchorCorePos = new THREE.Vector3(0, 1.3, 0);
+  const anchorCorePos = new THREE.Vector3(0, 1.4, 0);
   const anchorObsPos = new THREE.Vector3();
   const anchorKepPos = new THREE.Vector3();
   const anchorsObj: AstronomyConceptAnchors = {
-    c1: { pos: anchorCorePos, text: 'Sgr A* (Pusat Bima Sakti)' },
+    c1: { pos: anchorCorePos, text: 'Sgr A* & Batang Pusat Bima Sakti' },
     c2: { pos: anchorObsPos, text: '' },
     c3: { pos: anchorKepPos, text: '' },
   };
   const updateResult = { anchors: anchorsObj };
+
+  const redrawRotationCurveBoard = (rKpc: number, vObs: number, vKep: number, dmFrac: number) => {
+    if (!rotCurveCanvas || !rotCurveTex) return;
+    const ctx = rotCurveCanvas.getContext('2d');
+    if (!ctx) return;
+    const W = rotCurveCanvas.width;
+    const H = rotCurveCanvas.height;
+
+    ctx.fillStyle = '#070d1b';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 16px "IBM Plex Mono", monospace';
+    ctx.fillText('KURVA ROTASI GALAKSI · DARK MATTER HALO', 18, 28);
+
+    // Plot area
+    const px0 = 54;
+    const py0 = 48;
+    const pw = W - 76;
+    const ph = H - 112;
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 4; g++) {
+      const gy = py0 + (g / 4) * ph;
+      ctx.beginPath();
+      ctx.moveTo(px0, gy);
+      ctx.lineTo(px0 + pw, gy);
+      ctx.stroke();
+    }
+    for (let g = 0; g <= 5; g++) {
+      const gx = px0 + (g / 5) * pw;
+      ctx.beginPath();
+      ctx.moveTo(gx, py0);
+      ctx.lineTo(gx, py0 + ph);
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '12px "IBM Plex Mono", monospace';
+      ctx.fillText(`${g * 5}`, gx - 8, py0 + ph + 16);
+    }
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px "IBM Plex Mono", monospace';
+    ctx.fillText('300', 14, py0 + 6);
+    ctx.fillText('150', 14, py0 + ph * 0.5 + 4);
+    ctx.fillText('0', 30, py0 + ph + 4);
+    ctx.fillText('Radius Galaksi R (kpc)', px0 + pw * 0.34, py0 + ph + 34);
+
+    // Plot Keplerian curve (rose dashed)
+    const maxV = 320;
+    const mapX = (r: number) => px0 + (r / 25) * pw;
+    const mapY = (v: number) => py0 + ph - Math.min(1, Math.max(0, v / maxV)) * ph;
+
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    for (let r = 1; r <= 25; r += 0.5) {
+      const vK = 225 * Math.sqrt((1 - Math.exp(-r / 2.2)) * (3.2 / Math.max(1.2, r)));
+      const sx = mapX(r);
+      const sy = mapY(vK);
+      if (r === 1) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Plot Observed Dark-Matter Flat Curve (cyan solid)
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    for (let r = 1; r <= 25; r += 0.5) {
+      const vK = 225 * Math.sqrt((1 - Math.exp(-r / 2.2)) * (3.2 / Math.max(1.2, r)));
+      const vDm = Math.sqrt(vK * vK + Math.pow(218 * dmFrac * (1 - Math.exp(-r / 3.8)), 2));
+      const sx = mapX(r);
+      const sy = mapY(vDm);
+      if (r === 1) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+
+    // Live vertical cursor at current R
+    const curX = mapX(rKpc);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(curX, py0);
+    ctx.lineTo(curX, py0 + ph);
+    ctx.stroke();
+
+    // Highlight active dots
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(curX, mapY(vObs), 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(curX, mapY(vKep), 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legend & Live Readout footer
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 14px "IBM Plex Mono", monospace';
+    ctx.fillText(`● v_obs: ${vObs.toFixed(0)} km/s`, 18, H - 14);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillText(`● v_Kep: ${vKep.toFixed(0)} km/s`, 196, H - 14);
+    ctx.fillStyle = '#facc15';
+    ctx.fillText(`R=${rKpc.toFixed(1)}kpc · DM ${(dmFrac * 100).toFixed(0)}%`, 356, H - 14);
+
+    rotCurveTex.needsUpdate = true;
+  };
 
   return {
     group: milkyWayGroup,
@@ -1101,14 +1319,15 @@ export function buildMilkyWayRig(): AstronomyRigHandle {
       prevT = t;
 
       const effectiveScale = isLite ? Math.min(0.5, particleScale) : particleScale;
-      diskGeo.setDrawRange(0, Math.max(300, Math.round(GALAXY_PARTICLES * effectiveScale)));
+      diskGeo.setDrawRange(0, Math.max(400, Math.round(GALAXY_PARTICLES * effectiveScale)));
 
       diskParticles.rotation.y = t * 0.12;
-      accretionRing.rotation.z = t * 0.7;
+      sgrABulge.rotation.y = t * 0.14;
+      accretionRing.rotation.z = t * 0.72;
 
       const dmFrac = p.darkMatterHaloFraction ?? 0.5;
       dmHaloMat.uniforms.uTime.value = t;
-      dmHaloMat.uniforms.uIntensity.value = 0.2 + dmFrac * 0.85;
+      dmHaloMat.uniforms.uIntensity.value = 0.22 + dmFrac * 0.88;
       dmHaloMesh.visible = dmFrac > 0.02;
 
       const rKpc = p.galactocentricRadiusKpc || 8.2;
@@ -1117,12 +1336,33 @@ export function buildMilkyWayRig(): AstronomyRigHandle {
 
       const vObs = m.observedDarkMatterVelocityKms ?? 220;
       const vKep = m.keplerianVelocityKms ?? 140;
-      // Exact differential galactic angular speed ω = v / R
       obsAngle += dt * computeMilkyWayAngularSpeed(rKpc, vObs);
       kepAngle += dt * computeMilkyWayAngularSpeed(rKpc, vKep);
 
       galacticMarkerStar.position.set(rScaled * Math.cos(obsAngle), 0, rScaled * Math.sin(obsAngle));
       keplerGhostStar.position.set(rScaled * Math.cos(kepAngle), 0.35, rScaled * Math.sin(kepAngle));
+
+      // Update trailing orbital wake arcs behind observed & Kepler stars
+      const obsAttr = obsTrailGeo.getAttribute('position') as THREE.BufferAttribute;
+      const kepAttr = kepTrailGeo.getAttribute('position') as THREE.BufferAttribute;
+      const obsArcSpan = Math.min(1.4, (vObs / 220) * 0.95);
+      const kepArcSpan = Math.min(1.4, (vKep / 220) * 0.95);
+      for (let i = 0; i < TRAIL_PTS; i++) {
+        const u = i / (TRAIL_PTS - 1);
+        const aObs = obsAngle - u * obsArcSpan;
+        obsAttr.setXYZ(i, rScaled * Math.cos(aObs), 0.02, rScaled * Math.sin(aObs));
+        const aKep = kepAngle - u * kepArcSpan;
+        kepAttr.setXYZ(i, rScaled * Math.cos(aKep), 0.35, rScaled * Math.sin(aKep));
+      }
+      obsAttr.needsUpdate = true;
+      kepAttr.needsUpdate = true;
+
+      // Redraw 3D Rotation Curve Board when parameters change
+      const cKey = `${rKpc.toFixed(1)}_${vObs.toFixed(0)}_${vKep.toFixed(0)}_${dmFrac.toFixed(2)}`;
+      if (cKey !== lastCurveKey) {
+        lastCurveKey = cKey;
+        redrawRotationCurveBoard(rKpc, vObs, vKep, dmFrac);
+      }
 
       if (showConceptLabels) {
         obsDirVec.set(-Math.sin(obsAngle), 0, Math.cos(obsAngle));
@@ -1145,15 +1385,15 @@ export function buildMilkyWayRig(): AstronomyRigHandle {
       }
 
       anchorObsPos.copy(galacticMarkerStar.position);
-      anchorObsPos.y += 0.75;
+      anchorObsPos.y += 0.78;
       anchorKepPos.copy(keplerGhostStar.position);
-      anchorKepPos.y += 0.7;
-      anchorsObj.c2!.text = `v_obs = ${vObs.toFixed(0)} km/s · R = ${rKpc.toFixed(1)} kpc`;
+      anchorKepPos.y += 0.72;
+      anchorsObj.c2!.text = `v(obs) = ${vObs.toFixed(0)} km/s · R = ${rKpc.toFixed(1)} kpc`;
       anchorsObj.c3!.text = `Prediksi Kepler: ${vKep.toFixed(0)} km/s (Tanpa DM)`;
       return updateResult;
     },
     dispose: () => {
-      starSpriteTex.dispose();
+      disposables.forEach((d) => d.dispose());
     },
   };
 }
@@ -1662,6 +1902,7 @@ export function buildWienSpectrumRig(initialLite: boolean): AstronomyRigHandle {
 // =====================================================================
 export function buildHubbleExpansionRig(): AstronomyRigHandle {
   const hubbleGroup = new THREE.Group();
+  const extraDisposables: { dispose: () => void }[] = [];
   const spiralTex = createSpiralGalaxyTexture();
   const earthObserverTex = createPlanetSurfaceTexture({
     baseHex: '#0284c7',
@@ -1669,11 +1910,28 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
     style: 'terrestrial',
   });
 
-  const cosmicGrid = new THREE.GridHelper(30, 20, 0x334155, 0x1e293b);
-  cosmicGrid.position.y = -2.5;
+  // Expanding Spacetime Elastic Grid + Concentric Megaparsec Horizon Rings
+  const cosmicGrid = new THREE.GridHelper(28, 22, 0x38bdf8, 0x1e293b);
+  cosmicGrid.position.y = -2.45;
   (cosmicGrid.material as THREE.Material).transparent = true;
-  (cosmicGrid.material as THREE.Material).opacity = 0.35;
+  (cosmicGrid.material as THREE.Material).opacity = 0.34;
   hubbleGroup.add(cosmicGrid);
+
+  const horizonRingsGroup = new THREE.Group();
+  horizonRingsGroup.position.y = -2.42;
+  [3.0, 6.0, 9.0].forEach((rad, idx) => {
+    const rGeo = new THREE.TorusGeometry(rad, 0.022, 8, 72);
+    const rMat = new THREE.MeshBasicMaterial({
+      color: idx === 0 ? 0x38bdf8 : idx === 1 ? 0x818cf8 : 0xf59e0b,
+      transparent: true,
+      opacity: 0.42 - idx * 0.08,
+    });
+    extraDisposables.push(rGeo, rMat);
+    const ring = new THREE.Mesh(rGeo, rMat);
+    ring.rotation.x = Math.PI / 2;
+    horizonRingsGroup.add(ring);
+  });
+  hubbleGroup.add(horizonRingsGroup);
 
   // Terrestrial Earth Observer + Atmospheric Corona + Orbiting Space Telescope (HST/JWST)
   const mwObserver = new THREE.Mesh(
@@ -1719,19 +1977,40 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
   observerOrbitPivot.add(observerOrbitRing, hstBus);
   hubbleGroup.add(observerOrbitPivot);
 
-  // 3D Cosmological Redshift Spectrograph Comparison Board below the observer
+  // Framed Observatory Redshift Spectrograph Console below observer
   const rsCanvas = document.createElement('canvas');
   rsCanvas.width = 512;
   rsCanvas.height = 140;
   const rsTex = new THREE.CanvasTexture(rsCanvas);
   rsTex.colorSpace = THREE.SRGBColorSpace;
+
+  const rsConsoleGroup = new THREE.Group();
+  rsConsoleGroup.position.set(0, -1.68, 2.38);
+  rsConsoleGroup.rotation.x = -0.3;
+  const rsChassisGeo = new THREE.BoxGeometry(5.38, 1.58, 0.16);
+  const rsChassisMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    metalness: 0.68,
+    roughness: 0.32,
+  });
+  const rsTrimGeo = new THREE.BoxGeometry(5.44, 0.055, 0.18);
+  const rsTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.75,
+    roughness: 0.25,
+  });
+  extraDisposables.push(rsChassisGeo, rsChassisMat, rsTrimGeo, rsTrimMat);
+  const rsChassis = new THREE.Mesh(rsChassisGeo, rsChassisMat);
+  rsChassis.position.z = -0.09;
+  const rsTrimTop = new THREE.Mesh(rsTrimGeo, rsTrimMat);
+  rsTrimTop.position.set(0, 0.79, -0.08);
   const rsBoard = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 1.42),
-    new THREE.MeshBasicMaterial({ map: rsTex, transparent: true, opacity: 0.94, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(5.16, 1.4),
+    new THREE.MeshBasicMaterial({ map: rsTex })
   );
-  rsBoard.position.set(0, -1.72, 2.35);
-  rsBoard.rotation.x = -0.32;
-  hubbleGroup.add(rsBoard);
+  rsConsoleGroup.add(rsChassis, rsTrimTop, rsBoard);
+  hubbleGroup.add(rsConsoleGroup);
 
   const GALAXY_COUNT = 6;
   const distantGalaxies: {
@@ -1761,7 +2040,7 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const disk = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), diskMat);
+    const disk = new THREE.Mesh(new THREE.PlaneGeometry(1.82, 1.82), diskMat);
     disk.rotation.x = -Math.PI / 2 + 0.42 * (i % 2 === 0 ? 1 : -1);
     disk.rotation.z = i * 0.7;
     gGroup.add(core, disk);
@@ -1796,13 +2075,20 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
     });
   }
 
-  // Stretched Redshifted Electromagnetic Wave Ribbon from Galaxy #0 to Observer
+  // 3D Volumetric Doppler-Stretched Photon Wave (InstancedMesh, gradient cyan -> redshifted orange-red)
   const WAVE_PTS = 48;
-  const waveGeo = new THREE.BufferGeometry();
-  waveGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WAVE_PTS * 3), 3));
-  const waveMat = new THREE.LineBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 });
-  const waveLine = new THREE.Line(waveGeo, waveMat);
-  hubbleGroup.add(waveLine);
+  const photonBeadGeo = new THREE.SphereGeometry(0.068, 10, 10);
+  const photonBeadMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  extraDisposables.push(photonBeadGeo, photonBeadMat);
+  const waveBeadsInst = new THREE.InstancedMesh(photonBeadGeo, photonBeadMat, WAVE_PTS);
+  waveBeadsInst.frustumCulled = false;
+  hubbleGroup.add(waveBeadsInst);
 
   const interactiveMeshes: THREE.Object3D[] = [];
   distantGalaxies.forEach((dg) => {
@@ -1815,6 +2101,9 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
   const anchorMidPos = new THREE.Vector3();
   const anchorObsPos = new THREE.Vector3(0, 0.9, 0);
   const anchorGalPos = new THREE.Vector3();
+  const waveMat4 = new THREE.Matrix4();
+  const waveScaleVec = new THREE.Vector3();
+  const waveColor = new THREE.Color();
   const anchorsObj: AstronomyConceptAnchors = {
     c1: { pos: anchorMidPos, text: '' },
     c2: { pos: anchorObsPos, text: 'Bumi / Pengamat' },
@@ -1837,7 +2126,11 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
       const z = m.hubbleRedshiftZ ?? 0.035;
       const arrowLen = Math.min(3.2, (recVel / 42000) * 3.2);
       const shiftHex = redshiftToGalaxyColorHex(z);
-      const waveColorHex = wavelengthNmToHex(Math.min(740, 460 + z * 1650));
+
+      // Subtle elastic spacetime fabric expansion scaling with Hubble distance
+      const gridScale = 0.88 + (dScale / 10.5) * 0.34;
+      cosmicGrid.scale.set(gridScale, 1, gridScale);
+      horizonRingsGroup.scale.set(gridScale, 1, gridScale);
 
       const rsKey = `${dMpc.toFixed(0)}_${z.toFixed(4)}_${Math.round(recVel)}`;
       if (rsKey !== lastRsKey) {
@@ -1861,7 +2154,7 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
 
           rCtx.fillStyle = '#94a3b8';
           rCtx.font = 'bold 11px monospace';
-          rCtx.fillText('SPEKTROGRAF REDSHIFT H-ALPHA (Lab λ₀=656.3nm vs Galaksi λ_obs)', 20, 20);
+          rCtx.fillText('SPEKTROGRAF REDSHIFT H-ALPHA (Lab λ₀=656.3nm vs Galaksi λobs)', 20, 20);
 
           // Rest-frame spectrum bar & H-alpha line
           rCtx.fillStyle = specGrad;
@@ -1889,7 +2182,7 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
           rCtx.fillStyle = '#f87171';
           rCtx.font = 'bold 12px monospace';
           rCtx.fillText(
-            `z = ${z.toFixed(3)} · λ_obs = ${obsLambda.toFixed(1)} nm · v = ${Math.round(recVel)} km/s (d = ${Math.round(dMpc)} Mpc)`,
+            `z = ${z.toFixed(3)} · λobs = ${obsLambda.toFixed(1)} nm · v = ${Math.round(recVel)} km/s (d = ${Math.round(dMpc)} Mpc)`,
             20,
             122
           );
@@ -1917,33 +2210,43 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
         );
       });
 
-      // Stretch wave oscillation inversely with distance expansion (fewer cycles = longer λ!)
+      // Volumetric Doppler-Stretched Photon Wave from Galaxy #0 (u=1) toward Observer Earth (u=0)
       const targetPos = distantGalaxies[0].group.position;
-      const waveAttr = waveGeo.getAttribute('position') as THREE.BufferAttribute;
       const cycles = Math.max(3.5, 11.5 - (dScale / 10.5) * 6.5);
+      const maxRedShiftHue = Math.max(0.01, 0.56 - Math.min(0.54, z * 4.5));
       for (let i = 0; i < WAVE_PTS; i++) {
-        const u = i / (WAVE_PTS - 1);
-        const amp = 0.22 * Math.sin(u * Math.PI);
+        const u = i / (WAVE_PTS - 1); // 0 = Earth observer (redshifted), 1 = Galaxy source (bluer)
+        const amp = 0.26 * Math.sin(u * Math.PI);
         const px = targetPos.x * u;
         const pz = targetPos.z * u;
-        const py = targetPos.y * u + Math.sin(u * Math.PI * 2 * cycles - t * 4.5) * amp;
-        waveAttr.setXYZ(i, px, py, pz);
+        const py = targetPos.y * u + Math.sin(u * Math.PI * 2 * cycles + t * 4.8) * amp;
+        const sc = 0.72 + Math.sin(u * Math.PI) * 0.55;
+        waveMat4.makeTranslation(px, py, pz);
+        waveScaleVec.set(sc, sc, sc);
+        waveMat4.scale(waveScaleVec);
+        waveBeadsInst.setMatrixAt(i, waveMat4);
+
+        // Smooth cosmological redshift gradient: blue-cyan at source (u=1) -> amber/red arriving at Earth (u=0)
+        const hue = THREE.MathUtils.lerp(maxRedShiftHue, 0.58, u);
+        waveColor.setHSL(hue, 0.95, 0.58);
+        waveBeadsInst.setColorAt(i, waveColor);
       }
-      waveAttr.needsUpdate = true;
-      waveMat.color.setHex(waveColorHex);
+      waveBeadsInst.instanceMatrix.needsUpdate = true;
+      if (waveBeadsInst.instanceColor) waveBeadsInst.instanceColor.needsUpdate = true;
 
       anchorMidPos.copy(targetPos).multiplyScalar(0.5);
-      anchorMidPos.y += 0.55;
+      anchorMidPos.y += 0.62;
       anchorGalPos.copy(targetPos);
       anchorGalPos.y += 0.95;
       anchorsObj.c1!.text = `Peregangan λ (Redshift z = ${z.toFixed(3)})`;
-      anchorsObj.c3!.text = `v_resesi = ${Math.round(recVel)} km/s →`;
+      anchorsObj.c3!.text = `v resesi = ${Math.round(recVel)} km/s →`;
       return updateResult;
     },
     dispose: () => {
       spiralTex.dispose();
       earthObserverTex?.dispose();
       rsTex.dispose();
+      extraDisposables.forEach((d) => d.dispose());
     },
   };
 }
@@ -1953,6 +2256,7 @@ export function buildHubbleExpansionRig(): AstronomyRigHandle {
 // =====================================================================
 export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
   const ghGroup = new THREE.Group();
+  const extraDisposables: { dispose: () => void }[] = [];
   const planetSurfaceTex = createPlanetSurfaceTexture({
     baseHex: '#0369a1',
     accentHex: '#15803d',
@@ -1960,6 +2264,22 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
   });
   const planetPbrMaps = createTerrestrialPbrMaps();
   const cloudTex = createTerrestrialCloudTexture();
+
+  // Left Glowing Host Star Emitter (Solar Shortwave Flux Source, positioned clear of left Parameter drawer)
+  const starGroup = new THREE.Group();
+  starGroup.position.set(-3.68, 0.85, 0);
+  const starCoreGeo = new THREE.SphereGeometry(0.52, 24, 24);
+  const starCoreMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 2.2,
+    roughness: 0.2,
+  });
+  const starCoronaGeo = new THREE.SphereGeometry(0.76, 24, 24);
+  const starCoronaMat = createFresnelCoronaMaterial(0xfef08a, 0xf97316, 1.45);
+  extraDisposables.push(starCoreGeo, starCoreMat, starCoronaGeo, starCoronaMat);
+  starGroup.add(new THREE.Mesh(starCoreGeo, starCoreMat), new THREE.Mesh(starCoronaGeo, starCoronaMat));
+  ghGroup.add(starGroup);
 
   // Central Terrestrial Planet Globe (r = 1.65, 64x64 segments with ocean/land roughness & terrain relief)
   const planetMat = new THREE.MeshStandardMaterial({
@@ -2018,7 +2338,7 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
   );
   planetGlobe.add(cloudShell);
 
-  // Greenhouse Atmosphere Shell (r = 2.15, draggable greenhouseGasPpm)
+  // Greenhouse Atmosphere Shell (r = 2.18, draggable greenhouseGasPpm)
   const ghAtmoMat = createFresnelCoronaMaterial(0x38bdf8, 0xf97316, 1.25);
   const ghAtmoShell = new THREE.Mesh(new THREE.SphereGeometry(2.18, 36, 36), ghAtmoMat);
   ghAtmoShell.position.set(0, 0.75, 0);
@@ -2031,6 +2351,61 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
     label: 'Konsentrasi CO₂ (ppm)',
   };
   ghGroup.add(ghAtmoShell);
+
+  // Equatorial Celestial Astrolabe Reference Ring around atmosphere
+  const astroRingGeo = new THREE.TorusGeometry(2.44, 0.014, 8, 72);
+  const astroRingMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.35,
+  });
+  extraDisposables.push(astroRingGeo, astroRingMat);
+  const astroRing = new THREE.Mesh(astroRingGeo, astroRingMat);
+  astroRing.position.set(0, 0.75, 0);
+  astroRing.rotation.x = Math.PI / 2 - 0.16;
+  ghGroup.add(astroRing);
+
+  // Animated Incoming Shortwave Solar Photon Stream (24 golden pulses from star to sunlit hemisphere)
+  const SOLAR_PHOTON_COUNT = 24;
+  const solarPulseGeo = new THREE.SphereGeometry(0.062, 10, 10);
+  const solarPulseMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  extraDisposables.push(solarPulseGeo, solarPulseMat);
+  const solarPhotonsInst = new THREE.InstancedMesh(solarPulseGeo, solarPulseMat, SOLAR_PHOTON_COUNT);
+  solarPhotonsInst.frustumCulled = false;
+  ghGroup.add(solarPhotonsInst);
+
+  // Curved Glowing Trapped Infrared Back-Radiation Loops inside CO2 Atmospheric Shell
+  const irLoopsGroup = new THREE.Group();
+  irLoopsGroup.position.set(0, 0.75, 0);
+  const irLoopMat = new THREE.MeshStandardMaterial({
+    color: 0xf97316,
+    emissive: 0xef4444,
+    emissiveIntensity: 1.5,
+    transparent: true,
+    opacity: 0.78,
+    roughness: 0.22,
+  });
+  extraDisposables.push(irLoopMat);
+  [0.25, 1.35, -0.85].forEach((az) => {
+    const c = Math.cos(az);
+    const s = Math.sin(az);
+    const loopPts = [
+      new THREE.Vector3(c * 1.62, -0.35, s * 1.62),
+      new THREE.Vector3(c * 2.08, 0.15, s * 2.08),
+      new THREE.Vector3(c * 2.05, 0.75, s * 2.05),
+      new THREE.Vector3(c * 1.62, 0.42, s * 1.62),
+    ];
+    const loopGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPts), 24, 0.026, 8, false);
+    extraDisposables.push(loopGeo);
+    irLoopsGroup.add(new THREE.Mesh(loopGeo, irLoopMat));
+  });
+  ghGroup.add(irLoopsGroup);
 
   // Incoming Solar Shortwave Arrows (Yellow) & Reflected Albedo Arrow (Cyan-White)
   const solarInArrow1 = createVectorArrowGroup(0xfacc15);
@@ -2049,29 +2424,9 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
     irBackArrow2
   );
 
-  // 3D Radiative Energy Balance Hologram Board below the planet
-  const ghCanvas = document.createElement('canvas');
-  ghCanvas.width = 512;
-  ghCanvas.height = 160;
-  const ghTex = new THREE.CanvasTexture(ghCanvas);
-  ghTex.colorSpace = THREE.SRGBColorSpace;
-  const ghBoard = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 1.75),
-    new THREE.MeshBasicMaterial({
-      map: ghTex,
-      transparent: true,
-      opacity: 0.94,
-      side: THREE.DoubleSide,
-    })
-  );
-  ghBoard.position.set(0, -2.05, 1.1);
-  ghBoard.rotation.x = -0.25;
-  // Hide floating 3D text signboard to keep the planetary stage uncluttered (metrics live in Telemetry HUD)
-  ghBoard.visible = false;
-  ghGroup.add(ghBoard);
-
   const vecOrigin = new THREE.Vector3();
   const vecDir = new THREE.Vector3();
+  const photonMat4 = new THREE.Matrix4();
   const anchorSolarPos = new THREE.Vector3(-3.1, 1.65, 0);
   const anchorPlanetPos = new THREE.Vector3(0, 2.75, 0);
   const anchorIrPos = new THREE.Vector3(2.45, 1.55, 0);
@@ -2081,7 +2436,6 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
     c3: { pos: anchorIrPos, text: '' },
   };
   const updateResult = { anchors: anchorsObj };
-  let lastGhKey = '';
 
   return {
     group: ghGroup,
@@ -2093,11 +2447,12 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
       const eps = m.infraredEmissivity ?? 0.78;
       const tsK = m.surfaceTempK ?? 288;
       const tsC = m.surfaceTempC ?? 15;
-      const teqK = m.equilibriumTempK ?? 255;
       const deltaK = m.greenhouseWarmingDeltaK ?? 33;
 
       planetGlobe.rotation.y = t * 0.28;
       cloudShell.rotation.y = t * 0.38;
+      starCoronaMat.uniforms.uTime.value = t;
+      starGroup.scale.setScalar(0.86 + Math.min(0.45, sFactor * 0.18));
 
       // Polar ice caps expand with high albedo / cold temperature and melt in hot runaway climate
       const thermalIceFactor = Math.max(0.15, Math.min(1.28, (305 - tsK) / 52));
@@ -2123,13 +2478,31 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
       ghAtmoMat.uniforms.uCoreColor.value.setHex(co2Ppm >= 1200 ? 0xf97316 : 0x38bdf8);
       ghAtmoMat.uniforms.uRimColor.value.setHex(co2Ppm >= 1200 ? 0xef4444 : 0xf59e0b);
 
+      // Animate solar shortwave photon stream from left star toward planet
+      const streamSpeed = 0.62 + sFactor * 0.28;
+      for (let i = 0; i < SOLAR_PHOTON_COUNT; i++) {
+        const lane = (i % 3) - 1;
+        const phase = (t * streamSpeed + i / SOLAR_PHOTON_COUNT) % 1;
+        const px = -3.18 + phase * 1.56;
+        const py = 0.82 + lane * 0.56 + Math.sin(phase * Math.PI * 5 + i) * 0.05;
+        const pz = Math.cos(phase * Math.PI * 3 + i) * 0.16;
+        photonMat4.makeTranslation(px, py, pz);
+        solarPhotonsInst.setMatrixAt(i, photonMat4);
+      }
+      solarPhotonsInst.instanceMatrix.needsUpdate = true;
+
+      // Trapped IR back-radiation loops intensify with greenhouse emissivity
+      irLoopsGroup.rotation.y = -t * 0.22;
+      irLoopMat.opacity = Math.max(0.18, Math.min(0.92, eps * 0.95));
+      irLoopMat.emissiveIntensity = 0.8 + eps * 1.4 + Math.sin(t * 4.2) * 0.2;
+
       // Update Incoming Solar, Reflected Albedo & Trapped IR Vector Arrows
-      const solarLen = Math.min(2.4, 1.1 + sFactor * 0.55);
-      vecOrigin.set(-4.35, 1.35, 0);
+      const solarLen = Math.min(1.65, 0.85 + sFactor * 0.4);
+      vecOrigin.set(-3.12, 1.32, 0);
       vecDir.set(1, -0.15, 0).normalize();
       orientAndScaleVectorArrow(solarInArrow1, vecOrigin, vecDir, solarLen);
 
-      vecOrigin.set(-4.35, 0.25, 0);
+      vecOrigin.set(-3.12, 0.32, 0);
       vecDir.set(1, 0.12, 0).normalize();
       orientAndScaleVectorArrow(solarInArrow2, vecOrigin, vecDir, solarLen);
 
@@ -2152,57 +2525,6 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
       vecDir.set(-0.15, -1, 0).normalize();
       orientAndScaleVectorArrow(irBackArrow2, vecOrigin, vecDir, backLen);
 
-      const ghKey = `${albedo.toFixed(2)}_${Math.round(co2Ppm)}_${sFactor.toFixed(2)}`;
-      if (ghKey !== lastGhKey) {
-        lastGhKey = ghKey;
-        const gCtx = ghCanvas.getContext('2d');
-        if (gCtx) {
-          const W = ghCanvas.width;
-          const H = ghCanvas.height;
-          gCtx.fillStyle = '#070d19';
-          gCtx.fillRect(0, 0, W, H);
-          gCtx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
-          gCtx.lineWidth = 2;
-          gCtx.strokeRect(2, 2, W - 4, H - 4);
-
-          gCtx.fillStyle = '#94a3b8';
-          gCtx.font = 'bold 12px monospace';
-          gCtx.fillText('NERACA RADIASI TERMAL PLANET & EFEK RUMAH KACA', 20, 24);
-
-          gCtx.fillStyle = '#facc15';
-          gCtx.font = 'bold 13px monospace';
-          gCtx.fillText(
-            `Fluks Terserap = ${(m.absorbedSolarFluxWm2 ?? 238).toFixed(0)} W/m² · Albedo A = ${albedo.toFixed(2)}`,
-            20,
-            56
-          );
-
-          gCtx.fillStyle = '#38bdf8';
-          gCtx.fillText(
-            `Suhu Ekuilibrium Tanpa Atmosfer: Teq = ${teqK.toFixed(1)} K (${(teqK - 273.15).toFixed(1)} °C)`,
-            20,
-            88
-          );
-
-          gCtx.fillStyle = tsC > 45 ? '#f87171' : '#34d399';
-          gCtx.font = 'bold 14px monospace';
-          gCtx.fillText(
-            `Suhu Permukaan Aktual: Ts = ${tsK.toFixed(1)} K (${tsC >= 0 ? '+' : ''}${tsC.toFixed(1)} °C) · ΔT_GH = +${deltaK.toFixed(1)} K`,
-            20,
-            122
-          );
-
-          gCtx.fillStyle = '#cbd5e1';
-          gCtx.font = '11px monospace';
-          gCtx.fillText(
-            `CO₂ = ${Math.round(co2Ppm)} ppm · Emisivitas Inframerah Atmosfer ε = ${eps.toFixed(3)}`,
-            20,
-            146
-          );
-          ghTex.needsUpdate = true;
-        }
-      }
-
       anchorsObj.c1!.text = `Surya Masuk & Pantulan Albedo A = ${albedo.toFixed(2)}`;
       anchorsObj.c2!.text = `Suhu Permukaan Ts = ${tsK.toFixed(1)} K (${tsC.toFixed(1)} °C)`;
       anchorsObj.c3!.text = `Pemanasan Rumah Kaca +${deltaK.toFixed(1)} K (CO₂ ${Math.round(co2Ppm)} ppm)`;
@@ -2210,8 +2532,10 @@ export function buildPlanetaryGreenhouseRig(): AstronomyRigHandle {
     },
     dispose: () => {
       planetSurfaceTex?.dispose();
+      planetPbrMaps?.roughnessMap?.dispose();
+      planetPbrMaps?.bumpMap?.dispose();
       cloudTex?.dispose();
-      ghTex.dispose();
+      extraDisposables.forEach((d) => d.dispose());
     },
   };
 }
@@ -2547,4 +2871,435 @@ export function buildBinaryDopplerRig(): AstronomyRigHandle {
     },
   };
 }
+
+export function buildGravitationalLensingRig(): AstronomyRigHandle {
+  const lensGroup = new THREE.Group();
+  const disposables: Array<{ dispose: () => void }> = [];
+
+  // 1. Warped Spacetime Curvature Funnel Grid (General Relativity Gravity Well)
+  const gridSegs = 40;
+  const gridGeo = new THREE.PlaneGeometry(14.0, 14.0, gridSegs, gridSegs);
+  gridGeo.rotateX(-Math.PI / 2);
+  const basePosAttr = gridGeo.getAttribute('position') as THREE.BufferAttribute;
+  const baseX = new Float32Array(basePosAttr.count);
+  const baseZ = new Float32Array(basePosAttr.count);
+  for (let i = 0; i < basePosAttr.count; i++) {
+    baseX[i] = basePosAttr.getX(i);
+    baseZ[i] = basePosAttr.getZ(i);
+  }
+  const gridMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.24,
+  });
+  const spacetimeGrid = new THREE.Mesh(gridGeo, gridMat);
+  spacetimeGrid.position.set(0, -1.95, 0);
+  spacetimeGrid.name = 'Kelengkungan Ruang-Waktu Relativitas Umum';
+  disposables.push(gridGeo, gridMat);
+  lensGroup.add(spacetimeGrid);
+
+  // 2. Massive Foreground Elliptical Lens Galaxy (centered at origin, draggable -> lensMass12Solar)
+  const galaxyCoreGeo = new THREE.SphereGeometry(0.62, 32, 32);
+  const galaxyCoreMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.45,
+    roughness: 0.25,
+  });
+  const lensGalaxyMesh = new THREE.Mesh(galaxyCoreGeo, galaxyCoreMat);
+  lensGalaxyMesh.scale.set(1.22, 0.88, 1.0);
+  lensGalaxyMesh.name = 'Galaksi Lensa Masif (Massa M × 10¹² M☉)';
+  lensGalaxyMesh.userData = {
+    draggableParam: 'lensMass12Solar',
+    min: 0.5,
+    max: 20,
+    step: 0.5,
+    label: 'Massa Galaksi Lensa (×10¹² M☉)',
+    hoverColor: 0xf59e0b,
+  };
+  disposables.push(galaxyCoreGeo, galaxyCoreMat);
+  lensGroup.add(lensGalaxyMesh);
+
+  // Volumetric elliptical golden halo + subtle dark-matter halo shell
+  const haloGeo = new THREE.SphereGeometry(1.18, 28, 28);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xfbbf24,
+    transparent: true,
+    opacity: 0.2,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const galaxyHalo = new THREE.Mesh(haloGeo, haloMat);
+  galaxyHalo.scale.set(1.3, 0.92, 1.15);
+  lensGalaxyMesh.add(galaxyHalo);
+
+  const dmHaloGeo = new THREE.TorusGeometry(1.75, 0.02, 10, 64);
+  const dmHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x818cf8,
+    transparent: true,
+    opacity: 0.35,
+  });
+  const dmHaloRing = new THREE.Mesh(dmHaloGeo, dmHaloMat);
+  dmHaloRing.rotation.x = Math.PI / 2;
+  lensGroup.add(dmHaloRing);
+  disposables.push(haloGeo, haloMat, dmHaloGeo, dmHaloMat);
+
+  // 3. Distant Background Quasar (at z = -6.2, draggable -> sourceAlignmentArcsec)
+  const quasarGeo = new THREE.SphereGeometry(0.36, 24, 24);
+  const quasarMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 2.2,
+    roughness: 0.15,
+  });
+  const quasarMesh = new THREE.Mesh(quasarGeo, quasarMat);
+  quasarMesh.position.set(0.35, 0.1, -6.2);
+  quasarMesh.name = 'Kuasar Latar Belakang (Offset Sudut β)';
+  quasarMesh.userData = {
+    draggableParam: 'sourceAlignmentArcsec',
+    min: 0,
+    max: 3.0,
+    step: 0.05,
+    label: 'Offset Sudut Sumber β (arcsec)',
+    hoverColor: 0x38bdf8,
+  };
+  disposables.push(quasarGeo, quasarMat);
+  lensGroup.add(quasarMesh);
+
+  const quasarGlowGeo = new THREE.SphereGeometry(0.68, 20, 20);
+  const quasarGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.32,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const quasarGlow = new THREE.Mesh(quasarGlowGeo, quasarGlowMat);
+  quasarMesh.add(quasarGlow);
+  disposables.push(quasarGlowGeo, quasarGlowMat);
+
+  // 4. Space Telescope Observer Marker (at z = +5.6, offset slightly left-above board)
+  const observerGroup = new THREE.Group();
+  observerGroup.position.set(-1.35, -0.45, 4.9);
+  const mirrorGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.08, 6);
+  const mirrorMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    metalness: 0.88,
+    roughness: 0.18,
+  });
+  const observerMirror = new THREE.Mesh(mirrorGeo, mirrorMat);
+  observerMirror.rotation.x = Math.PI / 2;
+  observerMirror.name = 'Teleskop Antariksa Pengamat';
+  const shieldGeo = new THREE.BoxGeometry(1.15, 0.05, 0.72);
+  const shieldMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    metalness: 0.7,
+    roughness: 0.32,
+  });
+  const sunShield = new THREE.Mesh(shieldGeo, shieldMat);
+  sunShield.position.set(0, -0.52, 0.1);
+  observerGroup.add(observerMirror, sunShield);
+  disposables.push(mirrorGeo, mirrorMat, shieldGeo, shieldMat);
+  lensGroup.add(observerGroup);
+
+  // 5. Einstein Ring & Primary/Secondary Stretched Lensed Arcs (in lens sky-plane z = 0.08)
+  const einsteinRingGeo = new THREE.TorusGeometry(1.0, 0.055, 16, 72);
+  const einsteinRingMat = new THREE.MeshBasicMaterial({
+    color: 0x7dd3fc,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const einsteinRingMesh = new THREE.Mesh(einsteinRingGeo, einsteinRingMat);
+  einsteinRingMesh.position.set(0, 0, 0.06);
+  einsteinRingMesh.name = 'Cincin Einstein (Radius θE)';
+  disposables.push(einsteinRingGeo, einsteinRingMat);
+  lensGroup.add(einsteinRingMesh);
+
+  // Primary outer stretched arc (upper/right side of source)
+  const primaryArcGeo = new THREE.TorusGeometry(1.0, 0.072, 14, 36, Math.PI * 0.56);
+  const primaryArcMat = new THREE.MeshBasicMaterial({
+    color: 0xe0f2fe,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const primaryArcMesh = new THREE.Mesh(primaryArcGeo, primaryArcMat);
+  primaryArcMesh.position.set(0, 0, 0.09);
+  primaryArcMesh.rotation.z = -Math.PI * 0.28;
+  primaryArcMesh.name = 'Busur Lensa Primer (θ₊)';
+  disposables.push(primaryArcGeo, primaryArcMat);
+  lensGroup.add(primaryArcMesh);
+
+  // Secondary inner counter-arc (opposite side)
+  const secondaryArcGeo = new THREE.TorusGeometry(1.0, 0.052, 12, 28, Math.PI * 0.34);
+  const secondaryArcMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const secondaryArcMesh = new THREE.Mesh(secondaryArcGeo, secondaryArcMat);
+  secondaryArcMesh.position.set(0, 0, 0.09);
+  secondaryArcMesh.rotation.z = Math.PI - Math.PI * 0.17;
+  secondaryArcMesh.name = 'Busur Lensa Sekunder (θ₋)';
+  disposables.push(secondaryArcGeo, secondaryArcMat);
+  lensGroup.add(secondaryArcMesh);
+
+  // 6. Four Dynamic Curved Geodesic Light-Ray Trajectories (Quasar -> Deflected around Lens -> Observer)
+  const RAY_SEGMENTS = 30;
+  const rayDirs: Array<[number, number]> = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const rayLines: THREE.Line[] = [];
+  const rayMat = new THREE.LineBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.72,
+  });
+  disposables.push(rayMat);
+  for (let r = 0; r < rayDirs.length; r++) {
+    const pos = new Float32Array((RAY_SEGMENTS + 1) * 3);
+    const rGeo = new THREE.BufferGeometry();
+    rGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const line = new THREE.Line(rGeo, rayMat);
+    disposables.push(rGeo);
+    lensGroup.add(line);
+    rayLines.push(line);
+  }
+
+  // Optical axis dashed line (Quasar -> Observer)
+  const axisGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0, -6.2),
+    new THREE.Vector3(0, 0, 5.6),
+  ]);
+  const axisMat = new THREE.LineDashedMaterial({
+    color: 0x64748b,
+    dashSize: 0.25,
+    gapSize: 0.16,
+    transparent: true,
+    opacity: 0.42,
+  });
+  const opticalAxis = new THREE.Line(axisGeo, axisMat);
+  opticalAxis.computeLineDistances();
+  disposables.push(axisGeo, axisMat);
+  lensGroup.add(opticalAxis);
+
+  // 7. Live 3D Relativistic Lensing Sky-Plane & Telemetry Board
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 512;
+  boardCanvas.height = 224;
+  const boardTex = new THREE.CanvasTexture(boardCanvas);
+  boardTex.colorSpace = THREE.SRGBColorSpace;
+  const boardGeo = new THREE.PlaneGeometry(5.6, 2.45);
+  const boardMat = new THREE.MeshBasicMaterial({
+    map: boardTex,
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+  });
+  const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+  boardMesh.position.set(1.05, -2.55, 1.65);
+  boardMesh.rotation.x = -0.34;
+  disposables.push(boardTex, boardGeo, boardMat);
+  lensGroup.add(boardMesh);
+
+  const c1Pos = new THREE.Vector3();
+  const c2Pos = new THREE.Vector3();
+  const c3Pos = new THREE.Vector3();
+  const anchorsObj: AstronomyConceptAnchors = {
+    c1: { pos: c1Pos, text: '' },
+    c2: { pos: c2Pos, text: '' },
+    c3: { pos: c3Pos, text: '' },
+  };
+  const updateResult = { anchors: anchorsObj };
+  let lastGridMass = -1;
+  let lastRayKey = '';
+  let lastBoardKey = '';
+
+  return {
+    group: lensGroup,
+    interactiveMeshes: [lensGalaxyMesh, quasarMesh],
+    update: ({ params: p, metrics: m, t }) => {
+      const mass12 = p.lensMass12Solar ?? 5.0;
+      const betaArcsec = p.sourceAlignmentArcsec ?? 0.25;
+      const thetaE = m.einsteinRadiusArcsec ?? 1.8;
+      const mag = m.lensingMagnification ?? 4.2;
+      const sep = m.lensingImageSeparationArcsec ?? 3.6;
+      const rsAu = m.lensSchwarzschildAu ?? 9.8e4;
+      const uNorm = m.normalizedImpactU ?? betaArcsec / Math.max(0.05, thetaE);
+
+      // Visual Einstein radius in scene units (clamped smoothly 0.85..2.9)
+      const rEScene = Math.max(0.85, Math.min(2.9, 0.65 + thetaE * 0.56));
+      const lensScale = Math.max(0.75, Math.min(1.55, Math.pow(mass12 / 5.0, 0.24)));
+      lensGalaxyMesh.scale.set(1.22 * lensScale, 0.88 * lensScale, lensScale);
+      dmHaloRing.scale.setScalar(rEScene * 0.95);
+      dmHaloRing.rotation.z = t * 0.14;
+
+      // Update warped spacetime funnel grid only when lens mass changes
+      if (Math.abs(mass12 - lastGridMass) > 0.01) {
+        lastGridMass = mass12;
+        const wellDepth = 0.75 + Math.pow(mass12, 0.45) * 0.72;
+        const posAttr = gridGeo.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < posAttr.count; i++) {
+          const x = baseX[i];
+          const z = baseZ[i];
+          const r = Math.sqrt(x * x + z * z);
+          const yDip = -wellDepth / Math.sqrt(r * r * 0.42 + 0.55);
+          posAttr.setY(i, yDip);
+        }
+        posAttr.needsUpdate = true;
+      }
+
+      // Position background quasar off-axis along +X proportional to sourceAlignmentArcsec
+      const quasarOffsetX = Math.min(3.4, betaArcsec * 1.15);
+      quasarMesh.position.set(quasarOffsetX, 0.12 * Math.sin(t * 1.2), -6.2);
+      const qPulse = 1.0 + Math.sin(t * 3.1) * 0.08;
+      quasarGlow.scale.setScalar(qPulse);
+
+      // Einstein Ring vs Twin Lensed Arcs morphing according to normalized impact parameter u = beta / thetaE
+      const ringPurity = Math.exp(-Math.pow(uNorm / 0.36, 2));
+      einsteinRingMesh.scale.setScalar(rEScene);
+      einsteinRingMat.opacity = 0.12 + ringPurity * 0.82;
+
+      const rootTerm = Math.sqrt(uNorm * uNorm + 4);
+      const rPlus = Math.min(3.5, 0.5 * (uNorm + rootTerm) * rEScene);
+      const rMinus = Math.max(0.45, 0.5 * (rootTerm - uNorm) * rEScene);
+
+      primaryArcMesh.scale.setScalar(rPlus);
+      primaryArcMat.opacity = Math.min(0.96, 0.35 + (1 - ringPurity) * 0.62);
+      secondaryArcMesh.scale.setScalar(rMinus);
+      secondaryArcMat.opacity = Math.max(0.12, (1 - ringPurity) * (0.78 / (1 + uNorm * 0.55)));
+
+      // Update 4 curved geodesic light rays when lens radius or source offset changes
+      const rayKey = `${rEScene.toFixed(2)}_${quasarOffsetX.toFixed(2)}`;
+      if (rayKey !== lastRayKey) {
+        lastRayKey = rayKey;
+        const zStart = -6.2;
+        const zEnd = 5.6;
+        for (let r = 0; r < rayDirs.length; r++) {
+          const [dx, dy] = rayDirs[r];
+          const posAttr = rayLines[r].geometry.getAttribute('position') as THREE.BufferAttribute;
+          const apexX = dx * rEScene + (dx === 1 ? quasarOffsetX * 0.25 : dx === -1 ? -quasarOffsetX * 0.1 : quasarOffsetX * 0.15);
+          const apexY = dy * rEScene;
+          for (let s = 0; s <= RAY_SEGMENTS; s++) {
+            const frac = s / RAY_SEGMENTS;
+            // Smooth quadratic Bezier from quasar (quasarOffsetX, 0, zStart) through deflected lens plane (apexX, apexY, 0) to observer (0, 0, zEnd)
+            const inv = 1 - frac;
+            const px = inv * inv * quasarOffsetX + 2 * inv * frac * (apexX * 1.45) + frac * frac * 0;
+            const py = 2 * inv * frac * (apexY * 1.45);
+            const pz = zStart + (zEnd - zStart) * frac;
+            posAttr.setXYZ(s, px, py, pz);
+          }
+          posAttr.needsUpdate = true;
+        }
+      }
+
+      // Redraw Live Telescope Sky-Plane Board
+      const boardKey = `${thetaE.toFixed(2)}_${uNorm.toFixed(2)}_${mag.toFixed(1)}_${mass12.toFixed(1)}`;
+      if (boardKey !== lastBoardKey) {
+        lastBoardKey = boardKey;
+        const bCtx = boardCanvas.getContext('2d');
+        if (bCtx) {
+          const W = boardCanvas.width;
+          const H = boardCanvas.height;
+          bCtx.fillStyle = '#060c1a';
+          bCtx.fillRect(0, 0, W, H);
+          bCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          bCtx.lineWidth = 2;
+          bCtx.strokeRect(2, 2, W - 4, H - 4);
+
+          bCtx.fillStyle = '#e2e8f0';
+          bCtx.font = 'bold 13px monospace';
+          bCtx.fillText('CITRA TELESKOP · LENSA GRAVITASI EINSTEIN', 16, 22);
+
+          // Left circular sky-plane preview
+          const cx = 108;
+          const cy = 124;
+          bCtx.fillStyle = '#020617';
+          bCtx.beginPath();
+          bCtx.arc(cx, cy, 78, 0, Math.PI * 2);
+          bCtx.fill();
+          bCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          bCtx.lineWidth = 1.5;
+          bCtx.stroke();
+
+          // Central golden lens galaxy
+          const gGrad = bCtx.createRadialGradient(cx, cy, 2, cx, cy, 24);
+          gGrad.addColorStop(0, '#fef08a');
+          gGrad.addColorStop(0.5, 'rgba(245, 158, 11, 0.55)');
+          gGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          bCtx.fillStyle = gGrad;
+          bCtx.beginPath();
+          bCtx.arc(cx, cy, 24, 0, Math.PI * 2);
+          bCtx.fill();
+
+          const pxScale = Math.min(48, 16 + thetaE * 11);
+          if (uNorm < 0.16) {
+            // Full Einstein Ring
+            bCtx.strokeStyle = '#7dd3fc';
+            bCtx.lineWidth = 4.5;
+            bCtx.beginPath();
+            bCtx.arc(cx, cy, pxScale, 0, Math.PI * 2);
+            bCtx.stroke();
+          } else {
+            const rpPx = Math.min(70, 0.5 * (uNorm + rootTerm) * pxScale);
+            const rmPx = Math.max(12, 0.5 * (rootTerm - uNorm) * pxScale);
+            bCtx.strokeStyle = '#e0f2fe';
+            bCtx.lineWidth = 4.2;
+            bCtx.beginPath();
+            bCtx.arc(cx, cy, rpPx, -0.75, 0.75);
+            bCtx.stroke();
+
+            bCtx.strokeStyle = '#38bdf8';
+            bCtx.lineWidth = 3.0;
+            bCtx.beginPath();
+            bCtx.arc(cx, cy, rmPx, Math.PI - 0.48, Math.PI + 0.48);
+            bCtx.stroke();
+          }
+
+          // Right quantitative readouts
+          bCtx.fillStyle = '#38bdf8';
+          bCtx.font = 'bold 14px monospace';
+          bCtx.fillText(`Radius Einstein θE : ${thetaE.toFixed(2)}"`, 212, 62);
+          bCtx.fillStyle = '#facc15';
+          bCtx.fillText(`Magnifikasi Total μ : ${mag.toFixed(2)}×`, 212, 94);
+          bCtx.fillStyle = '#a5f3fc';
+          bCtx.fillText(`Separasi Citra Δθ  : ${sep.toFixed(2)}"`, 212, 126);
+          bCtx.fillStyle = '#cbd5e1';
+          bCtx.font = '12px monospace';
+          bCtx.fillText(`Rasio u = β/θE     : ${uNorm.toFixed(2)}`, 212, 158);
+          bCtx.fillText(`Radius Rs Lensa    : ${(rsAu / 1e4).toFixed(2)}×10⁴ AU`, 212, 182);
+          bCtx.fillStyle = uNorm < 0.2 ? '#4ade80' : '#fbbf24';
+          bCtx.font = 'bold 12px monospace';
+          bCtx.fillText(
+            uNorm < 0.2 ? 'STATUS: CINCIN EINSTEIN SEMPURNA' : 'STATUS: BUSUR KEMBAR RELATIVISTIK',
+            212,
+            206
+          );
+          boardTex.needsUpdate = true;
+        }
+      }
+
+      c1Pos.set(0, rEScene + 0.45, 0.08);
+      c2Pos.set(-1.35, 0.95, 0);
+      c3Pos.set(quasarOffsetX, 0.95, -6.2);
+      anchorsObj.c1!.text = `Cincin Einstein θE = ${thetaE.toFixed(2)}" · μ = ${mag.toFixed(1)}×`;
+      anchorsObj.c2!.text = `Galaksi Lensa M = ${mass12.toFixed(1)}×10¹² M☉`;
+      anchorsObj.c3!.text = `Kuasar Latar (β = ${betaArcsec.toFixed(2)}")`;
+      return updateResult;
+    },
+    dispose: () => {
+      disposables.forEach((d) => d.dispose());
+    },
+  };
+}
+
 

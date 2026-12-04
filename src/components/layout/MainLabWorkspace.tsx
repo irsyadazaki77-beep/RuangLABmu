@@ -1,6 +1,8 @@
 import React, { Suspense, useState, useMemo, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { Loader2, Video } from 'lucide-react';
 import { AcademicLevel } from '../../utils/scienceEngine';
+import { STAGE_VIEW_VARIANTS } from '../../styles/motionPresets';
 import { LabLobbyHub } from '../LabLobbyHub';
 import { getExperimentById } from '../../registry/experimentRegistry';
 import { MysteryChallengeModal } from '../exam/MysteryChallengeModal';
@@ -14,6 +16,7 @@ import { LabControlDock } from '../ui/LabControlDock';
 import { TeacherControlBar } from './TeacherControlBar';
 import { useWorkspaceMissions } from '../../hooks/useWorkspaceMissions';
 import { labSound } from '../../utils/soundEngine';
+import { filterRecordsForModule } from '../../utils/spatialHudHelpers';
 import { StudentFreezeOverlay } from './workspace/StudentFreezeOverlay';
 import { Stage34PipViewport } from './workspace/Stage34PipViewport';
 
@@ -176,6 +179,7 @@ export const MainLabWorkspace: React.FC = () => {
     notes,
     students,
     notifications,
+    latestLksEvaluation,
     capturedSnapshots,
     completedChallengeIds,
     currentModuleHypothesis,
@@ -252,6 +256,11 @@ export const MainLabWorkspace: React.FC = () => {
     [studentTelemetryMap]
   );
 
+  const activeModuleRecords = useMemo(
+    () => filterRecordsForModule(records, activeScienceDomain, currentExperimentModule.id),
+    [records, activeScienceDomain, currentExperimentModule.id]
+  );
+
   const hasLowR2Alert = recordsRegression.isLowR2Alert;
 
   return (
@@ -321,7 +330,13 @@ export const MainLabWorkspace: React.FC = () => {
 
         {/* VIEW 1: Teacher Dashboard */}
         {!activeSandboxMode && userRole === 'pengajar' && teacherViewMode === 'dashboard' && !isLobbyMode && (
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
+          <motion.div
+            key="view-teacher-dashboard"
+            variants={STAGE_VIEW_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            className="flex-1 min-h-0 overflow-y-auto px-4 py-4"
+          >
             <TeacherDashboardView
               students={students}
               records={records}
@@ -369,12 +384,18 @@ export const MainLabWorkspace: React.FC = () => {
                 });
               }}
             />
-          </div>
+          </motion.div>
         )}
 
         {/* VIEW 2: Experiment Lobby Hub */}
         {!activeSandboxMode && isLobbyMode && (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <motion.div
+            key="view-lobby-hub"
+            variants={STAGE_VIEW_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            className="flex-1 min-h-0 overflow-y-auto"
+          >
             <LabLobbyHub
               activeTier={activeTierLabel}
               studentName={currentProfile.name}
@@ -400,12 +421,18 @@ export const MainLabWorkspace: React.FC = () => {
               onToggleTeacherFreeze={toggleTeacherFreeze}
               onOpenMysteryExam={() => setIsMysteryModalOpen(true)}
             />
-          </div>
+          </motion.div>
         )}
 
         {/* VIEW 3: Student Workflow Stage 1 (K3 & Pre-Lab Briefing) */}
         {!activeSandboxMode && userRole === 'siswa' && !isLobbyMode && workflowStep === 1 && (
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
+          <motion.div
+            key={`view-stage-1-${currentExperimentModule.id}`}
+            variants={STAGE_VIEW_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            className="flex-1 min-h-0 overflow-y-auto px-4 py-4"
+          >
             <PreLabBriefingView
               experiment={currentExperimentModule}
               activeTier={activeTierLabel}
@@ -415,9 +442,9 @@ export const MainLabWorkspace: React.FC = () => {
               onBackToLobby={() => setIsLobbyMode(true)}
               hypothesisNote={currentModuleHypothesis}
               onChangeHypothesisNote={handleUpdateCurrentHypothesis}
-              records={records}
+              records={activeModuleRecords}
             />
-          </div>
+          </motion.div>
         )}
 
         {/* VIEW 4, 5 & 6: Stages 2 (3D Cockpit), 3 (Analytics), 4 (Collab Report) */}
@@ -479,12 +506,16 @@ export const MainLabWorkspace: React.FC = () => {
 
                 {/* Stage 3: Analytics, Regression & LKS */}
                 {effectiveStep === 3 && (
-                  <div
-                    className={`flex-1 overflow-y-auto px-4 py-6 ${
+                  <motion.div
+                    key={`view-stage-3-${currentExperimentModule.id}`}
+                    variants={STAGE_VIEW_VARIANTS}
+                    initial="hidden"
+                    animate="visible"
+                    className={`flex-1 overflow-y-auto px-4 pt-6 pb-16 ${
                       pip3DMode === 'split' ? 'lg:w-[55%]' : 'max-w-[1380px] w-full mx-auto'
                     }`}
                   >
-                    {records.length < 3 && (
+                    {activeModuleRecords.length < 3 && (
                       <div
                         data-testid="stage3-data-readiness-banner"
                         className="mb-4 rounded-xl border border-[var(--comfort-warning-border)] bg-[var(--comfort-warning-soft)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--comfort-text)]"
@@ -492,9 +523,9 @@ export const MainLabWorkspace: React.FC = () => {
                         <span>
                           <strong className="text-[var(--comfort-warning)]">Tip Analisis:</strong> Saat ini baru{' '}
                           <span className="font-mono font-bold tabular-nums">
-                            {records.length}/3
+                            {activeModuleRecords.length}/3
                           </span>{' '}
-                          titik data pengamatan tercatat. Tambahkan minimal 3 variasi data agar
+                          titik data pengamatan modul ini tercatat. Tambahkan minimal 3 variasi data agar
                           grafik regresi OLS &amp; uji LKS lebih akurat.
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -561,13 +592,17 @@ export const MainLabWorkspace: React.FC = () => {
                         })
                       }
                     />
-                  </div>
+                  </motion.div>
                 )}
 
                 {/* Stage 4: Collaboration, Report & Group Tasks */}
                 {effectiveStep === 4 && (
-                  <div
-                    className={`flex-1 overflow-y-auto px-4 py-6 ${
+                  <motion.div
+                    key={`view-stage-4-${currentExperimentModule.id}`}
+                    variants={STAGE_VIEW_VARIANTS}
+                    initial="hidden"
+                    animate="visible"
+                    className={`flex-1 overflow-y-auto px-4 pt-6 pb-16 ${
                       pip3DMode === 'split' ? 'lg:w-[55%]' : 'max-w-[1380px] w-full mx-auto'
                     }`}
                   >
@@ -591,6 +626,7 @@ export const MainLabWorkspace: React.FC = () => {
                       onReplayRecord={onReplayRecord}
                       students={students}
                       moduleId={currentExperimentModule.id}
+                      worksheetEvaluation={latestLksEvaluation}
                       onCSVExported={(count) =>
                         pushNotification({
                           id: `notif-csv-${Date.now()}`,
@@ -606,13 +642,13 @@ export const MainLabWorkspace: React.FC = () => {
                         })
                       }
                     />
-                  </div>
+                  </motion.div>
                 )}
 
                 {/* Mobile Bottom Navigation Bar */}
                 {effectiveStep === 2 && (
                   <BottomNavigationBar
-                    recordsCount={records.length}
+                    recordsCount={activeModuleRecords.length}
                     hasLowR2Alert={hasLowR2Alert}
                   />
                 )}
@@ -625,7 +661,7 @@ export const MainLabWorkspace: React.FC = () => {
         notificationsCount={notifications.length}
         hasLowR2Alert={hasLowR2Alert}
         snapshotCount={capturedSnapshots.length}
-        recordsCount={records.length}
+        recordsCount={activeModuleRecords.length}
       />
 
       <Suspense fallback={null}>

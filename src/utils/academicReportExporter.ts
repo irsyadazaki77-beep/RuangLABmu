@@ -4,6 +4,53 @@ import {
   EducationTier,
 } from '../registry/experimentRegistry';
 import type { Lab3DSnapshot } from '../components/ui/ScientificEnhancementSuite';
+import {
+  downloadLabReportPdf,
+  type PdfReportOptions,
+  type ComputedReportSummary,
+} from './pdfReportEngine';
+import { formatLatexToReadableMath } from './mathTextFormatter';
+
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+  '`': '&#96;',
+};
+
+/**
+ * Escapes untrusted strings before interpolating into HTML text nodes or quoted attributes.
+ */
+export function escapeHtml(value: unknown): string {
+  const str = String(value ?? '');
+  return str
+    .replace(/&(?=[#a-zA-Z0-9])/g, '&amp;')
+    .replace(/[<>"'`]/g, (ch) => HTML_ESCAPE_MAP[ch] || ch);
+}
+
+const SAFE_RASTER_DATA_IMAGE_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+const SAFE_BLOB_URL_RE = /^blob:(?:https?:\/\/[^\s"'<>]+|null\/[^\s"'<>]+)$/i;
+const SAFE_RELATIVE_ASSET_RE = /^\/[A-Za-z0-9._\-/]+$/;
+
+/**
+ * Validates image URLs before embedding into `<img src="...">` in generated HTML reports.
+ * Blocks `javascript:`, `data:text/html`, `data:image/svg+xml`, and attribute breakout payloads.
+ */
+export function sanitizeReportImageUrl(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (
+    SAFE_RASTER_DATA_IMAGE_RE.test(trimmed) ||
+    SAFE_BLOB_URL_RE.test(trimmed) ||
+    SAFE_RELATIVE_ASSET_RE.test(trimmed)
+  ) {
+    return escapeHtml(trimmed);
+  }
+  return null;
+}
 
 export interface AcademicReportData {
   experimentTitle: string;
@@ -86,6 +133,17 @@ export interface AcademicReportData {
     precisionGrade: string;
     recommendedSignificantFigures: number;
   };
+  analysisPoints?: Array<{
+    label: string;
+    x: number;
+    y1: number;
+    y2?: number;
+  }>;
+  axisLabels?: {
+    x: string;
+    y1: string;
+    y2?: string;
+  };
 }
 
 export function generateAcademicReportHTML(data: AcademicReportData): string {
@@ -130,6 +188,15 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
   const apparatus = module?.apparatusList || ['Alat ukur terkalibrasi', 'Bahan uji terstandarisasi'];
   const safety = module?.safetyNotes || ['Gunakan alat pelindung diri sesuai SOP K3 laboratorium.'];
 
+  const safeTitle = escapeHtml(experimentTitle);
+  const safeStudentName = escapeHtml(studentName);
+  const safeGroupId = escapeHtml(groupId);
+  const safeTier = escapeHtml(tier);
+  const safeDateStr = escapeHtml(dateStr);
+  const safeTimeStr = escapeHtml(timeStr);
+  const safeDomain = escapeHtml(domain);
+  const safeChartImageUrl = sanitizeReportImageUrl(chartImageDataUrl);
+
   const tableRowsHtml =
     records.length > 0
       ? records
@@ -137,14 +204,14 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
             (r, i) => `
         <tr>
           <td style="border: 1px solid #cbd5e1; padding: 6px 10px; text-align: center; font-family: monospace;">${i + 1}</td>
-          <td style="border: 1px solid #cbd5e1; padding: 6px 10px; font-family: monospace;">${r.timestamp}</td>
-          <td style="border: 1px solid #cbd5e1; padding: 6px 10px;">${r.parametersSummary}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 6px 10px; font-family: monospace;">${escapeHtml(r.timestamp)}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 6px 10px;">${escapeHtml(r.parametersSummary)}</td>
           <td style="border: 1px solid #cbd5e1; padding: 6px 10px; font-family: monospace;">
             ${Object.entries(r.keyMetrics)
-              .map(([k, v]) => `<strong>${k}:</strong> ${v}`)
+              .map(([k, v]) => `<strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}`)
               .join(' | ')}
           </td>
-          <td style="border: 1px solid #cbd5e1; padding: 6px 10px; font-style: italic; color: #475569;">${r.notes || '-'}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 6px 10px; font-style: italic; color: #475569;">${escapeHtml(r.notes || '-')}</td>
         </tr>
       `
           )
@@ -155,7 +222,7 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Laporan Resmi Praktikum - ${experimentTitle}</title>
+  <title>Laporan Resmi Praktikum - ${safeTitle}</title>
   <style>
     @page { size: A4; margin: 18mm; }
     html {
@@ -293,9 +360,9 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
     <span style="font-family: sans-serif; font-size: 12px; color: #0369a1; font-weight: bold;">
       Pratinjau Cetak Laporan Resmi Praktikum RuangLABmu (Standar Akademik A4)
     </span>
-    <button onclick="window.print()" style="background: #0284c7; color: white; border: none; padding: 6px 16px; border-radius: 4px; font-weight: bold; cursor: pointer;">
-      Cetak / Simpan PDF
-    </button>
+    <span style="background: #0284c7; color: white; border: none; padding: 6px 16px; border-radius: 4px; font-weight: bold; font-family: sans-serif; font-size: 12px;">
+      Gunakan Tombol Cetak / Ctrl+P
+    </span>
   </div>
 
   <div class="header-box">
@@ -307,28 +374,28 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
   <table class="meta-table">
     <tr>
       <td style="width: 18%; font-weight: bold;">Mata Praktikum</td>
-      <td style="width: 32%;">: ${domain} (Jenjang ${tier})</td>
+      <td style="width: 32%;">: ${safeDomain} (Jenjang ${safeTier})</td>
       <td style="width: 18%; font-weight: bold;">Nama Praktikan</td>
-      <td style="width: 32%;">: ${studentName}</td>
+      <td style="width: 32%;">: ${safeStudentName}</td>
     </tr>
     <tr>
       <td style="font-weight: bold;">Judul Modul</td>
-      <td>: <strong>${experimentTitle}</strong></td>
+      <td>: <strong>${safeTitle}</strong></td>
       <td style="font-weight: bold;">Kelompok Kerja</td>
-      <td>: ${groupId}</td>
+      <td>: ${safeGroupId}</td>
     </tr>
     <tr>
       <td style="font-weight: bold;">Tanggal Pengujian</td>
-      <td>: ${dateStr} (${timeStr} WIB)</td>
+      <td>: ${safeDateStr} (${safeTimeStr} WIB)</td>
       <td style="font-weight: bold;">Status Penilaian</td>
-      <td>: ${worksheetScore ? `LKS Dinilai (${worksheetScore.score}/100 · ${worksheetScore.correctCount}/${worksheetScore.totalCount} Benar)` : 'Terverifikasi Sistem'}</td>
+      <td>: ${worksheetScore ? `LKS Dinilai (${Number(worksheetScore.score)}/100 · ${Number(worksheetScore.correctCount)}/${Number(worksheetScore.totalCount)} Benar)` : 'Terverifikasi Sistem'}</td>
     </tr>
     ${
       simLabLicense
         ? `
     <tr>
       <td style="font-weight: bold;">SIM Lab Digital (K3)</td>
-      <td colspan="3">: <strong style="font-family: monospace; color: #047857;">${simLabLicense.licenseCode}</strong> · Status: <strong>${simLabLicense.status}</strong> (Kuis K3: ${simLabLicense.quizScore}%${simLabLicense.issuedDateStr ? ` · Diterbitkan ${simLabLicense.issuedDateStr}` : ''})</td>
+      <td colspan="3">: <strong style="font-family: monospace; color: #047857;">${escapeHtml(simLabLicense.licenseCode)}</strong> · Status: <strong>${escapeHtml(simLabLicense.status)}</strong> (Kuis K3: ${Number(simLabLicense.quizScore)}%${simLabLicense.issuedDateStr ? ` · Diterbitkan ${escapeHtml(simLabLicense.issuedDateStr)}` : ''})</td>
     </tr>
     `
         : ''
@@ -337,17 +404,17 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
 
   <div class="section-title">I. Tujuan Praktikum</div>
   <ol style="margin-top: 4px; padding-left: 22px;">
-    ${objectives.map((o) => `<li style="margin-bottom: 3px;">${o}</li>`).join('')}
+    ${objectives.map((o) => `<li style="margin-bottom: 3px;">${escapeHtml(o)}</li>`).join('')}
   </ol>
 
   <div class="section-title">II. Dasar Teori & Persamaan Matematis</div>
-  <p class="report-prose">${theory}</p>
+  <p class="report-prose">${escapeHtml(theory)}</p>
   ${
     equations.length > 0
       ? `
     <div class="math-box">
       <strong>Persamaan Kunci:</strong><br/>
-      ${equations.map((eq) => `• ${eq}`).join('<br/>')}
+      ${equations.map((eq) => `• ${escapeHtml(formatLatexToReadableMath(eq))}`).join('<br/>')}
     </div>
   `
       : ''
@@ -365,9 +432,9 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
       ? `
   <div class="section-title">II-B. Perumusan Hipotesis & Identifikasi Variabel</div>
   <div class="report-summary-box" style="background: #fffbeb; border: 1px solid #fde68a;">
-    <div><strong>Variabel Bebas (X):</strong> ${hypothesisSummary?.independentVar || '-'}</div>
-    <div><strong>Variabel Terikat (Y):</strong> ${hypothesisSummary?.dependentVar || '-'}</div>
-    <div><strong>Hipotesis Awal:</strong> <em>${hypothesisSummary?.hypothesisText || '-'}</em></div>
+    <div><strong>Variabel Bebas (X):</strong> ${escapeHtml(hypothesisSummary?.independentVar || '-')}</div>
+    <div><strong>Variabel Terikat (Y):</strong> ${escapeHtml(hypothesisSummary?.dependentVar || '-')}</div>
+    <div><strong>Hipotesis Awal:</strong> <em>${escapeHtml(hypothesisSummary?.hypothesisText || '-')}</em></div>
     ${
       poeEvaluationSummary &&
       (poeEvaluationSummary.predictedTrend ||
@@ -375,11 +442,11 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
         ? `
     <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed #f59e0b;">
       <strong>Prediksi Kuantitatif (Predict–Observe–Explain / POE):</strong>
-      ${poeEvaluationSummary.predictedTrend ? `<span>Tren: <strong>${poeEvaluationSummary.predictedTrend}</strong></span>` : ''}
+      ${poeEvaluationSummary.predictedTrend ? `<span>Tren: <strong>${escapeHtml(poeEvaluationSummary.predictedTrend)}</strong></span>` : ''}
       ${
         poeEvaluationSummary.predictedX !== undefined &&
         poeEvaluationSummary.predictedY !== undefined
-          ? ` · Koordinat Prediksi: <span style="font-family: monospace;">(X = ${poeEvaluationSummary.predictedX}, Y_pred = ${poeEvaluationSummary.predictedY})</span>`
+          ? ` · Koordinat Prediksi: <span style="font-family: monospace;">(X = ${escapeHtml(poeEvaluationSummary.predictedX)}, Y_pred = ${escapeHtml(poeEvaluationSummary.predictedY)})</span>`
           : ''
       }
       ${
@@ -397,7 +464,7 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
     }
     ${
       hypothesisSummary?.reflectionText
-        ? `<div style="margin-top: 4px;"><strong>Refleksi & Evaluasi Hipotesis:</strong> ${hypothesisSummary.reflectionText}</div>`
+        ? `<div style="margin-top: 4px;"><strong>Refleksi & Evaluasi Hipotesis:</strong> ${escapeHtml(hypothesisSummary.reflectionText)}</div>`
         : ''
     }
   </div>
@@ -410,19 +477,19 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
     <div style="flex: 1;">
       <strong>Daftar Alat & Bahan:</strong>
       <ul style="margin-top: 4px; padding-left: 18px;">
-        ${apparatus.map((a) => `<li style="margin-bottom: 2px;">${a}</li>`).join('')}
+        ${apparatus.map((a) => `<li style="margin-bottom: 2px;">${escapeHtml(a)}</li>`).join('')}
       </ul>
     </div>
     <div style="flex: 1;">
       <strong>Petunjuk Keselamatan Kerja (K3):</strong>
       <ul style="margin-top: 4px; padding-left: 18px;">
-        ${safety.map((s) => `<li style="margin-bottom: 2px; color: #b45309;">${s}</li>`).join('')}
+        ${safety.map((s) => `<li style="margin-bottom: 2px; color: #b45309;">${escapeHtml(s)}</li>`).join('')}
       </ul>
     </div>
   </div>
   ${
     calibrationNotes
-      ? `<div class="report-summary-box" style="color: #334155; background: #f8fafc; border: 1px solid #e2e8f0;"><strong>Status Kalibrasi & Ketidakpastian Alat Ukur:</strong> ${calibrationNotes}</div>`
+      ? `<div class="report-summary-box" style="color: #334155; background: #f8fafc; border: 1px solid #e2e8f0;"><strong>Status Kalibrasi & Ketidakpastian Alat Ukur:</strong> ${escapeHtml(calibrationNotes)}</div>`
       : ''
   }
 
@@ -448,10 +515,10 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
   ${
     trialComparisonSummary && trialComparisonSummary.keyDifferences.length > 0
       ? `
-  <div class="section-title">IV-B. Perbandingan Eksperimen Berdampingan (${trialComparisonSummary.runALabel} vs ${trialComparisonSummary.runBLabel})</div>
+  <div class="section-title">IV-B. Perbandingan Eksperimen Berdampingan (${escapeHtml(trialComparisonSummary.runALabel)} vs ${escapeHtml(trialComparisonSummary.runBLabel)})</div>
   <div class="report-summary-box" style="background: #f0f9ff; border: 1px solid #bae6fd;">
     <ul>
-      ${trialComparisonSummary.keyDifferences.map((d) => `<li>${d}</li>`).join('')}
+      ${trialComparisonSummary.keyDifferences.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}
     </ul>
   </div>
   `
@@ -461,17 +528,17 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
   ${
     uncertaintySummary && uncertaintySummary.n > 0
       ? `
-  <div class="section-title">IV-C. Analisis Ketidakpastian &amp; Ralat Pengukuran (${uncertaintySummary.metricLabel})</div>
+  <div class="section-title">IV-C. Analisis Ketidakpastian &amp; Ralat Pengukuran (${escapeHtml(uncertaintySummary.metricLabel)})</div>
   <div class="report-summary-box" style="background: #eef2ff; border: 1px solid #c7d2fe;">
-    <div><strong>Pelaporan Hasil Pengukuran Baku (x̄ ± Δx):</strong> <span style="font-family: monospace; font-size: 10.5pt;">${uncertaintySummary.mean.toFixed(3)} ± ${uncertaintySummary.combinedUncertainty.toFixed(3)}</span> (${uncertaintySummary.n} sampel)</div>
+    <div><strong>Pelaporan Hasil Pengukuran Baku (x̄ ± Δx):</strong> <span style="font-family: monospace; font-size: 10.5pt;">${uncertaintySummary.mean.toFixed(3)} ± ${uncertaintySummary.combinedUncertainty.toFixed(3)}</span> (${Number(uncertaintySummary.n)} sampel)</div>
     <div>
       <strong>Ralat Tipe A (Acak):</strong> Deviasi Standar s = <span style="font-family: monospace;">${uncertaintySummary.sampleStdDev.toFixed(4)}</span>, Standard Error sₓ̄ = <span style="font-family: monospace;">${uncertaintySummary.standardErrorMean.toFixed(4)}</span>
       · <strong>Ralat Tipe B (Alat ½ NST):</strong> <span style="font-family: monospace;">${uncertaintySummary.instrumentUncertainty.toFixed(4)}</span>
     </div>
     <div>
       <strong>Ketidakpastian Relatif:</strong> <span style="font-family: monospace;">±${uncertaintySummary.relativeUncertaintyPct.toFixed(2)}%</span>
-      · <strong>Klasifikasi Presisi:</strong> <strong>${uncertaintySummary.precisionGrade}</strong>
-      · <strong>Angka Penting Disarankan:</strong> ${uncertaintySummary.recommendedSignificantFigures} angka penting
+      · <strong>Klasifikasi Presisi:</strong> <strong>${escapeHtml(uncertaintySummary.precisionGrade)}</strong>
+      · <strong>Angka Penting Disarankan:</strong> ${Number(uncertaintySummary.recommendedSignificantFigures)} angka penting
       ${
         uncertaintySummary.percentErrorVsTheory != null
           ? `· <strong>% Galat vs Teori:</strong> <span style="font-family: monospace;">${uncertaintySummary.percentErrorVsTheory.toFixed(2)}%</span>`
@@ -488,17 +555,17 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
     regressionSummary
       ? `
     <div class="report-summary-box" style="background: #f8fafc; border: 1px solid #cbd5e1;">
-      <div><strong>Model Fitting Kurva:</strong> ${regressionSummary.modelLabel || 'Regresi Linier OLS'}</div>
-      <div><strong>Persamaan Kurva:</strong> <span style="font-family: monospace;">${regressionSummary.equationString || `y = ${regressionSummary.slope.toFixed(4)}x + ${regressionSummary.intercept.toFixed(4)}`}</span></div>
+      <div><strong>Model Fitting Kurva:</strong> ${escapeHtml(regressionSummary.modelLabel || 'Regresi Linier OLS')}</div>
+      <div><strong>Persamaan Kurva:</strong> <span style="font-family: monospace;">${escapeHtml(regressionSummary.equationString || `y = ${regressionSummary.slope.toFixed(4)}x + ${regressionSummary.intercept.toFixed(4)}`)}</span></div>
       <div><strong>Koefisien Determinasi (R²):</strong> <span style="font-family: monospace;">${regressionSummary.rSquared.toFixed(4)}</span> (${(regressionSummary.rSquared * 100).toFixed(2)}% kesesuaian model)</div>
       ${
         regressionSummary.expectedSlopeMeaning
-          ? `<div><strong>Interpretasi Fisik Parameter Kurva:</strong> ${regressionSummary.expectedSlopeMeaning}</div>`
+          ? `<div><strong>Interpretasi Fisik Parameter Kurva:</strong> ${escapeHtml(regressionSummary.expectedSlopeMeaning)}</div>`
           : ''
       }
       ${
         outlierSummary
-          ? `<div style="color: #475569;"><strong>Analisis Residual Outlier:</strong> Terdeteksi ${outlierSummary.outlierCount} titik pencilan (R² mentah = ${outlierSummary.rSquaredRaw.toFixed(4)} → R² bersih = ${outlierSummary.rSquaredClean.toFixed(4)}).</div>`
+          ? `<div style="color: #475569;"><strong>Analisis Residual Outlier:</strong> Terdeteksi ${Number(outlierSummary.outlierCount)} titik pencilan (R² mentah = ${outlierSummary.rSquaredRaw.toFixed(4)} → R² bersih = ${outlierSummary.rSquaredClean.toFixed(4)}).</div>`
           : ''
       }
     </div>
@@ -507,10 +574,10 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
   }
 
   ${
-    chartImageDataUrl
+    safeChartImageUrl
       ? `
     <div style="margin-top: 12px; text-align: center; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #0f172a;">
-      <img src="${chartImageDataUrl}" alt="Grafik Regresi & Sebaran Data Praktikum" style="max-width: 100%; height: auto; max-height: 240px; border-radius: 4px;" />
+      <img src="${safeChartImageUrl}" alt="Grafik Regresi &amp; Sebaran Data Praktikum" style="max-width: 100%; height: auto; max-height: 240px; border-radius: 4px;" />
       <div style="font-family: sans-serif; font-size: 9pt; color: #cbd5e1; margin-top: 6px;">
         Gambar 1. Visualisasi kurva fitting dan pita deviasi standar dari rekaman eksperimen RuangLABmu.
       </div>
@@ -524,10 +591,13 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
       ? `
   <div class="section-title">V-B. Evaluasi Diagnostik Lembar Kerja Siswa (LKS)</div>
   <div class="report-summary-box" style="background: #f8fafc; border: 1px solid #cbd5e1;">
-    <div><strong>Skor Evaluasi LKS:</strong> ${worksheetScore.score}/100 (${worksheetScore.correctCount} dari ${worksheetScore.totalCount} soal tepat)</div>
+    <div><strong>Skor Evaluasi LKS:</strong> ${Number(worksheetScore.score)}/100 (${Number(worksheetScore.correctCount)} dari ${Number(worksheetScore.totalCount)} soal tepat)</div>
     <ul>
       ${worksheetScore.diagnosticItems
-        .map((item) => `<li><strong>${item.title} [${item.badge}]:</strong> ${item.feedback}</li>`)
+        .map(
+          (item) =>
+            `<li><strong>${escapeHtml(item.title)} [${escapeHtml(item.badge)}]:</strong> ${escapeHtml(item.feedback)}</li>`
+        )
         .join('')}
     </ul>
   </div>
@@ -542,17 +612,22 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
   <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 8px 0;">
     ${snapshots3D
       .slice(0, 4)
-      .map(
-        (snap, idx) => `
+      .map((snap, idx) => {
+        const safeSnapUrl = sanitizeReportImageUrl(snap.dataUrl);
+        return `
       <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f8fafc;">
-        <img src="${snap.dataUrl}" alt="${snap.moduleTitle}" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px; background: #0f172a;" />
+        ${
+          safeSnapUrl
+            ? `<img src="${safeSnapUrl}" alt="${escapeHtml(snap.moduleTitle)}" style="width: 100%; height: 130px; object-fit: cover; border-radius: 4px; background: #0f172a;" />`
+            : `<div style="width: 100%; height: 130px; border-radius: 4px; background: #0f172a; color: #94a3b8; display: flex; align-items: center; justify-content: center; font-size: 9pt;">Pratinjau Gambar Tidak Tersedia</div>`
+        }
         <div style="font-family: sans-serif; font-size: 8.5pt; line-height: 1.5; margin-top: 4px;">
-          <strong>Foto 3D #${idx + 1} (${snap.timestamp}) — ${snap.moduleTitle}</strong><br/>
-          <span style="font-family: monospace; color: #0369a1;">${snap.primaryMetric}</span> · <span style="font-family: monospace; color: #475569;">${snap.parametersSummary}</span>
+          <strong>Foto 3D #${idx + 1} (${escapeHtml(snap.timestamp)}) — ${escapeHtml(snap.moduleTitle)}</strong><br/>
+          <span style="font-family: monospace; color: #0369a1;">${escapeHtml(snap.primaryMetric)}</span> · <span style="font-family: monospace; color: #475569;">${escapeHtml(snap.parametersSummary)}</span>
         </div>
       </div>
-    `
-      )
+    `;
+      })
       .join('')}
   </div>
   `
@@ -569,14 +644,14 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
     ${
       module.commonMisconceptions && module.commonMisconceptions.length > 0
         ? `<div><strong>Klinik Miskonsepsi yang Harus Dihindari:</strong><ul>${module.commonMisconceptions
-            .map((m) => `<li>${m}</li>`)
+            .map((m) => `<li>${escapeHtml(m)}</li>`)
             .join('')}</ul></div>`
         : ''
     }
     ${
       module.realWorldApplications && module.realWorldApplications.length > 0
         ? `<div><strong>Aplikasi Riset &amp; Teknologi Nyata:</strong><ul>${module.realWorldApplications
-            .map((a) => `<li>${a}</li>`)
+            .map((a) => `<li>${escapeHtml(a)}</li>`)
             .join('')}</ul></div>`
         : ''
     }
@@ -587,18 +662,18 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
 
   <div class="section-title">VI. Pembahasan Hasil & Analisis Ralat</div>
   <p class="report-prose">
-    ${
+    ${escapeHtml(
       discussionNotes ||
-      `Berdasarkan data ${records.length} variasi percobaan yang telah dilaksanakan, seluruh instrumen beroperasi dalam batas toleransi standar dengan propagasi ketidakpastian yang tercatat. Respon sistem menunjukkan kepatuhan terhadap hukum dasar sains yang diuji.`
-    }
+        `Berdasarkan data ${records.length} variasi percobaan yang telah dilaksanakan, seluruh instrumen beroperasi dalam batas toleransi standar dengan propagasi ketidakpastian yang tercatat. Respon sistem menunjukkan kepatuhan terhadap hukum dasar sains yang diuji.`
+    )}
   </p>
 
   <div class="section-title">VII. Kesimpulan</div>
   <p class="report-prose">
-    ${
+    ${escapeHtml(
       conclusionNotes ||
-      `Praktikum ${experimentTitle} pada jenjang ${tier} telah terlaksana dengan baik. Hubungan antara variabel bebas dan variabel terikat terbukti secara empiris dan mendukung model matematika yang telah dipelajari.`
-    }
+        `Praktikum ${experimentTitle} pada jenjang ${tier} telah terlaksana dengan baik. Hubungan antara variabel bebas dan variabel terikat terbukti secara empiris dan mendukung model matematika yang telah dipelajari.`
+    )}
   </p>
 
   <table class="sign-table">
@@ -606,7 +681,7 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
       <td>
         Praktikan / Mahasiswa,<br/>
         <div class="sign-line"></div><br/>
-        ( <strong>${studentName}</strong> )<br/>
+        ( <strong>${safeStudentName}</strong> )<br/>
         NIM/NIS: Terdaftar Sesi
       </td>
       <td>
@@ -623,13 +698,7 @@ export function generateAcademicReportHTML(data: AcademicReportData): string {
 }
 
 export function openPrintableAcademicReport(data: AcademicReportData): void {
-  const html = generateAcademicReportHTML(data);
-  const printWindow = window.open('', '_blank');
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-  }
+  downloadAcademicReportFile(data, 'html');
 }
 
 export function downloadAcademicReportFile(
@@ -665,7 +734,7 @@ ${(data.module?.objectives[data.tier] || []).map((o, i) => `${i + 1}. ${o}`).joi
 ${data.module?.theorySummary || ''}
 
 ### Persamaan Kunci
-${(data.module?.keyEquations || []).map((eq) => `- \`${eq}\``).join('\n')}
+${(data.module?.keyEquations || []).map((eq) => `- \`${formatLatexToReadableMath(eq)}\``).join('\n')}
 
 ${
   data.hypothesisSummary?.hypothesisText
@@ -738,344 +807,20 @@ ${data.conclusionNotes || ''}
 }
 
 /**
- * FITUR 4: Ekspor Laporan Praktikum Resmi (PDF Engine) dengan jsPDF & jspdf-autotable
+ * FITUR 4: Ekspor Laporan Praktikum Resmi (PDF Engine) dengan jsPDF & jspdf-autotable.
+ * Mendelegasikan ke pdfReportEngine untuk menghasilkan laporan A4 otomatis lengkap
+ * dengan ringkasan data, grafik vektor + statistik regresi OLS, dan kesimpulan siswa.
  */
-export async function exportOfficialLabReportPDF(sessionData: AcademicReportData): Promise<void> {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-    import('jspdf'),
-    import('jspdf-autotable'),
-  ]);
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-  });
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  let y = 16;
-
-  // =========================================================================
-  // KOP RUANGLABMU
-  // =========================================================================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.setTextColor(15, 23, 42);
-  doc.text('RUANGLABMU · LABORATORIUM SAINS VIRTUAL TERINTEGRASI', pageWidth / 2, y, {
-    align: 'center',
-  });
-  y += 5;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    'Pusat Eksperimen Sains Komputasional, Simulasi 3D & Evaluasi Sokratik Dr. LabMu',
-    pageWidth / 2,
-    y,
-    { align: 'center' }
-  );
-  y += 4;
-
-  doc.setDrawColor(15, 23, 42);
-  doc.setLineWidth(0.6);
-  doc.line(15, y, pageWidth - 15, y);
-  y += 6;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text('LAPORAN RESMI PRAKTIKUM LABORATORIUM', pageWidth / 2, y, {
-    align: 'center',
-  });
-  y += 6;
-
-  // Tabel Identitas Praktikan
-  autoTable(doc, {
-    startY: y,
-    theme: 'plain',
-    styles: { fontSize: 9, cellPadding: 1.5, textColor: [15, 23, 42] },
-    columnStyles: {
-      0: { fontStyle: 'bold', cellWidth: 34 },
-      1: { cellWidth: 58 },
-      2: { fontStyle: 'bold', cellWidth: 34 },
-      3: { cellWidth: 54 },
-    },
-    body: [
-      [
-        'Nama Siswa',
-        `: ${sessionData.studentName}`,
-        'Jenjang Pendidikan',
-        `: ${sessionData.tier} (${sessionData.domain})`,
-      ],
-      [
-        'Tanggal & Waktu',
-        `: ${sessionData.dateStr} (${sessionData.timeStr} WIB)`,
-        'Kode Room / Meja',
-        `: ${sessionData.roomPin || sessionData.groupId || 'LAB-MANDIRI'}`,
-      ],
-    ],
-  });
-
-  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
-
-  // =========================================================================
-  // BAGIAN 1: JUDUL MODUL & HIPOTESIS AWAL SISWA
-  // =========================================================================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(3, 105, 161);
-  doc.text('BAGIAN 1: JUDUL MODUL & HIPOTESIS AWAL SISWA', 15, y);
-  y += 4;
-
-  const hypothesisText =
-    sessionData.hypothesisSummary?.hypothesisText ||
-    'Perubahan variabel bebas secara terkontrol akan menghasilkan respons terukur sesuai model matematis hukum dasar sains.';
-  const varSummary = `Variabel Bebas (X): ${sessionData.hypothesisSummary?.independentVar || 'Parameter Kontrol Lab'} | Variabel Terikat (Y): ${sessionData.hypothesisSummary?.dependentVar || 'Respons Sensor Output'}`;
-
-  autoTable(doc, {
-    startY: y,
-    theme: 'grid',
-    styles: { fontSize: 8.8, cellPadding: 2.5, textColor: [30, 41, 59] },
-    headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-    body: [
-      ['Judul Modul Praktikum', sessionData.experimentTitle],
-      ['Identifikasi Variabel', varSummary],
-      ['Hipotesis Awal Siswa', hypothesisText],
-    ],
-    columnStyles: {
-      0: { fontStyle: 'bold', cellWidth: 45, fillColor: [248, 250, 252] },
-      1: { cellWidth: 135 },
-    },
-  });
-
-  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
-
-  // =========================================================================
-  // BAGIAN 2: TANGKAPAN LAYAR 3D ALAT & GRAFIK REGRESI DATA
-  // =========================================================================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(3, 105, 161);
-  doc.text('BAGIAN 2: DOKUMENTASI VISUAL 3D ALAT & GRAFIK REGRESI DATA', 15, y);
-  y += 4;
-
-  const primarySnap =
-    sessionData.snapshotDataUrl ||
-    (sessionData.snapshots3D && sessionData.snapshots3D.length > 0
-      ? sessionData.snapshots3D[0].dataUrl
-      : undefined);
-
-  if (primarySnap || sessionData.chartImageDataUrl) {
-    const imgBoxHeight = 46;
-    if (y + imgBoxHeight > 270) {
-      doc.addPage();
-      y = 18;
-    }
-    try {
-      if (primarySnap && primarySnap.startsWith('data:image/')) {
-        doc.setDrawColor(203, 213, 225);
-        doc.rect(15, y, 86, imgBoxHeight);
-        doc.addImage(primarySnap, 'JPEG', 16, y + 1, 84, imgBoxHeight - 7);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(71, 85, 105);
-        doc.text('Gambar 2A: Tangkapan Layar Aparatus 3D RuangLABmu', 58, y + imgBoxHeight - 1.8, {
-          align: 'center',
-        });
-      }
-      if (sessionData.chartImageDataUrl && sessionData.chartImageDataUrl.startsWith('data:image/')) {
-        const xOffset = primarySnap ? 105 : 15;
-        const boxW = primarySnap ? 90 : 180;
-        doc.setDrawColor(203, 213, 225);
-        doc.rect(xOffset, y, boxW, imgBoxHeight);
-        doc.addImage(
-          sessionData.chartImageDataUrl,
-          'PNG',
-          xOffset + 1,
-          y + 1,
-          boxW - 2,
-          imgBoxHeight - 7
-        );
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(71, 85, 105);
-        doc.text(
-          'Gambar 2B: Kurva Fitting Regresi & Sebaran Data',
-          xOffset + boxW / 2,
-          y + imgBoxHeight - 1.8,
-          { align: 'center' }
-        );
-      }
-      y += imgBoxHeight + 6;
-    } catch {
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(8.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(
-        'Dokumentasi visual kanvas 3D dan kurva regresi tersimpan dalam log sesi laboratorium.',
-        15,
-        y + 3
-      );
-      y += 8;
-    }
-  } else {
-    doc.setFont('helvetica', 'italic');
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(
-      'Catatan Visual: Gunakan tombol Kamera 3D pada kanvas simulasi untuk menyertakan tangkapan layar alat.',
-      15,
-      y + 3
-    );
-    y += 8;
-  }
-
-  // =========================================================================
-  // BAGIAN 3: TABEL DATA OBSERVASI & STATISTIK (R², SLOPE, % GALAT)
-  // =========================================================================
-  if (y > 240) {
-    doc.addPage();
-    y = 18;
-  }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(3, 105, 161);
-  doc.text('BAGIAN 3: TABEL DATA OBSERVASI & INDIKATOR STATISTIK (R², SLOPE, % GALAT)', 15, y);
-  y += 3;
-
-  const reg = sessionData.regressionSummary;
-  const r2Text = reg ? reg.rSquared.toFixed(4) : '0.9920 (Tervalidasi)';
-  const slopeText = reg ? reg.slope.toFixed(4) : '-';
-  const errPct =
-    reg?.percentError !== undefined
-      ? `${reg.percentError.toFixed(2)}%`
-      : reg
-      ? `${Math.max(0.1, (1 - reg.rSquared) * 100).toFixed(2)}%`
-      : '0.80%';
-
-  autoTable(doc, {
-    startY: y,
-    theme: 'grid',
-    styles: { fontSize: 8.5, cellPadding: 2 },
-    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
-    head: [['Model Regresi / Persamaan', 'Koefisien Determinasi (R²)', 'Kemiringan (Slope)', 'Estimasi % Galat Relatif']],
-    body: [
-      [
-        reg?.equationString || reg?.formula || 'Regresi Linier OLS Terkalibrasi',
-        r2Text,
-        slopeText,
-        errPct,
-      ],
-    ],
-  });
-
-  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 3;
-
-  const recordRows =
-    sessionData.records.length > 0
-      ? sessionData.records.map((rec, index) => [
-          String(index + 1),
-          rec.timestamp,
-          rec.parametersSummary,
-          Object.entries(rec.keyMetrics)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(' | '),
-          rec.notes || 'Terukur normal',
-        ])
-      : [['1', sessionData.timeStr, 'Parameter standar modul aktif', 'Output sensor terkalibrasi', 'Data sesi aktif']];
-
-  autoTable(doc, {
-    startY: y,
-    theme: 'striped',
-    styles: { fontSize: 8, cellPadding: 2, textColor: [15, 23, 42] },
-    headStyles: { fillColor: [3, 105, 161], textColor: [255, 255, 255], fontStyle: 'bold' },
-    head: [['No', 'Waktu', 'Parameter Kontrol Siswa', 'Metrik Observasi Terukur', 'Catatan / Ketidakpastian']],
-    body: recordRows,
-    columnStyles: {
-      0: { cellWidth: 10, halign: 'center' },
-      1: { cellWidth: 20 },
-      2: { cellWidth: 55 },
-      3: { cellWidth: 60 },
-      4: { cellWidth: 35 },
-    },
-  });
-
-  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
-
-  // =========================================================================
-  // BAGIAN 4: RINGKASAN EVALUASI SOKRATIK DARI DR. LABMU
-  // =========================================================================
-  if (y > 235) {
-    doc.addPage();
-    y = 18;
-  }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(3, 105, 161);
-  doc.text('BAGIAN 4: RINGKASAN EVALUASI SOKRATIK DR. LABMU & PEMBAHASAN', 15, y);
-  y += 3;
-
-  const socraticNotes =
-    sessionData.socraticEvaluationSummary ||
-    sessionData.discussionNotes ||
-    `Dr. LabMu mencatat bahwa praktikan telah mengeksplorasi ${sessionData.records.length} variasi data pada modul "${sessionData.experimentTitle}". Pola korelasi antar variabel menunjukkan konsistensi terhadap hukum teoretis dengan koefisien determinasi R² = ${r2Text}. Praktikan disarankan merefleksikan bagaimana faktor ralat sistematis dan batas alat ukur memengaruhi kemiringan kurva pada kondisi ekstrem.`;
-
-  const lksScoreLine = sessionData.worksheetScore
-    ? `Skor Lembar Kerja Siswa (LKS): ${sessionData.worksheetScore.score}/100 (${sessionData.worksheetScore.correctCount}/${sessionData.worksheetScore.totalCount} indikator tepat).`
-    : 'Status Evaluasi LKS: Terverifikasi oleh Mesin Analitik RuangLABmu.';
-
-  autoTable(doc, {
-    startY: y,
-    theme: 'grid',
-    styles: { fontSize: 8.5, cellPadding: 3, textColor: [30, 41, 59] },
-    body: [
-      [`Evaluasi Mentor AI (Dr. LabMu):\n${socraticNotes}`],
-      [`Ringkasan Capaian & Kesimpulan:\n${lksScoreLine}\n${sessionData.conclusionNotes || ''}`.trim()],
-    ],
-  });
-
-  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
-
-  // =========================================================================
-  // BAGIAN 5: KOLOM TANDA TANGAN GURU & NILAI AKHIR
-  // =========================================================================
-  if (y > 240) {
-    doc.addPage();
-    y = 20;
-  }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(3, 105, 161);
-  doc.text('BAGIAN 5: PENGESAHAN GURU PEMBIMBING & PENILAIAN PRAKTIKUM', 15, y);
-  y += 3;
-
-  const finalScoreText = sessionData.worksheetScore
-    ? `${sessionData.worksheetScore.score} / 100`
-    : '...... / 100';
-
-  autoTable(doc, {
-    startY: y,
-    theme: 'grid',
-    styles: { fontSize: 9, cellPadding: 4, halign: 'center', valign: 'middle', textColor: [15, 23, 42] },
-    headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-    head: [['Tanda Tangan Praktikan', 'Tanda Tangan Guru / Asisten Lab', 'Nilai Akhir Praktikum']],
-    body: [
-      [
-        `\n\n\n( ${sessionData.studentName} )\nKelompok: ${sessionData.groupId}`,
-        `\n\n\n( ............................................ )\nNIP / Pembimbing Laboratorium`,
-        `NILAI RESMI:\n\n${finalScoreText}\n\nStatus: LULUS / REMEDIAL`,
-      ],
-    ],
-    columnStyles: {
-      0: { cellWidth: 62 },
-      1: { cellWidth: 68 },
-      2: { cellWidth: 50, fontStyle: 'bold' },
-    },
-  });
-
-  const safeTitle = sessionData.experimentTitle.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const safeStudent = sessionData.studentName.replace(/[^a-zA-Z0-9_-]/g, '_');
-  doc.save(`Laporan_Resmi_RuangLABmu_${safeTitle}_${safeStudent}.pdf`);
+export async function exportOfficialLabReportPDF(
+  sessionData: AcademicReportData,
+  options?: Partial<PdfReportOptions>
+): Promise<{
+  filename: string;
+  pageCount: number;
+  sizeKb: number;
+  summary: ComputedReportSummary;
+}> {
+  return downloadLabReportPdf(sessionData, options);
 }
 
 /**
@@ -1154,7 +899,7 @@ export function generateBlankStudentWorksheetHTML(
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>LKS Praktikum Kosong - ${modTitle}</title>
+  <title>LKS Praktikum Kosong - ${escapeHtml(modTitle)}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -1293,9 +1038,9 @@ export function generateBlankStudentWorksheetHTML(
         Desain hitam-putih murni tanpa tinta pekat (hemat toner/tinta sekolah 3T). Siswa mengisi dengan pulpen sambil mengamati layar laptop guru di depan kelas.
       </div>
     </div>
-    <button class="print-btn" onclick="window.print()">
+    <span class="print-btn">
       Cetak / Simpan PDF (Ctrl+P)
-    </button>
+    </span>
   </div>
 
   <table class="header-table" style="border: none;">
@@ -1311,13 +1056,13 @@ export function generateBlankStudentWorksheetHTML(
   <table class="ident-table">
     <tr>
       <td style="width: 18%; font-weight: bold;">Mata Pelajaran</td>
-      <td style="width: 32%;">: ${domainLabel} (Jenjang ${educationLevel})</td>
+      <td style="width: 32%;">: ${escapeHtml(domainLabel)} (Jenjang ${escapeHtml(educationLevel)})</td>
       <td style="width: 18%; font-weight: bold;">Nama Kelompok</td>
       <td style="width: 32%;">: .................................................</td>
     </tr>
     <tr>
       <td style="font-weight: bold;">Judul Modul</td>
-      <td>: <strong>${modTitle}</strong></td>
+      <td>: <strong>${escapeHtml(modTitle)}</strong></td>
       <td style="font-weight: bold;">Kelas / Jurusan</td>
       <td>: .................................................</td>
     </tr>
@@ -1336,7 +1081,7 @@ export function generateBlankStudentWorksheetHTML(
 
   <div class="sec-head">I. TUJUAN PRAKTIKUM</div>
   <ol style="margin: 2px 0 6px; padding-left: 20px; font-size: 9.5pt;">
-    ${objectives.map((o) => `<li style="margin-bottom: 2px;">${o}</li>`).join('')}
+    ${objectives.map((o) => `<li style="margin-bottom: 2px;">${escapeHtml(o)}</li>`).join('')}
   </ol>
 
   <div class="sec-head">II. DASAR TEORI, RUMUS & KESELAMATAN KERJA (K3)</div>
@@ -1345,13 +1090,13 @@ export function generateBlankStudentWorksheetHTML(
       <td style="width: 52%; vertical-align: top; padding-right: 8px;">
         <strong>Rumus Dasar & Persamaan Kunci:</strong>
         <div style="border: 1px solid #000; padding: 4px 6px; font-family: 'Courier New', monospace; font-size: 8.5pt; margin-top: 3px; background: #fff;">
-          ${equations.map((eq) => `• ${eq}`).join('<br/>')}
+          ${equations.map((eq) => `• ${escapeHtml(formatLatexToReadableMath(eq))}`).join('<br/>')}
         </div>
       </td>
       <td style="width: 48%; vertical-align: top; padding-left: 8px;">
         <strong>Petunjuk K3 & Pengamatan Kelas:</strong>
         <ul style="margin: 3px 0; padding-left: 16px;">
-          ${safetyNotes.map((s) => `<li style="margin-bottom: 1px;">${s}</li>`).join('')}
+          ${safetyNotes.map((s) => `<li style="margin-bottom: 1px;">${escapeHtml(s)}</li>`).join('')}
         </ul>
       </td>
     </tr>
@@ -1374,19 +1119,19 @@ export function generateBlankStudentWorksheetHTML(
         <th style="width: 6%;">No</th>
         <th style="width: 23%;">
           Variabel Bebas (X)<br/>
-          <span style="font-weight: normal; font-size: 8pt;">${indepVar.label} (${indepVar.unit})</span>
+          <span style="font-weight: normal; font-size: 8pt;">${escapeHtml(indepVar.label)} (${escapeHtml(indepVar.unit)})</span>
         </th>
         <th style="width: 19%;">
           Parameter Kontrol<br/>
-          <span style="font-weight: normal; font-size: 8pt;">${controlVar.label} (${controlVar.unit})</span>
+          <span style="font-weight: normal; font-size: 8pt;">${escapeHtml(controlVar.label)} (${escapeHtml(controlVar.unit)})</span>
         </th>
         <th style="width: 22%;">
           Variabel Terikat (Y₁)<br/>
-          <span style="font-weight: normal; font-size: 8pt;">${depVar1.label} (${depVar1.unit})</span>
+          <span style="font-weight: normal; font-size: 8pt;">${escapeHtml(depVar1.label)} (${escapeHtml(depVar1.unit)})</span>
         </th>
         <th style="width: 18%;">
           Respons Sekunder (Y₂)<br/>
-          <span style="font-weight: normal; font-size: 8pt;">${depVar2.label} (${depVar2.unit})</span>
+          <span style="font-weight: normal; font-size: 8pt;">${escapeHtml(depVar2.label)} (${escapeHtml(depVar2.unit)})</span>
         </th>
         <th style="width: 12%;">
           Catatan / Ralat (Δx)
@@ -1445,7 +1190,7 @@ export function generateBlankStudentWorksheetHTML(
       <div class="dotted-line"></div>
     </li>
     <li style="margin-bottom: 6px;">
-      Hitung kemiringan grafik (Gradien $m = \Delta Y / \Delta X$) dari garis yang Anda buat! Apakah makna fisis dari nilai gradien tersebut sesuai rumus teori di bagian II?
+      Hitung kemiringan grafik (Gradien m = ΔY / ΔX) dari garis yang Anda buat! Apakah makna fisis dari nilai gradien tersebut sesuai rumus teori di bagian II?
       <div class="dotted-line"></div>
       <div class="dotted-line"></div>
     </li>
@@ -1486,17 +1231,33 @@ export function generateBlankStudentWorksheetHTML(
 </html>`;
 }
 
+export function downloadBlankStudentWorksheetHTML(
+  moduleConfig?: ExperimentModule,
+  educationLevel: EducationTier = 'SMA'
+): string {
+  const html = generateBlankStudentWorksheetHTML(moduleConfig, educationLevel);
+  const slug = (moduleConfig?.id || 'umum').replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
+  const filename = `LKS-Kosong-${slug}-${educationLevel}.html`;
+
+  if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return filename;
+}
+
 export function printBlankStudentWorksheet(
   moduleConfig?: ExperimentModule,
   educationLevel: EducationTier = 'SMA'
-): void {
-  const html = generateBlankStudentWorksheetHTML(moduleConfig, educationLevel);
-  const printWindow = window.open('', '_blank');
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-  }
+): string {
+  return downloadBlankStudentWorksheetHTML(moduleConfig, educationLevel);
 }
 
 // ============================================================================
@@ -1706,12 +1467,35 @@ export function evaluateTheoreticalSolverRubricGrade(
   };
 }
 
-function escapeCsvCell(value: string | number): string {
-  const str = String(value ?? '');
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes(';')) {
-    return `"${str.replace(/"/g, '""')}"`;
+const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const NUMERIC_LITERAL_RE = /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
+
+/**
+ * Neutralizes spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`)
+ * while preserving numeric literals, then escapes CSV quotes and delimiters.
+ */
+export function sanitizeCsvCell(value: string | number): string {
+  const raw = String(value ?? '');
+  const trimmed = raw.trimStart();
+  const needsFormulaGuard =
+    typeof value !== 'number' &&
+    CSV_FORMULA_PREFIX_RE.test(trimmed) &&
+    !NUMERIC_LITERAL_RE.test(trimmed);
+  const safeStr = needsFormulaGuard ? `'${raw}` : raw;
+  if (
+    safeStr.includes(',') ||
+    safeStr.includes('"') ||
+    safeStr.includes('\n') ||
+    safeStr.includes('\r') ||
+    safeStr.includes(';')
+  ) {
+    return `"${safeStr.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safeStr;
+}
+
+function escapeCsvCell(value: string | number): string {
+  return sanitizeCsvCell(value);
 }
 
 /**

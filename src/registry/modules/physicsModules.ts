@@ -930,6 +930,104 @@ export const PHYSICS_MODULES: ExperimentModule[] = [
       return { faradayPeakFluxMwb, faradayPeakEmfV, faradayPeakCurrentMa, faradayAvgPowerW };
     },
   },
+
+  {
+    id: 'archimedes-buoyancy',
+    title: 'Hukum Archimedes, Gaya Apung & Hidrometer 3D',
+    domain: 'fisika',
+    subCategory: 'Fluida Statis & Hidrostatika',
+    chapterNumber: 2,
+    chapterTitle: 'Getaran Harmonik, Elastisitas & Dinamika Fluida',
+    competencyLevel: 'Dasar',
+    supportedTiers: ['SMP', 'SMA', 'Mahasiswa'],
+    difficulty: 1,
+    estimatedMinutes: 25,
+    objectives: {
+      SMP: [
+        'Membedakan kondisi benda terapung, melayang, dan tenggelam berdasarkan perbandingan massa jenis benda terhadap massa jenis fluida.',
+        'Mengamati berkurangnya berat terbaca neraca pegas ketika benda dicelupkan ke dalam tangki fluida.',
+      ],
+      SMA: [
+        'Membuktikan Hukum Archimedes bahwa gaya apung Fₐ sama dengan berat fluida yang dipindahkan (Fₐ = ρf · Vcelup · g).',
+        'Menghitung berat semu di dalam fluida Wsemu = W − Fₐ dan persentase volume benda yang tercelup saat terapung.',
+      ],
+      Mahasiswa: [
+        'Menganalisis kestabilan hidrostatik, tekanan hidrostatis Ph = ρf · g · h, dan kalibrasi hidrometer untuk berbagai massa jenis fluida.',
+        'Mengevaluasi pengaruh percepatan gravitasi planet terhadap gaya apung dan berat semu sistem fluida statis.',
+      ],
+    },
+    theorySummary:
+      'Menurut Hukum Archimedes, setiap benda yang dicelupkan sebagian atau seluruhnya ke dalam fluida mengalami gaya angkat ke atas (gaya apung) sebesar berat fluida yang dipindahkannya: Fₐ = ρf · Vcelup · g. Apabila massa jenis benda lebih kecil dari massa jenis fluida (ρb < ρf), benda akan terapung dengan fraksi volume tercelup f = ρb / ρf sehingga gaya apung tepat menyeimbangkan beratnya. Jika ρb > ρf, benda tenggelam seluruhnya dan neraca pegas membaca berat semu Wsemu = W − Fₐ.',
+    keyEquations: [
+      'F_A = \\rho_f \\cdot V_{\\text{celup}} \\cdot g',
+      'W_{\\text{semu}} = \\max(0,\\; W - F_A)',
+      'f_{\\text{tercelup}} = \\min\\!\\left(1,\\; \\frac{\\rho_b}{\\rho_f}\\right) \\times 100\\%',
+    ],
+    apparatusList: [
+      'Tangki celup kaca borosilikat berskala dengan pancuran limpahan (bejana berpancuran)',
+      'Dinamometer neraca pegas presisi (0–100 N) & gelas ukur penampung fluida terpindahkan',
+      'Silinder uji berbagai massa jenis (Kayu, Es, Air, Aluminium, Tembaga) & fluida variabel',
+    ],
+    safetyNotes: [
+      'Keringkan silinder uji sebelum menimbang berat di udara agar pembacaan neraca pegas akurat.',
+      'Pastikan gelas penampung limpahan berada tepat di bawah pancuran sebelum menurunkan beban ke tangki.',
+    ],
+    parameters: [
+      { key: 'fluidDensity', label: 'Massa Jenis Fluida (ρf)', unit: 'kg/m³', min: 600, max: 2000, step: 25, defaultValue: 1000, variableRole: 'bebas' },
+      { key: 'objectDensity', label: 'Massa Jenis Benda (ρb)', unit: 'kg/m³', min: 200, max: 4000, step: 50, defaultValue: 2700, variableRole: 'bebas' },
+      { key: 'objectVolumeL', label: 'Volume Benda (V)', unit: 'L', min: 0.2, max: 5.0, step: 0.1, defaultValue: 1.5, variableRole: 'bebas', instrumentType: 'burette' },
+      { key: 'gravity', label: 'Percepatan Gravitasi (g)', unit: 'm/s²', min: 1.6, max: 24.8, step: 0.2, defaultValue: 9.81, variableRole: 'kontrol' },
+    ],
+    outputs: [
+      { key: 'archimedesBuoyantForceN', label: 'Gaya Apung (Fₐ)', unit: 'N', formulaLatex: 'F_A = \\rho_f V_{\\text{celup}} g', precision: 2 },
+      { key: 'archimedesApparentWeightN', label: 'Berat Semu Neraca (Wₛ)', unit: 'N', formulaLatex: 'W_s = W - F_A', precision: 2 },
+      { key: 'archimedesSubmergedPct', label: 'Persentase Tercelup', unit: '%', formulaLatex: '(\\rho_b / \\rho_f) \\times 100\\%', precision: 1 },
+      { key: 'archimedesDisplacedVolumeL', label: 'Fluida Terpindahkan', unit: 'L', formulaLatex: 'V_{\\text{celup}}', precision: 3 },
+    ],
+    defaultRegressionAxes: {
+      xKey: 'fluidDensity',
+      yKey: 'archimedesBuoyantForceN',
+      expectedSlopeMeaning: 'Kesebandingan linier antara massa jenis fluida ρf dan gaya apung Fₐ (gradien V·g)',
+    },
+    preLabQuiz: [
+      {
+        id: 'arch-q1',
+        question: 'Sebuah balok kayu bermassa jenis 600 kg/m³ diletakkan di atas air tawar bermassa jenis 1000 kg/m³. Berapakah persentase volume balok kayu yang tercelup di bawah permukaan air?',
+        options: ['40%', '60%', '80%', '100% (tenggelam penuh)'],
+        correctIndex: 1,
+        explanation: 'Saat benda terapung setimbang, berat benda sama dengan gaya apung sehingga fraksi tercelup f = ρb / ρf = 600 / 1000 = 0,60 atau 60%.',
+      },
+      {
+        id: 'arch-q2',
+        question: 'Sebuah silinder logam bermassa jenis 2700 kg/m³ dan bervolume 1 L dicelupkan penuh ke dalam air laut yang lebih rapat dibanding air tawar. Bagaimana perubahan berat semu yang terbaca pada neraca pegas?',
+        options: [
+          'Berat semu bertambah besar karena air laut lebih asin',
+          'Berat semu berkurang lebih banyak karena gaya apung Fₐ membesar seiring kenaikan massa jenis fluida',
+          'Berat semu tetap persis sama dengan berat di udara',
+          'Volume fluida yang dipindahkan berubah menjadi 2 L',
+        ],
+        correctIndex: 1,
+        explanation: 'Karena benda tenggelam penuh (Vcelup tetap), kenaikan ρf memperbesar gaya apung Fₐ = ρf · V · g sehingga berat semu Wsemu = W − Fₐ menjadi lebih kecil.',
+      },
+    ],
+    computeStep: (params) => {
+      const g = Math.max(0.5, params.gravity ?? 9.81);
+      const rhoF = Math.max(400, params.fluidDensity ?? 1000);
+      const rhoB = Math.max(100, params.objectDensity ?? 2700);
+      const volL = Math.max(0.1, params.objectVolumeL ?? 1.5);
+      const wAir = rhoB * (volL * 1e-3) * g;
+      const subFrac = Math.min(1, rhoB / rhoF);
+      const dispL = volL * subFrac;
+      const fa = rhoF * (dispL * 1e-3) * g;
+      const wApp = Math.max(0, wAir - fa);
+      return {
+        archimedesBuoyantForceN: Number(fa.toFixed(2)),
+        archimedesApparentWeightN: Number(wApp.toFixed(2)),
+        archimedesSubmergedPct: Number((subFrac * 100).toFixed(1)),
+        archimedesDisplacedVolumeL: Number(dispL.toFixed(3)),
+      };
+    },
+  },
 ];
 
 

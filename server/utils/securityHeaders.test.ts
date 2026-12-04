@@ -5,6 +5,7 @@ import {
   buildFrameAncestorsList,
   isCrossOriginIframeRequest,
   resolveViteAllowedHosts,
+  shouldRejectDisallowedOriginRequest,
   shouldRelaxHeadersForEmbeddedPreview,
 } from './securityHeaders';
 
@@ -135,7 +136,7 @@ describe('server security header policy', () => {
     );
   });
 
-  it('enforces strict CSP scriptSrc without unsafe-inline or unsafe-eval in production', () => {
+  it('enforces strict CSP scriptSrc without unsafe-inline or unsafe-eval in production and locks objectSrc/baseUri/formAction', () => {
     const prodDirectives = buildContentSecurityPolicyDirectives({
       isProduction: true,
       frameAncestors: ["'self'"],
@@ -144,6 +145,10 @@ describe('server security header policy', () => {
     assert.equal(prodScripts.includes("'unsafe-inline'"), false);
     assert.equal(prodScripts.includes("'unsafe-eval'"), false);
     assert.ok(prodScripts.includes("'self'"));
+    assert.deepEqual(Array.from(prodDirectives.objectSrc ?? []), ["'none'"]);
+    assert.deepEqual(Array.from(prodDirectives.baseUri ?? []), ["'self'"]);
+    assert.deepEqual(Array.from(prodDirectives.formAction ?? []), ["'self'"]);
+    assert.deepEqual(Array.from(prodDirectives.scriptSrcAttr ?? []), ["'none'"]);
 
     const devDirectives = buildContentSecurityPolicyDirectives({
       isProduction: false,
@@ -151,6 +156,15 @@ describe('server security header policy', () => {
     });
     const devScripts = Array.from(devDirectives.scriptSrc ?? []);
     assert.equal(devScripts.includes("'unsafe-eval'"), true);
+  });
+
+  it('actively blocks disallowed Origin headers on /api/* and state-changing HTTP methods', () => {
+    assert.equal(shouldRejectDisallowedOriginRequest('POST', '/api/auth/session'), true);
+    assert.equal(shouldRejectDisallowedOriginRequest('GET', '/api/rooms'), true);
+    assert.equal(shouldRejectDisallowedOriginRequest('PATCH', '/api/submissions/1/grade'), true);
+    assert.equal(shouldRejectDisallowedOriginRequest('DELETE', '/custom-action'), true);
+    assert.equal(shouldRejectDisallowedOriginRequest('OPTIONS', '/any'), true);
+    assert.equal(shouldRejectDisallowedOriginRequest('GET', '/healthz'), false);
   });
 
   it('resolves Cloud Run, APP_URL, and NG_ALLOWED_HOSTS into Vite allowedHosts cleanly', () => {
@@ -165,4 +179,5 @@ describe('server security header policy', () => {
     assert.ok(hosts.includes('*.example.edu'));
   });
 });
+
 

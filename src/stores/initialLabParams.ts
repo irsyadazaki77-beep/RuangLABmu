@@ -39,6 +39,10 @@ export const INITIAL_PHYSICS_PARAMS: PhysicsParams = {
   magnetOscillationHz: 1.2,
   coilAreaCm2: 25,
   loadResistanceOhm: 12,
+  fluidDensity: 1000,
+  objectDensity: 750,
+  objectVolumeL: 1.2,
+  immersionDepthM: 0.45,
   mode: 'newton-incline',
 };
 
@@ -68,6 +72,11 @@ export const INITIAL_CHEMISTRY_PARAMS: ChemistryParams = {
   electrolysisElectrolyteId: 'cuso4',
   electrolysisMolarMass: 63.55,
   electrolysisValenceN: 2,
+  bufferSystemId: 'acetate',
+  bufferAcidConcM: 0.2,
+  bufferSaltConcM: 0.2,
+  bufferPka: 4.76,
+  addedStrongAcidMm: 10,
 };
 
 export const INITIAL_BIOLOGY_CONTEXT: BiologyTelemetryContext = {
@@ -103,5 +112,9 @@ export const INITIAL_ASTRONOMY_PARAMS: AstronomyParams = {
   binaryMass2Solar: 1.0,
   binarySeparationAu: 0.45,
   binaryInclinationDeg: 75,
+  lensMass12Solar: 1.5,
+  sourceAlignmentArcsec: 0.25,
+  lensDistanceGpc: 1.0,
+  sourceDistanceGpc: 2.2,
 };
 

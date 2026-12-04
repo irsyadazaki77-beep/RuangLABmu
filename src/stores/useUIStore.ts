@@ -29,6 +29,7 @@ export type LobbyDomainFilter =
 export type TeacherViewMode = 'dashboard' | 'lab3d';
 export type LiveQualityTier = 'high' | 'balanced' | '3t-saver';
 export type QualityModePreference = 'auto' | '3t-saver' | 'high';
+export type MetrologyToolMode = 'none' | 'ruler' | 'protractor' | 'probe';
 
 export interface LivePerfStats {
   fps: number;
@@ -102,6 +103,8 @@ export interface UIState {
   leftDrawerOpen: boolean;
   rightTelemetryOpen: boolean;
   compactSliderMode: boolean;
+  activeMetrologyTool: MetrologyToolMode;
+  vrStereoscopicMode: boolean;
   eyeRestSecondsLeft: number;
   eyeRestPromptOpen: boolean;
   eyeRestBreakSecondsLeft: number | null;
@@ -112,6 +115,10 @@ export interface UIState {
   setZenMode: (zenMode: boolean) => void;
   toggleCompactSliderMode: () => void;
   setCompactSliderMode: (compact: boolean) => void;
+  setActiveMetrologyTool: (tool: MetrologyToolMode) => void;
+  cycleMetrologyTool: () => void;
+  setVrStereoscopicMode: (enabled: boolean) => void;
+  toggleVrStereoscopicMode: () => void;
   toggleDrawer: () => void;
   setDrawerOpen: (drawerOpen: boolean) => void;
   setDrawerTab: (tab: DrawerTab) => void;
@@ -227,6 +234,8 @@ export const useUIStore = create<UIState>((set) => ({
   leftDrawerOpen: true,
   rightTelemetryOpen: true,
   compactSliderMode: false,
+  activeMetrologyTool: 'none',
+  vrStereoscopicMode: false,
   eyeRestSecondsLeft: EYE_REST_INTERVAL_SEC,
   eyeRestPromptOpen: false,
   eyeRestBreakSecondsLeft: null,
@@ -239,6 +248,21 @@ export const useUIStore = create<UIState>((set) => ({
   toggleCompactSliderMode: () => set((state) => ({ compactSliderMode: !state.compactSliderMode })),
 
   setCompactSliderMode: (compactSliderMode: boolean) => set({ compactSliderMode }),
+
+  setActiveMetrologyTool: (activeMetrologyTool: MetrologyToolMode) => set({ activeMetrologyTool }),
+
+  cycleMetrologyTool: () =>
+    set((state) => {
+      const order: MetrologyToolMode[] = ['none', 'ruler', 'protractor', 'probe'];
+      const idx = order.indexOf(state.activeMetrologyTool);
+      const next = order[(idx + 1) % order.length];
+      return { activeMetrologyTool: next };
+    }),
+
+  setVrStereoscopicMode: (vrStereoscopicMode: boolean) => set({ vrStereoscopicMode }),
+
+  toggleVrStereoscopicMode: () =>
+    set((state) => ({ vrStereoscopicMode: !state.vrStereoscopicMode })),
 
   toggleDrawer: () => set((state) => ({ drawerOpen: !state.drawerOpen })),
 

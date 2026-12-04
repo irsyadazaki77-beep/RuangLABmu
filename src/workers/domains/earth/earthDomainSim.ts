@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Earth & Environmental Science Deterministic Solver (Pilar 3 — RuangLABmu v2.2)
  * Menyediakan model numerik akurat untuk 4 modul Ilmu Kebumian:
  * 1. Gelombang Seismik P & S (Seismologi & Episentrum Gempa)
@@ -157,3 +157,102 @@ export function computeRadioactiveDecayStep(
     halfLivesElapsed: Number(halfLivesElapsed.toFixed(2)),
   };
 }
+
+export interface PlateVolcanoOutput {
+  logViscosityPaS: number;
+  magmaPressureMpa: number;
+  plumeHeightKm: number;
+  veiIndex: number;
+  eruptionStyleCode: number; // 1=Efusif (Hawaiian), 2=Strombolian/Vulkanian, 3=Plinian Eksplosif
+}
+
+/**
+ * 5. Tektonik Lempeng Subduksi & Erupsi Gunung Api (Ring of Fire):
+ * Memodelkan hubungan kadar silika (SiO2) terhadap viskositas magma, akumulasi tekanan gas volatil,
+ * tinggi kolom erupsi Plinian (H ~ Q^0.25), serta Indeks Eksplosivitas Vulkanik (VEI 0-7).
+ */
+export function computePlateVolcanoStep(
+  params: Record<string, number>,
+  _timeSec: number
+): PlateVolcanoOutput {
+  const subSpeed = Math.max(1, Math.min(18, params.subductionSpeedCmYr ?? 7.0)); // cm/year (Java trench ~7 cm/yr)
+  const silicaPct = Math.max(45, Math.min(76, params.magmaSilicaPct ?? 60)); // wt% SiO2 (45 basaltic -> 75 rhyolitic)
+  const gasPct = Math.max(0.5, Math.min(7.5, params.volatileGasPct ?? 3.5)); // wt% H2O/CO2/SO2
+  const chamberDepthKm = Math.max(2, Math.min(20, params.chamberDepthKm ?? 6)); // km
+
+  // Silicate polymerization increases viscosity exponentially from ~10^2 Pa·s (45% SiO2) to ~10^8.5 Pa·s (75% SiO2)
+  const silicaNorm = (silicaPct - 45) / 30; // 0..1
+  const logViscosityPaS = Math.max(1.8, 2.0 + silicaNorm * 6.4 - gasPct * 0.14);
+
+  // Overpressure rises with lithostatic confinement + trapped volatile gas inside viscous magma
+  const lithostaticMpa = chamberDepthKm * 26.5; // ~26.5 MPa/km
+  const gasTrappingFactor = 0.25 + 0.75 * silicaNorm;
+  const magmaPressureMpa = lithostaticMpa * 0.22 + gasPct * 24.5 * gasTrappingFactor + subSpeed * 2.1;
+
+  // Mass eruption discharge scales with overpressure & subduction magma supply; plume height H ~ Q^0.25 (Morton-Taylor-Turner)
+  const eruptionEnergyFactor = Math.max(0.2, (magmaPressureMpa / 80) * (0.65 + subSpeed / 12) * (0.5 + gasPct / 5));
+  const plumeHeightKm = Math.min(48, Math.max(0.8, 4.8 * Math.pow(eruptionEnergyFactor, 0.62) * (0.7 + 0.6 * silicaNorm)));
+
+  const veiRaw = Math.max(0, Math.min(7, 1.45 * Math.log2(Math.max(1, plumeHeightKm)) - 0.3));
+  const veiIndex = Number(veiRaw.toFixed(1));
+  const eruptionStyleCode = silicaPct < 53 && gasPct < 2.5 ? 1 : plumeHeightKm >= 16 ? 3 : 2;
+
+  return {
+    logViscosityPaS: Number(logViscosityPaS.toFixed(2)),
+    magmaPressureMpa: Number(magmaPressureMpa.toFixed(1)),
+    plumeHeightKm: Number(plumeHeightKm.toFixed(2)),
+    veiIndex,
+    eruptionStyleCode,
+  };
+}
+
+export interface TsunamiShoalingOutput {
+  deepWaveSpeedMs: number;
+  deepWaveSpeedKmh: number;
+  wavelengthKm: number;
+  coastalAmplitudeM: number;
+  runupHeightM: number;
+  arrivalEtaMin: number;
+}
+
+/**
+ * 6. Propagasi Gelombang Tsunami & Pendangkalan Batimetri (Hukum Green):
+ * Kecepatan gelombang air dangkal c = sqrt(g * H), amplifikasi shoaling Hukum Green
+ * A_pantai = A_0 * (H_0 / H_pantai)^(1/4), serta estimasi waktu tiba (ETA) sistem peringatan dini.
+ */
+export function computeTsunamiShoalingStep(
+  params: Record<string, number>,
+  _timeSec: number
+): TsunamiShoalingOutput {
+  const g = 9.81;
+  const hDeep = Math.max(200, Math.min(8000, params.oceanDepthM ?? 4000)); // m
+  const amp0 = Math.max(0.1, Math.min(5.0, params.initialWaveAmpM ?? 1.2)); // m
+  const hCoast = Math.max(2, Math.min(80, params.coastalDepthM ?? 10)); // m
+  const distKm = Math.max(10, Math.min(1000, params.shoreDistanceKm ?? 180)); // km
+
+  const deepWaveSpeedMs = Math.sqrt(g * hDeep);
+  const deepWaveSpeedKmh = deepWaveSpeedMs * 3.6;
+  // Typical tectonic tsunami period ~15 minutes (900 s)
+  const wavePeriodSec = 900;
+  const wavelengthKm = (deepWaveSpeedMs * wavePeriodSec) / 1000;
+
+  // Green's Law shoaling amplification
+  const shoalingFactor = Math.pow(hDeep / Math.min(hDeep, hCoast), 0.25);
+  const coastalAmplitudeM = amp0 * shoalingFactor;
+  // Coastal run-up amplification (~1.8x coastal shoaling amplitude on sloping beaches)
+  const runupHeightM = coastalAmplitudeM * 1.8;
+
+  // Effective average propagation speed across deep ocean + continental shelf (~0.82 * deep speed)
+  const avgSpeedMs = deepWaveSpeedMs * 0.82;
+  const arrivalEtaMin = (distKm * 1000) / Math.max(1, avgSpeedMs) / 60;
+
+  return {
+    deepWaveSpeedMs: Number(deepWaveSpeedMs.toFixed(1)),
+    deepWaveSpeedKmh: Number(deepWaveSpeedKmh.toFixed(1)),
+    wavelengthKm: Number(wavelengthKm.toFixed(1)),
+    coastalAmplitudeM: Number(coastalAmplitudeM.toFixed(2)),
+    runupHeightM: Number(runupHeightM.toFixed(2)),
+    arrivalEtaMin: Number(arrivalEtaMin.toFixed(1)),
+  };
+}
+

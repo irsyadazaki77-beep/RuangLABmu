@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Award,
   BarChart3,
@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Compass,
   Flame,
+  HelpCircle,
   Layers,
   Play,
   Search,
@@ -15,11 +16,17 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { SPRING_LAYOUT_PILL, SPRING_TACTILE } from '../styles/motionPresets';
+import { LOBBY_BEGINNER_ROADMAP } from '../utils/guidedFlowHelper';
+import {
+  ACCORDION_BODY_VARIANTS,
+  BANNER_SLIDE_VARIANTS,
+  EASE_STUDIO,
+  SPRING_LAYOUT_PILL,
+  SPRING_TACTILE,
+} from '../styles/motionPresets';
 import {
   ExperimentModule,
   EducationTier,
-  ScienceDomain,
   EXPERIMENT_CATALOG,
   getExperimentById,
 } from '../registry/experimentRegistry';
@@ -49,7 +56,9 @@ import {
 import {
   filterCurriculumChapters,
   filterExperimentModules,
+  formatCleanEquation,
 } from '../utils/spatialHudHelpers';
+import { SciFormula } from './ui/ScientificNotation';
 import {
   computeDomainCurriculumProgress,
   loadBookmarkedModuleIds,
@@ -108,6 +117,13 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadBookmarkedModuleIds());
   const [detailChapter, setDetailChapter] = useState<CurriculumChapter | null>(null);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState<boolean>(false);
+  const [roadmapExpanded, setRoadmapExpanded] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ruanglab:lobby_roadmap_hidden') === 'false';
+    } catch {
+      return false;
+    }
+  });
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [gamificationProfile, setGamificationProfile] = useState<GamificationProfile>(() =>
     loadGamificationProfile()
@@ -139,6 +155,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
 
   const {
     openModal,
+    setOnboardingTourOpen,
     lobbySearchQuery,
     setLobbySearchQuery,
     lobbyViewMode,
@@ -148,6 +165,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   } = useUIStore(
     useShallow((s) => ({
       openModal: s.openModal,
+      setOnboardingTourOpen: s.setOnboardingTourOpen,
       lobbySearchQuery: s.lobbySearchQuery,
       setLobbySearchQuery: s.setLobbySearchQuery,
       lobbyViewMode: s.lobbyViewMode,
@@ -366,6 +384,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   const spotlightDesc =
     continueTargetModule.theorySummary.split('.')[0]?.trim() + '.' ||
     continueTargetModule.theorySummary;
+  const spotlightEquation = continueTargetModule.keyEquations?.[0] || '';
   const SpotlightDomainIcon = DOMAIN_ICONS[continueTargetModule.domain];
 
   const handleResetAllFilters = () => {
@@ -378,7 +397,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5 select-text">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6 select-text">
       {isRoomModalOpen && (
         <RoomCollabModal
           isOpen={isRoomModalOpen}
@@ -448,89 +467,71 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
         </div>
       )}
 
-      {/* Studio Science Hero Spotlight & Student Progress Deck */}
+      {/* Flagship Editorial Hero Spotlight */}
       <section
         data-testid="quick-start-hero-bar"
         aria-label="Sorotan Eksperimen & Progres Belajar Siswa"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+        className="studio-surface rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
       >
-        {/* Left 7 Cols: Featured / Resume Experiment Spotlight */}
-        <div className="lg:col-span-7 relative rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] overflow-hidden flex flex-col justify-between shadow-xs group">
-          {/* Top Visual Media & Live Schematic Split */}
-          <div className="relative min-h-[188px] sm:min-h-[204px] w-full overflow-hidden flex flex-col justify-between p-4 sm:p-5 text-white bg-slate-900">
-            {!brokenImages[`hero-${continueTargetModule.domain}`] ? (
-              <img
-                src={spotlightPreviewUrl}
-                alt={`Studio Laboratorium ${continueTargetModule.domain}`}
-                referrerPolicy="no-referrer"
-                onError={() =>
-                  setBrokenImages((prev) => ({
-                    ...prev,
-                    [`hero-${continueTargetModule.domain}`]: true,
-                  }))
-                }
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
-              />
-            ) : (
-              <div
+        {/* Left 7 Cols: Editorial Display Headline, Governing Formula, Primary CTA Pair, Quiet Utility Row */}
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6 relative">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center gap-2 text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
+              <SpotlightDomainIcon
+                className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0"
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 lab-grid-bg"
               />
+              <span className="font-sans font-semibold text-[var(--comfort-accent)]">
+                {lastOpenedModule ? 'Lanjutkan Praktikum' : 'Praktikum Unggulan'}
+              </span>
+              <span aria-hidden="true" className="opacity-35">·</span>
+              <span className="capitalize font-sans">{continueTargetModule.domain}</span>
+              {continueTargetModule.chapterNumber && (
+                <>
+                  <span aria-hidden="true" className="opacity-35">·</span>
+                  <span>Bab {continueTargetModule.chapterNumber}</span>
+                </>
+              )}
+              <span aria-hidden="true" className="opacity-35">·</span>
+              <span>{continueTargetModule.estimatedMinutes} mnt</span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--comfort-text)] leading-[1.16] text-balance">
+              {continueTargetModule.title}
+            </h1>
+
+            <p className="text-xs sm:text-sm text-[var(--comfort-text-muted)] line-clamp-2 leading-relaxed comfort-prose">
+              {spotlightDesc}
+            </p>
+
+            {spotlightEquation && (
+              <div className="inline-flex items-center gap-2 pt-0.5 text-xs font-mono text-[var(--comfort-text-muted)]">
+                <span className="text-2xs font-sans font-medium opacity-75">Persamaan kunci:</span>
+                <span className="font-semibold text-[var(--comfort-accent)]">
+                  <SciFormula text={formatCleanEquation(spotlightEquation)} wrap />
+                </span>
+              </div>
             )}
 
-            {/* Measured Contrast Scrim for WCAG AA Legibility */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-slate-900/35"
-            />
-
-            {/* Top Kicker Row */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-2xs font-mono">
-              <div className="flex flex-wrap items-center gap-1.5 text-slate-200 tabular-nums">
-                <SpotlightDomainIcon
-                  className="w-3.5 h-3.5 text-teal-300 shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-sans font-bold text-white uppercase tracking-wide">
-                  {lastOpenedModule ? 'Lanjutkan Eksperimen' : 'Sorotan Praktikum 3D'}
-                </span>
-                <span aria-hidden="true" className="opacity-50">
-                  ·
-                </span>
-                <span className="capitalize text-teal-200 font-semibold">
-                  {continueTargetModule.domain}
-                </span>
-                {continueTargetModule.chapterNumber && (
-                  <>
-                    <span aria-hidden="true" className="opacity-50">
-                      ·
-                    </span>
-                    <span>Bab {continueTargetModule.chapterNumber}</span>
-                  </>
-                )}
-                <span aria-hidden="true" className="opacity-50">
-                  ·
-                </span>
-                <span>{continueTargetModule.estimatedMinutes} mnt</span>
-              </div>
-            </div>
-
-            {/* Bottom Content */}
-            <div className="relative z-10 pt-4">
-              <div className="space-y-1.5 max-w-xl">
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug text-balance">
-                  {continueTargetModule.title}
-                </h2>
-                <p className="text-xs text-slate-200/90 line-clamp-2 leading-relaxed">
-                  {spotlightDesc}
-                </p>
-              </div>
-            </div>
+            <AnimatePresence>
+              {dailyChallengeToast && (
+                <motion.div
+                  key="daily-challenge-toast"
+                  variants={BANNER_SLIDE_VARIANTS}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--comfort-success-soft)] border border-[var(--comfort-success-border)] text-2xs font-semibold text-[var(--comfort-success)]"
+                >
+                  {dailyChallengeToast}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Action Toolbar Footer */}
-          <div className="p-3 sm:px-4 sm:py-3 bg-[var(--comfort-surface)] border-t border-[var(--comfort-border)] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="space-y-4">
+            {/* Primary + Secondary CTA Pair */}
+            <div className="flex flex-wrap items-center gap-3">
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
@@ -540,32 +541,12 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   labSound.playClick();
                   handleSelectAndTrackExperiment(continueTargetModule);
                 }}
-                className="max-w-full min-w-0 min-h-[38px] px-4 py-2 rounded-lg comfort-btn-primary font-semibold text-xs flex items-center gap-2 cursor-pointer transition-colors shadow-2xs"
+                className="min-h-[42px] px-5 py-2.5 rounded-xl comfort-btn-primary font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shadow-xs"
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {lastOpenedModule
-                    ? `Lanjutkan Praktikum: ${lastOpenedModule.title}`
-                    : `Mulai Praktikum: ${continueTargetModule.title}`}
-                </span>
+                <span>{lastOpenedModule ? 'Lanjutkan Praktikum' : 'Mulai Praktikum'}</span>
               </motion.button>
 
-              <button
-                type="button"
-                data-testid="daily-lab-challenge-btn"
-                onClick={handleStartDailyLabChallenge}
-                className="min-h-[38px] px-3 py-2 rounded-lg comfort-btn-secondary font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                title="Kerjakan tantangan eksperimen acak hari ini dan raih +250 XP"
-              >
-                <Flame
-                  className="w-3.5 h-3.5 text-[var(--comfort-warning)] shrink-0"
-                  aria-hidden="true"
-                />
-                <span>Tantangan Sains (+250 XP)</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 data-testid="open-sandbox-workbench-btn"
@@ -573,12 +554,52 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   labSound.playClick(660);
                   setActiveSandboxMode(true);
                 }}
-                className="min-h-[38px] px-3 py-2 rounded-lg comfort-accent-soft border font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                title="Rakit rangkaian listrik, optik, dan titrasi fluida bebas di Open Sandbox"
+                className="min-h-[42px] px-4 py-2.5 rounded-xl comfort-btn-secondary font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                title="Rakit rangkaian listrik, optik, dan percobaan bebas tanpa batas"
               >
-                <Layers className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
-                <span>Open Sandbox</span>
+                <Layers className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+                <span>Eksperimen Bebas</span>
               </button>
+            </div>
+
+            {/* Quiet Secondary Utility Links */}
+            <div className="pt-3.5 border-t border-[var(--comfort-border)]/75 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--comfort-text-muted)]">
+              <button
+                type="button"
+                data-testid="lobby-open-beginner-tour-btn"
+                onClick={() => {
+                  labSound.playClick(620);
+                  setOnboardingTourOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[var(--comfort-accent)] hover:underline transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Panduan Pemula</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="daily-lab-challenge-btn"
+                onClick={handleStartDailyLabChallenge}
+                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+                title="Kerjakan tantangan eksperimen acak hari ini dan raih +250 XP"
+              >
+                <Flame className="w-3.5 h-3.5 text-[var(--comfort-warning)] shrink-0" aria-hidden="true" />
+                <span>Tantangan Harian</span>
+              </button>
+
+              {onOpenMysteryExam && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    labSound.playClick();
+                    onOpenMysteryExam();
+                  }}
+                  className="inline-flex items-center gap-1 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>Ujian Praktikum</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -590,146 +611,185 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   }
                   openModal('ai-mission-builder');
                 }}
-                className="min-h-[38px] px-2.5 py-2 rounded-lg border border-transparent text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Compass
-                  className="w-3.5 h-3.5 text-[var(--comfort-text-muted)]"
-                  aria-hidden="true"
-                />
-                <span>Misi AI Guru</span>
+                <Compass className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                <span>Misi Guru</span>
               </button>
 
-              {onOpenMysteryExam && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    labSound.playClick();
-                    onOpenMysteryExam();
-                  }}
-                  className="min-h-[38px] px-2.5 py-2 rounded-lg border border-transparent text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] font-medium text-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                >
-                  <span>Ujian Sampel →</span>
-                </button>
-              )}
+              <button
+                type="button"
+                data-testid="lobby-open-stem-portfolio-btn"
+                onClick={() => {
+                  labSound.playClick();
+                  openModal('portfolio');
+                }}
+                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <BarChart3 className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                <span>Catatan Prestasi</span>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Right 5 Cols: Student Learning Progress, Scientist Rank & STEM Mission Deck */}
+        {/* Right 5 Cols: Full-Height Studio Photography + Frosted Telemetry Strip */}
         <div
           data-testid="student-progress-xp-deck"
-          className="lg:col-span-5 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xs"
+          className="lg:col-span-5 relative min-h-[240px] lg:h-full bg-slate-900 border-t lg:border-t-0 lg:border-l border-[var(--comfort-border)] flex flex-col justify-end overflow-hidden group"
         >
-          <div className="space-y-3">
-            {/* Student Identity & Scientist Level Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex items-center gap-1.5 text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-                  <span>{studentName || 'Praktikan Sains'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{studentGroup || 'Kelompok 1'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[var(--comfort-accent)]">
-                    Jenjang {activeTier}
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-[var(--comfort-text)] truncate">
-                  Lv. {levelInfo.level} · {levelInfo.rankTitle}
-                </h3>
-              </div>
+          {!brokenImages[`hero-${continueTargetModule.domain}`] ? (
+            <img
+              src={spotlightPreviewUrl}
+              alt={`Studio Laboratorium ${continueTargetModule.domain}`}
+              referrerPolicy="no-referrer"
+              onError={() =>
+                setBrokenImages((prev) => ({
+                  ...prev,
+                  [`hero-${continueTargetModule.domain}`]: true,
+                }))
+              }
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950"
+            />
+          )}
 
-              <div className="text-right shrink-0 font-mono tabular-nums">
-                <div className="text-sm sm:text-base font-bold text-[var(--comfort-accent)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/45 to-slate-950/10"
+          />
+
+          {/* Calibrated Frosted Student Progress Card */}
+          <div className="relative z-10 m-3.5 sm:m-4 rounded-xl bg-slate-950/72 backdrop-blur-md border border-white/12 p-3.5 sm:p-4 text-white space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-2xs font-mono text-slate-300 truncate tabular-nums">
+                  {studentName || 'Praktikan Sains'} · {studentGroup || 'Kelompok 1'} · {activeTier}
+                </div>
+                <div className="text-sm font-bold tracking-tight truncate mt-0.5">
+                  Lv. {levelInfo.level} · {levelInfo.rankTitle}
+                </div>
+              </div>
+              <div className="text-right font-mono tabular-nums shrink-0">
+                <div className="text-sm font-bold text-teal-300">
                   {gamificationProfile.xp} XP
                 </div>
-                <div className="text-2xs text-[var(--comfort-text-muted)]">
-                  Target Lv. {levelInfo.level + 1}
+                <div className="text-2xs text-slate-300">
+                  {completedModuleIds.length}/{EXPERIMENT_CATALOG.length} modul
                 </div>
               </div>
             </div>
 
-            {/* Level XP Progress Bar */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-                <span>Progres Penguasaan Sains</span>
-                <span>
-                  {levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP ({levelInfo.progressPct}%)
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--comfort-accent-solid)] transition-all duration-300"
-                  style={{ width: `${Math.max(6, levelInfo.progressPct)}%` }}
-                />
-              </div>
+            <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: Math.min(1, Math.max(0.04, levelInfo.progressPct / 100)) }}
+                transition={{ duration: 0.42, ease: EASE_STUDIO }}
+                style={{ transformOrigin: 'left center' }}
+                className="h-full w-full rounded-full bg-gradient-to-r from-teal-400 to-emerald-300"
+              />
             </div>
 
-            {dailyChallengeToast && (
-              <div className="px-3 py-1.5 rounded-lg bg-[var(--comfort-success-soft)] border border-[var(--comfort-success-border)] text-2xs font-semibold text-[var(--comfort-success)]">
-                {dailyChallengeToast}
-              </div>
-            )}
-
-            {/* 3-Column Tabular Student Achievement Readout (Clean Typographic Strip) */}
-            <div className="grid grid-cols-3 divide-x divide-[var(--comfort-border)]/70 pt-2.5 border-t border-[var(--comfort-border)]/70">
-              <div className="pr-3">
-                <div className="font-mono text-sm sm:text-base font-bold text-[var(--comfort-text)] tabular-nums">
-                  {completedModuleIds.length}/{EXPERIMENT_CATALOG.length}
-                </div>
-                <div className="text-2xs text-[var(--comfort-text-muted)]">
-                  Modul Selesai
-                </div>
-              </div>
-
-              <div className="px-3">
-                <div className="font-mono text-sm sm:text-base font-bold text-[var(--comfort-accent)] tabular-nums">
-                  {recordsCount}
-                </div>
-                <div className="text-2xs text-[var(--comfort-text-muted)]">
-                  Data Observasi
-                </div>
-              </div>
-
-              <div className="pl-3">
-                <div className="font-mono text-sm sm:text-base font-bold text-[var(--comfort-text)] tabular-nums">
-                  {gamificationProfile.unlockedBadges.length}/5
-                </div>
-                <div className="text-2xs text-[var(--comfort-text-muted)]">
-                  Lencana Sains
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Quick Actions: STEM Portfolio & Curriculum Status */}
-          <div className="pt-3 border-t border-[var(--comfort-border)] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-2xs font-mono text-[var(--comfort-text-muted)] tabular-nums">
-              <Award className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
-              <span>
-                Kurikulum {domainCurriculumProgress.overallPct}% ·{' '}
-                {lobbyViewMode === 'chapters'
-                  ? `${filteredChapters.length} Bab`
-                  : `${filteredModules.length} Modul`}
+            <div className="flex items-center justify-between text-2xs font-mono text-slate-300 tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <Award className="w-3.5 h-3.5 text-teal-300 shrink-0" aria-hidden="true" />
+                <span>{recordsCount} observasi · {gamificationProfile.unlockedBadges.length}/5 lencana</span>
               </span>
+              <span className="font-semibold text-white">Kurikulum {domainCurriculumProgress.overallPct}%</span>
             </div>
-
-            <button
-              type="button"
-              data-testid="lobby-open-stem-portfolio-btn"
-              onClick={() => {
-                labSound.playClick();
-                openModal('portfolio');
-              }}
-              className="min-h-[34px] px-3 py-1.5 rounded-lg comfort-btn-secondary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
-              <span>Portofolio STEM</span>
-            </button>
           </div>
         </div>
       </section>
 
-      {/* Interactive 4 Science Domains Explorer Cards */}
+      {/* Ultra-Compact Collapsible 4-Step Beginner Orientation Ribbon */}
+      <section
+        data-testid="lobby-beginner-roadmap"
+        aria-label="Alur Praktikum dalam 4 Langkah Mudah"
+        className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)]/85 overflow-hidden"
+      >
+        <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Compass className="w-4 h-4 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+            <h2 className="text-xs font-semibold text-[var(--comfort-text)] truncate">
+              Alur Praktikum 4 Langkah
+            </h2>
+            {!roadmapExpanded && (
+              <span className="hidden md:inline text-2xs text-[var(--comfort-text-muted)] truncate">
+                01. Pilih Topik · 02. Baca Persiapan · 03. Coba &amp; Catat Data · 04. Grafik &amp; Laporan
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid="toggle-lobby-roadmap-btn"
+            aria-expanded={roadmapExpanded}
+            onClick={() => {
+              labSound.playClick();
+              setRoadmapExpanded((prev) => {
+                const next = !prev;
+                try {
+                  window.localStorage.setItem('ruanglab:lobby_roadmap_hidden', next ? 'false' : 'true');
+                } catch {
+                  // ignore storage errors
+                }
+                return next;
+              });
+            }}
+            className="text-2xs font-semibold text-[var(--comfort-accent)] hover:underline transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {roadmapExpanded ? 'Ringkas' : 'Lihat Detail'}
+          </button>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {roadmapExpanded && (
+            <motion.div
+              key="lobby-roadmap-body"
+              variants={ACCORDION_BODY_VARIANTS}
+              initial="collapsed"
+              animate="expanded"
+              exit="collapsed"
+              className="overflow-hidden"
+            >
+              <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-[var(--comfort-border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--comfort-border)]">
+                {LOBBY_BEGINNER_ROADMAP.map((step) => (
+                  <li key={step.stepNumber} className="px-4 py-3 flex items-start gap-2.5">
+                    <span className="font-mono text-2xs font-bold text-[var(--comfort-accent)] shrink-0 mt-0.5 tabular-nums">
+                      0{step.stepNumber}.
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs font-semibold text-[var(--comfort-text)]">
+                        {step.title}
+                      </div>
+                      <p className="text-2xs text-[var(--comfort-text-muted)] leading-relaxed">
+                        {step.description}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+
+      {/* Clear Section Cue for Choosing Subject & Topic */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1 pt-1">
+        <div>
+          <h2 className="text-sm sm:text-base font-bold text-[var(--comfort-text)] tracking-tight">
+            Pilih Mata Pelajaran &amp; Topik Praktikum
+          </h2>
+          <p className="text-xs text-[var(--comfort-text-muted)]">
+            Klik salah satu bidang ilmu di bawah, atau ketik nama topik yang ingin dipelajari.
+          </p>
+        </div>
+      </div>
+
+      {/* 5 Science Domains Minimal Switcher */}
       <ScienceDomainExplorerGrid
         domains={domainCurriculumProgress.domains}
         selectedDomain={lobbySelectedDomain}
@@ -740,177 +800,153 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
         onSelectDomain={setLobbySelectedDomain}
       />
 
-      {/* Unified Workspace Filter & Search Bar */}
-      <div className="rounded-xl bg-[var(--comfort-surface)] border border-[var(--comfort-border)] divide-y divide-[var(--comfort-border)]">
-        {/* Flat Compact Filter & Inline Search Bar */}
+      {/* Crisp Single-Row Workspace Filter & Search Bar */}
+      <div className="rounded-xl studio-surface divide-y divide-[var(--comfort-border)]">
         <div
           data-testid="lobby-compact-filter-bar"
-          className="flex flex-col lg:flex-row lg:flex-wrap 2xl:flex-nowrap items-stretch lg:items-center justify-between gap-2 px-3 py-2.5 bg-[var(--comfort-surface-subtle)]/50"
+          className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 px-3 py-2"
         >
-          {/* Inline Quick Search Input (Shortcut '/') */}
-          <div className="relative flex items-center w-full lg:w-52 shrink-0">
-            <Search
-              className="w-3.5 h-3.5 text-[var(--comfort-text-muted)] absolute left-2.5 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              ref={inlineSearchRef}
-              type="text"
-              data-testid="lobby-inline-search-input"
-              value={lobbySearchQuery}
-              onChange={(e) => setLobbySearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setLobbySearchQuery('');
-                  inlineSearchRef.current?.blur();
-                }
-              }}
-              placeholder="Cari modul atau bab..."
-              aria-label="Cari modul praktikum di lobi"
-              className="w-full min-h-[36px] pl-8 pr-8 py-1.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] focus:border-[var(--comfort-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--comfort-accent)]/25 text-xs text-[var(--comfort-text)] placeholder-[var(--comfort-text-muted)] transition-colors"
-            />
-            {lobbySearchQuery ? (
+          {/* Left: Inline Search + Active Domain Reset */}
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="relative flex items-center w-full md:max-w-xs">
+              <Search
+                className="w-3.5 h-3.5 text-[var(--comfort-text-muted)] absolute left-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={inlineSearchRef}
+                type="text"
+                data-testid="lobby-inline-search-input"
+                value={lobbySearchQuery}
+                onChange={(e) => setLobbySearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setLobbySearchQuery('');
+                    inlineSearchRef.current?.blur();
+                  }
+                }}
+                placeholder="Cari modul atau bab..."
+                aria-label="Cari modul praktikum di lobi"
+                className="w-full h-9 pl-8 pr-8 rounded-lg bg-[var(--comfort-surface-subtle)]/70 border border-transparent focus:border-[var(--comfort-accent)] focus:bg-[var(--comfort-surface)] focus:outline-none text-xs text-[var(--comfort-text)] placeholder-[var(--comfort-text-muted)] transition-colors"
+              />
+              {lobbySearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    labSound.playClick();
+                    setLobbySearchQuery('');
+                    inlineSearchRef.current?.focus();
+                  }}
+                  aria-label="Hapus kata kunci pencarian"
+                  className="absolute right-1.5 p-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <kbd
+                  aria-hidden="true"
+                  className="hidden sm:inline-block absolute right-2 px-1.5 py-0.5 rounded bg-[var(--comfort-surface)] border border-[var(--comfort-border)] font-mono text-2xs text-[var(--comfort-text-muted)] leading-none pointer-events-none"
+                >
+                  /
+                </kbd>
+              )}
+            </div>
+
+            {lobbySelectedDomain !== 'all' && (
               <button
                 type="button"
                 onClick={() => {
                   labSound.playClick();
-                  setLobbySearchQuery('');
-                  inlineSearchRef.current?.focus();
+                  setLobbySelectedDomain('all');
                 }}
-                aria-label="Hapus kata kunci pencarian"
-                className="absolute right-1.5 p-1 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] cursor-pointer"
+                className="h-8 px-2.5 rounded-lg comfort-accent-soft border text-2xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 capitalize"
               >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{lobbySelectedDomain}</span>
+                <X className="w-3 h-3" aria-hidden="true" />
               </button>
-            ) : (
-              <kbd
-                aria-hidden="true"
-                className="hidden sm:inline-block absolute right-2 px-1.5 py-0.5 rounded bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono text-2xs text-[var(--comfort-text-muted)] leading-none pointer-events-none"
-              >
-                /
-              </kbd>
             )}
           </div>
 
-          <span className="hidden lg:block w-px h-4 bg-[var(--comfort-border)] shrink-0" aria-hidden="true" />
+          {/* Right: View Mode + Jenjang + Advanced Filters */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            {/* View Mode Toggle */}
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--comfort-surface-subtle)] shrink-0">
+              {(
+                [
+                  { id: 'chapters', label: 'Bab', Icon: BookOpen },
+                  { id: 'all', label: 'Semua Modul', Icon: Layers },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = lobbyViewMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick();
+                      setLobbyViewMode(id);
+                    }}
+                    className={`relative px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'text-[var(--comfort-text)]'
+                        : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="lobby-view-mode-pill"
+                        transition={SPRING_LAYOUT_PILL}
+                        className="pointer-events-none absolute inset-0 rounded-md bg-[var(--comfort-surface)] shadow-2xs"
+                      />
+                    )}
+                    <Icon className="w-3.5 h-3.5 relative z-10 text-[var(--comfort-accent)]" aria-hidden="true" />
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* View Mode Segmented Control */}
-          <div className="flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: 'chapters', label: 'Bab Kurikulum', Icon: BookOpen },
-                { id: 'all', label: 'Semua Modul', Icon: Layers },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = lobbyViewMode === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    labSound.playClick();
-                    setLobbyViewMode(id);
-                  }}
-                  className={`relative px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-1 sm:flex-initial justify-center ${
-                    active
-                      ? 'text-white'
-                      : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="lobby-view-mode-pill"
-                      transition={SPRING_LAYOUT_PILL}
-                      className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--comfort-accent-solid)]"
-                    />
-                  )}
-                  <Icon className="w-3.5 h-3.5 relative z-10" aria-hidden="true" />
-                  <span className="relative z-10">{label}</span>
-                </button>
-              );
-            })}
-          </div>
+            <span className="hidden md:block w-px h-4 bg-[var(--comfort-border)] shrink-0" aria-hidden="true" />
 
-          <span className="hidden lg:block w-px h-4 bg-[var(--comfort-border)] shrink-0" aria-hidden="true" />
-
-          {/* Domain Filter Tabs */}
-          <div className="flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar">
-            {[
-              { id: 'all', label: 'Semua' },
-              { id: 'fisika', label: 'Fisika' },
-              { id: 'kimia', label: 'Kimia' },
-              { id: 'biologi', label: 'Biologi' },
-              { id: 'astronomi', label: 'Astronomi' },
-              { id: 'kebumian', label: 'Kebumian' },
-            ].map((tab) => {
-              const isSelected = lobbySelectedDomain === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    labSound.playClick();
-                    setLobbySelectedDomain(tab.id as ScienceDomain | 'all');
-                  }}
-                  className={`relative px-2 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    isSelected
-                      ? 'text-[var(--comfort-accent)]'
-                      : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                  }`}
-                >
-                  {isSelected && (
-                    <motion.span
-                      layoutId="lobby-domain-active-pill"
-                      transition={SPRING_LAYOUT_PILL}
-                      className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--comfort-accent-soft)] border border-[var(--comfort-accent-border)]"
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <span className="hidden lg:block w-px h-4 bg-[var(--comfort-border)] shrink-0" aria-hidden="true" />
-
-          {/* Jenjang Selector */}
-          <div
-            role="group"
-            aria-label="Filter Jenjang Pendidikan"
-            className="flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar"
-          >
-            {(['Semua', 'SMP', 'SMA', 'Mahasiswa'] as const).map((tierLabel) => {
-              const targetValue: 'all' | EducationTier =
-                tierLabel === 'Semua' ? 'all' : tierLabel;
-              const active = jenjangFilter === targetValue;
-              return (
-                <button
-                  key={tierLabel}
-                  type="button"
-                  onClick={() => {
-                    labSound.playClick();
-                    setJenjangFilter(targetValue);
-                    if (targetValue !== 'all') {
-                      onTierChange(targetValue);
-                    }
-                  }}
-                  className={`relative px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'text-[var(--comfort-accent)]'
-                      : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="lobby-tier-active-pill"
-                      transition={SPRING_LAYOUT_PILL}
-                      className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--comfort-accent-soft)] border border-[var(--comfort-accent-border)]"
-                    />
-                  )}
-                  <span className="relative z-10">{tierLabel}</span>
-                </button>
-              );
-            })}
+            {/* Jenjang Selector */}
+            <div
+              role="group"
+              aria-label="Filter Jenjang Pendidikan"
+              className="flex items-center gap-0.5 shrink-0 overflow-x-auto no-scrollbar"
+            >
+              {(['Semua', 'SMP', 'SMA', 'Mahasiswa'] as const).map((tierLabel) => {
+                const targetValue: 'all' | EducationTier =
+                  tierLabel === 'Semua' ? 'all' : tierLabel;
+                const active = jenjangFilter === targetValue;
+                return (
+                  <button
+                    key={tierLabel}
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick();
+                      setJenjangFilter(targetValue);
+                      if (targetValue !== 'all') {
+                        onTierChange(targetValue);
+                      }
+                    }}
+                    className={`relative px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'text-[var(--comfort-accent)] font-semibold'
+                        : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="lobby-tier-active-pill"
+                        transition={SPRING_LAYOUT_PILL}
+                        className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--comfort-accent-soft)]"
+                      />
+                    )}
+                    <span className="relative z-10">{tierLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               type="button"
@@ -920,19 +956,17 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 setAdvancedFiltersOpen((prev) => !prev);
               }}
               aria-expanded={advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all'}
-              className={`ml-auto inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg border text-2xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all'
                   ? 'comfort-accent-soft'
-                  : 'border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text)] hover:border-[var(--comfort-accent-border)]'
+                  : 'border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
-              <span>
-                Progres &amp; Filter
-                {statusFilter !== 'all' || difficultyFilter !== 'all'
-                  ? ' •'
-                  : ` (${domainCurriculumProgress.overallPct}%)`}
-              </span>
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Filter</span>
+              {(statusFilter !== 'all' || difficultyFilter !== 'all') && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--comfort-accent)]" aria-hidden="true" />
+              )}
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-150 ${
                   advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all'
@@ -946,11 +980,20 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
         </div>
 
         {/* Row 2: Domain Curriculum Progress & Status/Difficulty Micro-Filters (collapsed by default) */}
-        {(advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all') && (
-          <div
-            data-testid="lobby-domain-progress-strip"
-            className="px-4 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 text-xs bg-[var(--comfort-surface)]"
-          >
+        <AnimatePresence initial={false}>
+          {(advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all') && (
+            <motion.div
+              key="lobby-advanced-filters-body"
+              variants={ACCORDION_BODY_VARIANTS}
+              initial="collapsed"
+              animate="expanded"
+              exit="collapsed"
+              className="overflow-hidden"
+            >
+              <div
+                data-testid="lobby-domain-progress-strip"
+                className="px-4 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 text-xs bg-[var(--comfort-surface)]"
+              >
             {/* Per-domain Curriculum Progress Bars */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="text-2xs font-mono font-semibold text-[var(--comfort-text-muted)] tabular-nums shrink-0">
@@ -1052,15 +1095,26 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 <option value="3">Lanjut</option>
               </select>
             </div>
-          </div>
-        )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Active Filter Summary Strip (only visible when filtering/searching) */}
-        {hasActiveFilters && (
-          <div
-            data-testid="lobby-active-filter-strip"
-            className="px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--comfort-surface-subtle)]/70 text-2xs"
-          >
+        <AnimatePresence initial={false}>
+          {hasActiveFilters && (
+            <motion.div
+              key="lobby-active-filter-strip"
+              variants={ACCORDION_BODY_VARIANTS}
+              initial="collapsed"
+              animate="expanded"
+              exit="collapsed"
+              className="overflow-hidden"
+            >
+              <div
+                data-testid="lobby-active-filter-strip"
+                className="px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--comfort-surface-subtle)]/70 text-2xs"
+              >
             <div className="flex flex-wrap items-center gap-2 text-[var(--comfort-text-muted)]">
               <span className="font-mono font-semibold text-[var(--comfort-text)] tabular-nums">
                 Menampilkan {lobbyViewMode === 'chapters' ? `${filteredChapters.length} bab` : `${filteredModules.length} modul`}
@@ -1086,11 +1140,13 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               onClick={handleResetAllFilters}
               className="px-2.5 py-1 rounded-lg comfort-btn-secondary text-2xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <X className="w-3 h-3" aria-hidden="true" />
-              <span>Reset Filter</span>
-            </button>
-          </div>
-        )}
+                <X className="w-3 h-3" aria-hidden="true" />
+                <span>Reset Filter</span>
+              </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {badges.length > 0 && <AchievementBadgesStrip badges={badges} />}
@@ -1125,12 +1181,13 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
             <>
               {filteredChapters.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredChapters.map((ch) => (
+                  {filteredChapters.map((ch, idx) => (
                     <ChapterCatalogCard
                       key={ch.id}
                       chapter={ch}
                       completedModuleIds={completedModuleIds}
                       onOpenChapter={setDetailChapter}
+                      animationIndex={idx}
                     />
                   ))}
                 </div>
@@ -1142,7 +1199,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                     Hasil Modul untuk &ldquo;{lobbySearchQuery.trim()}&rdquo; ({filteredModules.length})
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-                    {filteredModules.map((exp) => (
+                    {filteredModules.map((exp, idx) => (
                       <ModuleCatalogCard
                         key={exp.id}
                         exp={exp}
@@ -1151,6 +1208,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                         onToggleBookmark={handleToggleBookmark}
                         tierLabel={cardTierLabel}
                         onSelect={handleSelectAndTrackExperiment}
+                        animationIndex={idx}
                       />
                     ))}
                   </div>
@@ -1186,7 +1244,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-          {filteredModules.map((exp) => (
+          {filteredModules.map((exp, idx) => (
             <ModuleCatalogCard
               key={exp.id}
               exp={exp}
@@ -1195,6 +1253,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               onToggleBookmark={handleToggleBookmark}
               tierLabel={cardTierLabel}
               onSelect={handleSelectAndTrackExperiment}
+              animationIndex={idx}
             />
           ))}
         </div>

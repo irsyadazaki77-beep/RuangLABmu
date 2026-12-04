@@ -5,7 +5,8 @@ export type AstronomyMode =
   | 'stellar-wien-spectrum'
   | 'hubble-expansion'
   | 'planetary-atmosphere-greenhouse'
-  | 'doppler-redshift-binary';
+  | 'doppler-redshift-binary'
+  | 'gravitational-lensing';
 
 export interface SolarPlanetPreset {
   id: string;
@@ -54,6 +55,11 @@ export interface AstronomyParams {
   binaryMass2Solar?: number; // M2 (0.3 - 5.0 M_sun)
   binarySeparationAu?: number; // a (0.10 - 2.00 AU)
   binaryInclinationDeg?: number; // i (0 - 90 deg)
+  // Gravitational Lensing & Einstein Ring (General Relativity)
+  lensMass12Solar?: number; // M_lens in 10^12 M_sun (0.5 - 50)
+  sourceAlignmentArcsec?: number; // beta offset (0.02 - 3.0 arcsec)
+  lensDistanceGpc?: number; // D_L (0.2 - 3.0 Gpc)
+  sourceDistanceGpc?: number; // D_S (0.6 - 6.0 Gpc)
 }
 
 export interface AstronomyMetrics {
@@ -106,6 +112,12 @@ export interface AstronomyMetrics {
   binaryMaxDopplerShiftNm?: number; // Delta lambda max H-alpha (nm)
   binaryRedshiftMaxLambdaNm?: number; // 656.28 + Delta lambda (nm)
   binaryBlueshiftMinLambdaNm?: number; // 656.28 - Delta lambda (nm)
+  // Gravitational Lensing & Einstein Ring Metrics
+  einsteinRadiusArcsec?: number; // theta_E (arcsec)
+  lensingMagnification?: number; // mu = (u^2 + 2) / (u * sqrt(u^2 + 4))
+  lensingImageSeparationArcsec?: number; // Delta theta = sqrt(beta^2 + 4*theta_E^2)
+  lensSchwarzschildAu?: number; // R_s in AU
+  normalizedImpactU?: number; // u = beta / theta_E
 }
 
 export const SOLAR_PLANET_PRESETS: SolarPlanetPreset[] = [
@@ -423,6 +435,30 @@ export function calculateAstronomyMetrics(
   const binaryRedshiftMaxLambdaNm = H_ALPHA_NM + binaryMaxDopplerShiftNm;
   const binaryBlueshiftMinLambdaNm = H_ALPHA_NM - binaryMaxDopplerShiftNm;
 
+  // 6. Gravitational Lensing & Einstein Ring (General Relativity)
+  // theta_E = sqrt((4GM / c^2) * (D_LS / (D_L * D_S))) in rad -> arcsec (1 rad = 206264.806 arcsec)
+  // Numerical constant: for M in 10^12 M_sun and D in Gpc:
+  // 4 G (10^12 M_sun) / c^2 = 5.908e15 m; 1 Gpc = 3.08567758e25 m
+  // theta_E(arcsec) = 206264.806 * sqrt(5.908e15 / 3.08567758e25) * sqrt(M12 * D_LS / (D_L * D_S))
+  //                 ≈ 2.854 * sqrt(M12 * D_LS / (D_L * D_S))
+  const lensMass12 = Math.max(0.1, finiteAstroOr(params.lensMass12Solar, 8.0));
+  const dL = Math.max(0.1, finiteAstroOr(params.lensDistanceGpc, 1.0));
+  const dS = Math.max(dL + 0.15, finiteAstroOr(params.sourceDistanceGpc, 2.5));
+  const dLS = Math.max(0.05, dS - dL);
+  const betaArcsec = Math.max(0.02, finiteAstroOr(params.sourceAlignmentArcsec, 0.25));
+  const einsteinRadiusArcsec = 2.854 * Math.sqrt((lensMass12 * dLS) / (dL * dS));
+  const normalizedImpactU = betaArcsec / Math.max(einsteinRadiusArcsec, 1e-4);
+  const lensingMagnification = Math.min(
+    60,
+    (normalizedImpactU * normalizedImpactU + 2) /
+      (normalizedImpactU * Math.sqrt(normalizedImpactU * normalizedImpactU + 4))
+  );
+  const lensingImageSeparationArcsec = Math.sqrt(
+    betaArcsec * betaArcsec + 4 * einsteinRadiusArcsec * einsteinRadiusArcsec
+  );
+  // Schwarzschild radius of 10^12 M_sun in AU: R_s = 2.953e12 km / 1.496e8 km/AU ≈ 19739 AU per 10^12 M_sun
+  const lensSchwarzschildAu = lensMass12 * 19739.3;
+
   return {
     orbitalPeriodYears: safeAstroRound(orbitalPeriodYears, 3),
     perihelionAu: safeAstroRound(perihelionAu, 3),
@@ -475,6 +511,11 @@ export function calculateAstronomyMetrics(
     binaryMaxDopplerShiftNm: safeAstroRound(binaryMaxDopplerShiftNm, 4),
     binaryRedshiftMaxLambdaNm: safeAstroRound(binaryRedshiftMaxLambdaNm, 4),
     binaryBlueshiftMinLambdaNm: safeAstroRound(binaryBlueshiftMinLambdaNm, 4),
+    einsteinRadiusArcsec: safeAstroRound(einsteinRadiusArcsec, 3),
+    lensingMagnification: safeAstroRound(lensingMagnification, 2),
+    lensingImageSeparationArcsec: safeAstroRound(lensingImageSeparationArcsec, 3),
+    lensSchwarzschildAu: safeAstroRound(lensSchwarzschildAu, 0),
+    normalizedImpactU: safeAstroRound(normalizedImpactU, 3),
   };
 }
 

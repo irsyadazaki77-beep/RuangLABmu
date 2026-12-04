@@ -18,6 +18,7 @@ import {
 import {
   AutoSaveVersionCoordinator,
   resolveAutosaveConflictNextVersion,
+  resolveRemoteAutosaveScope,
 } from '../hooks/useLabSessionAutoSave';
 import os from 'os';
 
@@ -518,5 +519,34 @@ describe('3T-Ready Architecture: Pillar 6 - Offline Backoff & Autosave Conflict 
     assert.equal(coord.canCommit(ticket2.version, ticket2.signal), true);
     assert.equal(coord.markCommitted(ticket2.version, ticket2.signal), true);
     assert.equal(coord.getCommittedVersion(), 2);
+  });
+
+  it('aligns remote autosave scope to authenticated student sub and falls back cleanly offline', () => {
+    const authScope = resolveRemoteAutosaveScope({
+      localStudentId: 'siswa-lokal',
+      activeModuleId: 'newton-incline',
+      sessionToken: 'st-token-1234567890abcdef',
+      authSession: {
+        sub: 'stu-verified-42',
+        role: 'student',
+        schoolId: 'sma-merdeka-1',
+      },
+    });
+    assert.equal(authScope.remoteStudentId, 'stu-verified-42');
+    assert.equal(authScope.schoolId, 'sma-merdeka-1');
+    assert.equal(authScope.remoteStorageKey, 'ruanglab_session_stu-verified-42_newton-incline');
+
+    const fallbackScope = resolveRemoteAutosaveScope({
+      localStudentId: 'siswa-lokal',
+      activeModuleId: 'newton-incline',
+      sessionToken: 'st-token-1234567890abcdef',
+      authSession: null,
+    });
+    assert.equal(fallbackScope.remoteStudentId, 'siswa-lokal__1234567890abcdef');
+    assert.equal(fallbackScope.schoolId, 'default-school');
+    assert.equal(
+      fallbackScope.remoteStorageKey,
+      'ruanglab_session_siswa-lokal__1234567890abcdef_newton-incline'
+    );
   });
 });

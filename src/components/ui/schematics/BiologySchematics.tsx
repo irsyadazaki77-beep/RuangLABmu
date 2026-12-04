@@ -267,7 +267,41 @@ export const BiologySchematics: React.FC<DomainSchematicProps> = ({
     );
   }
 
-  // 8. Cell Osmosis & Plasmolysis Membrane (osmosis-plasmolysis)
+  // 8. Microbiology Bacterial Growth & Kirby-Bauer Antibiotic Zone (microbiology-antibiotic)
+  if (
+    moduleId === 'microbiology-antibiotic' ||
+    keyText.includes('antibiotik') ||
+    keyText.includes('kirby') ||
+    keyText.includes('bakteri') ||
+    keyText.includes('mikrobiologi')
+  ) {
+    return (
+      <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* 90 mm Petri Dish with Agar & Clear Zone of Inhibition */}
+        <circle cx="92" cy="56" r="38" fill="#f59e0b" fillOpacity="0.14" stroke="#94a3b8" />
+        {/* Bacterial colonies around outer lawn */}
+        {[
+          [64, 42], [72, 28], [114, 30], [122, 46], [120, 70], [104, 84], [74, 82], [62, 66],
+        ].map(([cx, cy], idx) => (
+          <circle key={idx} cx={cx} cy={cy} r="2.6" fill="#facc15" stroke="none" />
+        ))}
+        {/* Clear Zone of Inhibition Ring */}
+        <circle cx="92" cy="56" r="20" fill="#10b981" fillOpacity="0.16" stroke="#10b981" strokeDasharray="3 2" />
+        {/* Central 6 mm Antibiotic Disc */}
+        <circle cx="92" cy="56" r="5" fill="#f8fafc" stroke="#38bdf8" />
+        {/* Logistic growth curve N(t) on right */}
+        <line x1="154" y1="88" x2="252" y2="88" strokeOpacity="0.5" />
+        <line x1="154" y1="24" x2="154" y2="88" strokeOpacity="0.5" />
+        <path d="M 156 84 C 184 82, 198 34, 248 30" stroke="#10b981" strokeWidth="1.8" />
+        <line x1="154" y1="30" x2="250" y2="30" stroke="#f59e0b" strokeDasharray="3 2" strokeOpacity="0.6" />
+        <text x="158" y="21" fill="#10b981" fontSize="8.5" fontFamily="IBM Plex Mono, monospace" stroke="none">
+          Zona CLSI (mm) · N(t)
+        </text>
+      </g>
+    );
+  }
+
+  // 9. Cell Osmosis & Plasmolysis Membrane (osmosis-plasmolysis)
   return (
     <g stroke={accent} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* Semipermeable phospholipid bilayer */}

@@ -4,6 +4,7 @@ import { PhysicsSchematics } from './schematics/PhysicsSchematics';
 import { ChemistrySchematics } from './schematics/ChemistrySchematics';
 import { BiologySchematics } from './schematics/BiologySchematics';
 import { AstronomySchematics } from './schematics/AstronomySchematics';
+import { EarthScienceSchematics } from './schematics/EarthScienceSchematics';
 
 export const DOMAIN_SCHEMATIC_COLORS: Record<ScienceDomain, string> = {
   fisika: '#0ea5e9',
@@ -39,6 +40,8 @@ export const ModuleSchematicIllustration: React.FC<ModuleSchematicIllustrationPr
         return <ChemistrySchematics moduleId={moduleId} keyText={keyText} accent={accent} />;
       case 'biologi':
         return <BiologySchematics moduleId={moduleId} keyText={keyText} accent={accent} />;
+      case 'kebumian':
+        return <EarthScienceSchematics moduleId={moduleId} keyText={keyText} accent={accent} />;
       case 'astronomi':
       default:
         return <AstronomySchematics moduleId={moduleId} keyText={keyText} accent={accent} />;

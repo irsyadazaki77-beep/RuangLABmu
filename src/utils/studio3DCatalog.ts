@@ -92,6 +92,12 @@ const PHYSICS_CAMERAS: ModeCameraMap = {
     top: { pos: [0.0, 12.8, 0.5], target: [0.0, 1.35, 0.0] },
     focus: { pos: [2.2, 2.4, 5.8], target: [0.15, 1.55, 0.0] },
   },
+  archimedes: {
+    isometric: { pos: [4.6, 4.5, 10.0], target: [0.0, 1.85, 0.0] },
+    front: { pos: [0.0, 2.2, 10.8], target: [0.0, 1.85, 0.0] },
+    top: { pos: [0.0, 12.4, 0.5], target: [0.0, 1.4, 0.0] },
+    focus: { pos: [2.2, 2.3, 5.6], target: [0.0, 1.6, 0.0] },
+  },
 };
 
 const CHEMISTRY_CAMERAS: ModeCameraMap = {
@@ -142,6 +148,12 @@ const CHEMISTRY_CAMERAS: ModeCameraMap = {
     front: { pos: [0.0, 2.5, 11.4], target: [0.0, 1.5, 0.0] },
     top: { pos: [0.0, 13.0, 0.5], target: [0.0, 1.3, 0.0] },
     focus: { pos: [2.1, 2.4, 5.6], target: [0.0, 1.5, 0.0] },
+  },
+  buffer: {
+    isometric: { pos: [4.5, 4.7, 10.2], target: [0.0, 1.55, 0.0] },
+    front: { pos: [0.0, 2.4, 11.0], target: [0.0, 1.55, 0.0] },
+    top: { pos: [0.0, 12.8, 0.5], target: [0.0, 1.3, 0.0] },
+    focus: { pos: [2.2, 2.3, 5.5], target: [0.0, 1.45, 0.0] },
   },
 };
 
@@ -200,6 +212,12 @@ const BIOLOGY_CAMERAS: ModeCameraMap = {
     top: { pos: [0.0, 12.2, 0.5], target: [0.0, 0.9, 0.0] },
     focus: { pos: [1.8, 2.2, 5.0], target: [0.4, 1.1, 0.0] },
   },
+  microbiology: {
+    isometric: { pos: [3.2, 5.0, 7.6], target: [0.0, 1.1, 0.0] },
+    front: { pos: [0.0, 3.2, 8.6], target: [0.0, 1.1, 0.0] },
+    top: { pos: [0.0, 8.8, 0.4], target: [0.0, 1.0, 0.0] },
+    focus: { pos: [1.2, 3.8, 4.4], target: [0.0, 1.05, 0.0] },
+  },
 };
 
 const ASTRONOMY_CAMERAS: ModeCameraMap = {
@@ -245,6 +263,12 @@ const ASTRONOMY_CAMERAS: ModeCameraMap = {
     top: { pos: [0.0, 15.2, 0.5], target: [0, 0, 0] },
     focus: { pos: [2.2, 2.4, 7.8], target: [0, 0.2, 0] },
   },
+  lensing: {
+    isometric: { pos: [4.6, 4.4, 12.2], target: [0, 0.1, 0] },
+    front: { pos: [0.0, 0.8, 13.0], target: [0, 0.1, 0] },
+    top: { pos: [0.0, 15.4, 0.5], target: [0, 0, 0] },
+    focus: { pos: [2.4, 2.2, 8.0], target: [0, 0.1, 0] },
+  },
 };
 
 const EARTH_CAMERAS: ModeCameraMap = {
@@ -272,6 +296,18 @@ const EARTH_CAMERAS: ModeCameraMap = {
     top: { pos: [0.2, 12.2, 0.5], target: [0.2, 1.2, 0] },
     focus: { pos: [2.0, 2.2, 5.4], target: [-1.2, 1.4, 0] },
   },
+  'earth-volcano': {
+    isometric: { pos: [5.6, 5.2, 11.2], target: [0.2, 1.85, 0] },
+    front: { pos: [0.2, 2.6, 12.0], target: [0.2, 1.85, 0] },
+    top: { pos: [0.2, 14.0, 0.5], target: [0.2, 1.2, 0] },
+    focus: { pos: [2.4, 2.8, 6.4], target: [0.8, 1.9, 0] },
+  },
+  'earth-tsunami': {
+    isometric: { pos: [5.4, 4.8, 11.0], target: [0.0, 1.35, 0] },
+    front: { pos: [0.0, 2.2, 11.8], target: [0.0, 1.35, 0] },
+    top: { pos: [0.0, 13.6, 0.5], target: [0.0, 1.0, 0] },
+    focus: { pos: [2.6, 2.4, 6.2], target: [1.6, 1.3, 0] },
+  },
 };
 
 export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): string {
@@ -288,6 +324,7 @@ export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): s
     if (m.includes('gravity') || m.includes('orbital')) return 'gravity';
     if (m.includes('melde') || m.includes('standing') || m.includes('wave')) return 'melde';
     if (m.includes('faraday') || m.includes('induction')) return 'faraday';
+    if (m.includes('archimedes') || m.includes('buoyancy')) return 'archimedes';
     return 'incline';
   }
   if (domain === 'chemistry') {
@@ -298,6 +335,7 @@ export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): s
     if (m.includes('kinetic') || m.includes('arrhenius')) return 'kinetics';
     if (m.includes('spectro') || m.includes('beer')) return 'spectrophotometry';
     if (m.includes('equilibrium') || m.includes('lechatelier')) return 'lechatelier';
+    if (m.includes('buffer') || m.includes('henderson')) return 'buffer';
     return 'calorimetry';
   }
   if (domain === 'biology') {
@@ -306,6 +344,7 @@ export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): s
     if (m.includes('predator') || m.includes('prey')) return 'predator-prey';
     if (m.includes('mendel') || m.includes('genetics') || m.includes('dihybrid')) return 'mendel';
     if (m.includes('pcr') || m.includes('electrophoresis') || m.includes('dna')) return 'pcr';
+    if (m.includes('microbio') || m.includes('antibiotic')) return 'microbiology';
     if (m.includes('heart') || m.includes('cardio')) return 'anatomy-heart';
     if (m.includes('lung') || m.includes('respir')) return 'anatomy-lungs';
     if (m.includes('neural') || m.includes('neuron') || m.includes('synapse')) return 'anatomy-neuron';
@@ -315,6 +354,8 @@ export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): s
     if (m.includes('greenhouse') || m.includes('radiation')) return 'earth-greenhouse';
     if (m.includes('hydrology') || m.includes('darcy')) return 'earth-hydrology';
     if (m.includes('decay') || m.includes('radioactive')) return 'earth-decay';
+    if (m.includes('volcano') || m.includes('plate')) return 'earth-volcano';
+    if (m.includes('tsunami') || m.includes('shoaling')) return 'earth-tsunami';
     return 'earth-seismic';
   }
   if (m.includes('milky') || m.includes('galaxy') || m.includes('rotation')) return 'milky-way';
@@ -323,6 +364,7 @@ export function normalizeStudioModeKey(domain: StudioDomain, rawMode: string): s
   if (m.includes('hubble') || m.includes('expansion')) return 'hubble';
   if (m.includes('atmosphere') || m.includes('greenhouse') || m.includes('planetary')) return 'greenhouse';
   if (m.includes('binary') || m.includes('doppler')) return 'binary-doppler';
+  if (m.includes('lensing') || m.includes('einstein')) return 'lensing';
   return 'kepler';
 }
 
@@ -768,6 +810,66 @@ const INSPECTION_CATALOG: Record<string, ApparatusInspectionInfo> = {
     interactionHint: 'Geser waktu peluruhan t untuk melihat rasio atom stabil vs radioaktif yang tersisa.',
     paramKey: 'elapsedTime',
   },
+  'archimedes:tank': {
+    id: 'archimedes:tank',
+    title: 'Tangki Pancuran Archimedes & Dinamometer Pegas',
+    category: 'Fisika · Fluida Statis',
+    roleSummary: 'Silinder uji digantung pada neraca pegas di atas tangki fluida dengan corong pancuran untuk mengukur gaya apung dan volume fluida terpindah.',
+    scientificConcept: 'Gaya apung Fₐ sama dengan berat fluida yang dipindahkan; benda mengapung bila ρb < ρf dan tenggelam bila ρb > ρf.',
+    relatedFormula: 'Fₐ = ρf · Vcelup · g,   Wsemu = Wudara − Fₐ',
+    interactionHint: 'Ubah massa jenis benda ρb atau jenis fluida ρf untuk melihat posisi apung serta penurunan bacaan neraca pegas.',
+    paramKey: 'objectDensity',
+  },
+  'buffer:comparator': {
+    id: 'buffer:comparator',
+    title: 'Komparator Larutan Penyangga vs Air Murni & pH-Meter',
+    category: 'Kimia · Kesetimbangan Asam-Basa',
+    roleSummary: 'Dua gelas beker bersisian (Penyangga HA/A⁻ di kiri dan Air Murni kontrol di kanan) dengan elektroda pH digital dan buret penguji.',
+    scientificConcept: 'Pasangan asam lemah dan basa konjugasi menetralkan tambahan H⁺ atau OH⁻ sehingga ΔpH jauh lebih kecil daripada air murni.',
+    relatedFormula: 'pH = pKₐ + log₁₀([A⁻] / [HA])',
+    interactionHint: 'Tambahkan asam kuat HCl atau basa kuat NaOH dan bandingkan stabilitas warna serta pembacaan pH kedua beker.',
+    paramKey: 'addedStrongAcidMm',
+  },
+  'microbiology:petri': {
+    id: 'microbiology:petri',
+    title: 'Cawan Petri Mueller–Hinton & Uji Cakram Kirby–Bauer',
+    category: 'Biologi · Mikrobiologi Klinis',
+    roleSummary: 'Hamparan koloni bakteri pada agar nutrisi dengan cakram antibiotik pusat dan jangka sorong digital pengukur zona bening.',
+    scientificConcept: 'Difusi radial antibiotik membentuk zona hambat bening bebas koloni ketika kadar melampaui MIC galur bakteri.',
+    relatedFormula: 'N(t) = K / (1 + ((K − N₀)/N₀)·e^(−r·t))',
+    interactionHint: 'Ubah dosis cakram antibiotik atau faktor resistensi galur untuk mengamati pelebaran atau penyusutan zona hambat (mm).',
+    paramKey: 'antibioticDoseUg',
+  },
+  'lensing:ring': {
+    id: 'lensing:ring',
+    title: 'Galaksi Lensa Gravitasi & Cincin Einstein Relativistik',
+    category: 'Astronomi · Relativitas Umum',
+    roleSummary: 'Galaksi elips masif di pusat sumur ruang-waktu melengkungkan berkas cahaya kuasar jauh menjadi busur ganda atau Cincin Einstein penuh.',
+    scientificConcept: 'Kelengkungan ruang-waktu membelokkan lintasan geodesik foton dengan radius Einstein θₑ sebanding dengan akar massa lensa √M.',
+    relatedFormula: 'θₑ = √((4·G·M / c²) · (Dₗₛ / (Dₗ · Dₛ)))',
+    interactionHint: 'Setel offset sumber β mendekati 0″ untuk menyatukan busur kembar menjadi Cincin Einstein simetris sempurna.',
+    paramKey: 'sourceAlignmentArcsec',
+  },
+  'earth:volcano': {
+    id: 'earth:volcano',
+    title: 'Zona Subduksi Lempeng & Gunung Api Stratovolcano',
+    category: 'Kebumian · Tektonik & Vulkanologi',
+    roleSummary: 'Penampang 3D penunjaman lempeng samudra, kantong magma, kerucut stratovolcano, dan kolom abu vulkanik eksplosif.',
+    scientificConcept: 'Kadar silika SiO₂ dan gas volatil H₂O menaikkan viskositas serta tekanan letusan magma menuju skala VEI tinggi.',
+    relatedFormula: 'd = h / tan(θ),   H ∝ Ṁ^(1/4)',
+    interactionHint: 'Naikkan kadar silika SiO₂ dan gas volatil H₂O untuk mengamati lonjakan kolom abu vulkanik dan status skala VEI.',
+    paramKey: 'silicaContentPct',
+  },
+  'earth:tsunami': {
+    id: 'earth:tsunami',
+    title: 'Flume Batimetri Tsunami & Pelampung DART (Hukum Green)',
+    category: 'Kebumian · Oseanografi Fisik',
+    roleSummary: 'Saluran dasar laut miring dari palung dalam menuju pantai dangkal yang memperlihatkan pemendekan panjang gelombang dan amplifikasi puncak tsunami.',
+    scientificConcept: 'Saat kedalaman air menyusut, cepat rambat c = √(g·h) melambat drastis sehingga tinggi gelombang menjulang mengikuti Hukum Green.',
+    relatedFormula: 'c = √(g · h),   Hₛ = H₀ · (h₀ / hₛ)^(1/4)',
+    interactionHint: 'Perkecil kedalaman pantai hₛ atau perbesar amplitudo awal H₀ untuk mengamati lonjakan gelombang tsunami mendekati pesisir.',
+    paramKey: 'coastalDepthM',
+  },
 };
 
 export function resolveApparatusInspection(
@@ -782,6 +884,8 @@ export function resolveApparatusInspection(
     if (canonical === 'earth-greenhouse') return INSPECTION_CATALOG['earth:greenhouse'];
     if (canonical === 'earth-hydrology') return INSPECTION_CATALOG['earth:hydrology'];
     if (canonical === 'earth-decay') return INSPECTION_CATALOG['earth:decay'];
+    if (canonical === 'earth-volcano') return INSPECTION_CATALOG['earth:volcano'];
+    if (canonical === 'earth-tsunami') return INSPECTION_CATALOG['earth:tsunami'];
     return INSPECTION_CATALOG['earth:seismic'];
   }
 
@@ -803,6 +907,7 @@ export function resolveApparatusInspection(
     if (canonical === 'gravity') return INSPECTION_CATALOG['gravity:planet'];
     if (canonical === 'melde') return INSPECTION_CATALOG['melde:string'];
     if (canonical === 'faraday') return INSPECTION_CATALOG['faraday:solenoid'];
+    if (canonical === 'archimedes') return INSPECTION_CATALOG['archimedes:tank'];
     return INSPECTION_CATALOG['incline:block'];
   }
 
@@ -814,6 +919,7 @@ export function resolveApparatusInspection(
     if (canonical === 'kinetics') return INSPECTION_CATALOG['kinetics:beaker'];
     if (canonical === 'spectrophotometry') return INSPECTION_CATALOG['spectrophotometry:cuvette'];
     if (canonical === 'lechatelier') return INSPECTION_CATALOG['lechatelier:reactor'];
+    if (canonical === 'buffer') return INSPECTION_CATALOG['buffer:comparator'];
     return INSPECTION_CATALOG['calorimetry:vessel'];
   }
 
@@ -826,6 +932,7 @@ export function resolveApparatusInspection(
     if (canonical === 'anatomy-neuron') return INSPECTION_CATALOG['anatomy:neuron'];
     if (canonical === 'mendel') return INSPECTION_CATALOG['mendel:punnett'];
     if (canonical === 'pcr') return INSPECTION_CATALOG['pcr:gelbox'];
+    if (canonical === 'microbiology') return INSPECTION_CATALOG['microbiology:petri'];
     return INSPECTION_CATALOG['photosynthesis:hydrilla'];
   }
 
@@ -835,5 +942,6 @@ export function resolveApparatusInspection(
   if (canonical === 'hubble') return INSPECTION_CATALOG['hubble:cosmos'];
   if (canonical === 'greenhouse') return INSPECTION_CATALOG['greenhouse:planet'];
   if (canonical === 'binary-doppler') return INSPECTION_CATALOG['binary:system'];
+  if (canonical === 'lensing') return INSPECTION_CATALOG['lensing:ring'];
   return INSPECTION_CATALOG['kepler:orbit'];
 }

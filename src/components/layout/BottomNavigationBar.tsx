@@ -33,28 +33,28 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
   }> = [
     {
       id: 'canvas',
-      label: 'Kanvas 3D',
+      label: 'Alat 3D',
       icon: Telescope,
     },
     {
       id: 'variables',
-      label: 'Variabel',
+      label: 'Atur Alat',
       icon: Sliders,
     },
     {
       id: 'telemetry',
-      label: 'Telemetri',
+      label: 'Hasil Ukur',
       icon: Activity,
     },
     {
       id: 'worksheet',
-      label: 'Data/LKS',
+      label: 'Hasil & LKS',
       icon: BarChart2,
       badge: recordsCount > 0 ? recordsCount : undefined,
     },
     {
       id: 'ai',
-      label: 'Dr. LabMu',
+      label: 'Tanya AI',
       icon: Bot,
       alert: hasLowR2Alert,
     },

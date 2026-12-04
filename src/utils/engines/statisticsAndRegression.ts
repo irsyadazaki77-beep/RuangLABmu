@@ -229,6 +229,42 @@ export const WORKSHEET_QUESTIONS: WorksheetQuestion[] = [
       'Langkah Substitusi: Bagi selisih massa dengan massa awal (-0.8 ÷ 5.0 = -0.16), lalu kalikan 100% sehingga diperoleh -16.0%.',
     ],
   },
+  {
+    id: 'q-seismic-9',
+    domain: 'Kebumian',
+    topic: 'Seismologi & Penentuan Jarak Hiposentrum Gempa',
+    questionText:
+      'Stasiun seismograf mencatat selisih waktu kedatangan gelombang S dan P sebesar Δt = 25.0 detik pada kerak dengan kecepatan gelombang primer vₚ = 6.0 km/s dan gelombang sekunder vₛ = 3.0 km/s. Berapakah jarak hiposentrum gempa d dari stasiun tersebut (dalam km)?',
+    formulaHint: 'd = Δt / (1/vₛ - 1/vₚ)',
+    unit: 'km',
+    correctValue: 150.0,
+    tolerance: 2.0,
+    explanation:
+      'Selisih kebalikan kecepatan (1/3.0 - 1/6.0) = 1/6 s/km. Maka jarak hiposentrum d = 25.0 / (1/6) = 150.0 km (waktu tiba P = 25 s, waktu tiba S = 50 s).',
+    scaffoldedHints: [
+      'Konsep Fisis: Gelombang P merambat lebih cepat dari gelombang S sehingga selisih waktu kedatangannya Δt = d/vₛ - d/vₚ berbanding lurus dengan jarak hiposentrum d.',
+      'Identifikasi Variabel: Hitung selisih kebalikan kecepatan (1/vₛ - 1/vₚ) = (1/3.0 - 1/6.0) = 2/6 - 1/6 = 1/6 s/km.',
+      'Langkah Substitusi: Bagi Δt = 25.0 detik dengan 1/6 s/km, yaitu 25.0 × 6 = 150.0 km.',
+    ],
+  },
+  {
+    id: 'q-darcy-10',
+    domain: 'Kebumian',
+    topic: 'Hidrogeologi & Hukum Darcy Aliran Air Tanah',
+    questionText:
+      'Suatu lapisan akuifer pasir memiliki konduktivitas hidrolik K = 15 m/hari, luas penampang aliran A = 40 m², panjang lintasan akuifer L = 100 m, dan beda tinggi hidrolik Δh = 10 m. Hitunglah debit aliran air tanah (Q) menurut Hukum Darcy dalam satuan m³/hari!',
+    formulaHint: 'Q = K · A · (Δh / L)',
+    unit: 'm³/hari',
+    correctValue: 60.0,
+    tolerance: 1.0,
+    explanation:
+      'Gradien hidrolik i = Δh/L = 10 / 100 = 0.10. Debit aliran air tanah Q = K · A · i = 15 × 40 × 0.10 = 60.0 m³/hari.',
+    scaffoldedHints: [
+      'Konsep Fisis: Menurut Hukum Darcy, debit aliran air tanah melalui media berpori sebanding dengan konduktivitas hidrolik K, luas penampang A, dan gradien hidrolik i = Δh/L.',
+      'Identifikasi Variabel: Hitung gradien hidrolik terlebih dahulu: i = Δh / L = 10 m ÷ 100 m = 0.10.',
+      'Langkah Substitusi: Kalikan seluruh suku: Q = 15 × 40 × 0.10 = 60.0 m³/hari.',
+    ],
+  },
 ];
 
 export function calculateLinearRegression(
@@ -1114,8 +1150,14 @@ export function exportRecordsToCSV(records: ExperimentRecord[]): string {
   ];
 
   const escapeCsvCell = (value: string | number): string => {
-    const str = String(value ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    const raw = String(value ?? '');
+    const trimmed = raw.trimStart();
+    const needsFormulaGuard =
+      typeof value !== 'number' &&
+      /^[=+\-@\t\r]/.test(trimmed) &&
+      !/^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(trimmed);
+    const str = needsFormulaGuard ? `'${raw}` : raw;
+    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
       return `"${str.replace(/"/g, '""')}"`;
     }
     return str;

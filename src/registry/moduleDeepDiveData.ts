@@ -804,6 +804,217 @@ export const MODULE_DEEP_DIVE_MAP: Record<string, ModuleDeepDiveInfo> = {
       '4. Rekam nilai semi-amplitudo kecepatan radial K1 dan K2 untuk membuktikan hubungan rasio massa terbalik K2/K1 = M1/M2.',
     ],
   },
+
+  'archimedes-buoyancy': {
+    chapterNumber: 2,
+    chapterTitle: 'Bab 2: Elastisitas, Getaran Harmonis & Mekanika Fluida',
+    competencyLevel: 'Dasar',
+    commonMisconceptions: [
+      'Benda berat selalu tenggelam sedangkan benda ringan selalu terapung. Faktanya: Terapung atau tenggelam ditentukan oleh massa jenis rata-rata benda dibandingkan massa jenis fluida, bukan berat totalnya—kapal kargo baja puluhan ribu ton mengapung karena rongga udaranya membuat massa jenis rata-rata lebih kecil dari air laut.',
+      'Gaya apung pada benda yang tenggelam terus membesar makin dalam benda berada di dasar laut. Faktanya: Untuk fluida tak termampatkan, gaya apung hanya bergantung pada volume fluida yang dipindahkan (ρf·V·g), sehingga nilainya tetap konstan begitu seluruh benda tercelup.',
+    ],
+    realWorldApplications: [
+      'Perancangan lambung kapal laut, garis muat Plimsoll, dan tangki balas kapal selam agar dapat menyelam maupun muncul ke permukaan secara terkendali.',
+      'Pengukuran berat jenis baterai aki dan kadar gula nira menggunakan hidrometer kaca berskala.',
+      'Kantung renang (swim bladder) pada ikan bertulang sejati untuk mengatur daya apung netral di berbagai kedalaman.',
+    ],
+    stepByStepGuide: [
+      '1. Mulai dengan benda kayu/polimer (ρb = 750 kg/m³) di air tawar (ρf = 1000 kg/m³) dan amati fraksi volume tercelup tepat 75%.',
+      '2. Naikkan massa jenis benda melebihi fluida (misalnya aluminium 2700 kg/m³) dan catat penurunan pembacaan neraca pegas (berat semu) yang tepat sama dengan gaya apung Fₐ.',
+      '3. Ganti jenis fluida dari minyak (820 kg/m³) ke air laut (1025 kg/m³) dan gliserin (1260 kg/m³) untuk melihat peningkatan gaya apung linier terhadap ρf.',
+      '4. Rekam data variasi massa jenis fluida terhadap gaya apung untuk membuktikan gradien V·g.',
+    ],
+  },
+
+  'buffer-henderson': {
+    chapterNumber: 5,
+    chapterTitle: 'Bab 5: Larutan, Titrasi Volumetri & Elektrokimia Modern',
+    competencyLevel: 'Menengah',
+    commonMisconceptions: [
+      'Larutan penyangga menjaga pH agar benar-benar tidak berubah nol koma nol nol sama sekali. Faktanya: pH buffer tetap bergeser sangat kecil (misalnya ±0,05 hingga ±0,15 unit) ketika diberi asam atau basa kuat, jauh lebih stabil dibanding air murni yang anjlok 5 unit pH.',
+      'Menambahkan air untuk mengencerkan buffer akan langsung merusak pH-nya. Faktanya: Karena rasio [A⁻]/[HA] tetap sama saat diencerkan sedang, pH hampir tidak berubah, namun kapasitas penyangga (β) menurun karena jumlah mol cadangan berkurang.',
+    ],
+    realWorldApplications: [
+      'Sistem penyangga bikarbonat (H₂CO₃/HCO₃⁻) menjaga pH darah manusia ketat di 7,35–7,45 agar enzim tubuh tidak rusak.',
+      'Formulasi obat tetes mata, vaksin, dan cairan infus farmasi menggunakan buffer fosfat (pH 7,4) agar tidak mengiritasi jaringan.',
+      'Pemeliharaan kestabilan pH media kultur bakteri dan akuarium terumbu karang laut.',
+    ],
+    stepByStepGuide: [
+      '1. Pilih sistem penyangga (Asetat pKₐ 4,76, Fosfat pKₐ 7,20, atau Karbonat Darah pKₐ 6,35) dengan rasio awal [A⁻] = [HA] = 0,20 M.',
+      '2. Teteskan asam kuat HCl (misalnya +20 mM) dan bandingkan pergeseran pH beker buffer kiri melawan anjloknya pH beker air murni kanan.',
+      '3. Dorong penambahan asam melampaui kapasitas [A⁻] untuk mengamati titik runtuhnya penyangga (buffer breakdown).',
+      '4. Rekam grafik pergeseran pH terhadap penambahan asam/basa kuat dan uji pengaruh peningkatan konsentrasi total buffer terhadap kapasitas β.',
+    ],
+  },
+
+  'microbiology-antibiotic': {
+    chapterNumber: 6,
+    chapterTitle: 'Bab 6: Fisiologi Sel, Genetika, Enzimologi & Ekologi Kuantitatif',
+    competencyLevel: 'Menengah',
+    commonMisconceptions: [
+      'Antibiotik dapat menyembuhkan flu atau demam biasa akibat virus. Faktanya: Antibiotik hanya menarget struktur sel bakteri (seperti dinding sel peptidoglikan atau ribosom 70S) dan sama sekali tidak efektif terhadap virus.',
+      'Menghentikan minum antibiotik begitu badan terasa sehat adalah hal yang aman. Faktanya: Dosis terputus menyisakan bakteri mutan ber-MIC tinggi yang justru berkembang menjadi galur resisten antibiotik.',
+    ],
+    realWorldApplications: [
+      'Uji kepekaan antibiotik klinis Kirby–Bauer di laboratorium mikrobiologi rumah sakit sebelum menentukan terapi pasien infeksi berat.',
+      'Pengawasan global resistensi antimikroba (AMR) pada patogen MRSA dan bakteri penghasil ESBL.',
+      'Optimasi suhu inkubasi bioreaktor fermentasi pangan (yoghurt, nata de coco, insulin rekombinan).',
+    ],
+    stepByStepGuide: [
+      '1. Atur suhu inkubator pada 37 °C dan durasi inkubasi 16 jam untuk membentuk hamparan koloni bakteri dewasa pada cawan agar.',
+      '2. Variasikan dosis cakram antibiotik (0 hingga 50 µg) dan amati pelebaran lingkaran bening zona hambat pada jangka sorong digital.',
+      '3. Naikkan faktor resistensi galur dari 1,0× ke 3,0× dan amati zona bening menyusut dari kategori Sensitif (≥ 21 mm) menjadi Resisten (< 15 mm).',
+      '4. Rekam data dosis antibiotik terhadap diameter zona hambat untuk memetakan respons logaritmik difusi agar.',
+    ],
+  },
+
+  'gravitational-lensing': {
+    chapterNumber: 8,
+    chapterTitle: 'Bab 8: Astrofisika Observasional & Kosmologi Modern',
+    competencyLevel: 'Lanjut',
+    commonMisconceptions: [
+      'Gravitasi menarik cahaya karena foton memiliki massa diam seperti batu. Faktanya: Foton tidak memiliki massa diam; cahaya membelok karena merambat mengikuti garis lurus terpendek (geodesik) di dalam ruang-waktu yang dilengkungkan oleh massa lensa.',
+      'Cincin Einstein adalah cincin gas fisik yang mengitari galaksi. Faktanya: Cincin Einstein adalah ilusi optik relativistik—bayangan terdistorsi dari satu galaksi atau kuasar yang terletak miliaran tahun cahaya di belakang galaksi pelensa.',
+    ],
+    realWorldApplications: [
+      'Pemetaan distribusi massa materi gelap (dark matter) pada gugus galaksi raksasa seperti Bullet Cluster dan Abell 2218.',
+      'Teleskop alami kosmik oleh Hubble dan JWST untuk melihat galaksi paling redup di alam semesta dini.',
+      'Pengukuran konstanta Hubble H₀ secara independen melalui selisih waktu tiba kilatan kuasar berlensa ganda.',
+    ],
+    stepByStepGuide: [
+      '1. Setel offset sumber β = 0,00 detik busur untuk melihat pembentukan Cincin Einstein penuh yang simetris mengelilingi galaksi lensa.',
+      '2. Geser offset sumber β secara bertahap dan amati cincin terpecah menjadi busur kembar asimetris sambil faktor pembesaran μ menurun.',
+      '3. Naikkan massa galaksi lensa dari 0,5 hingga 5,0 × 10¹² M☉ dan amati pelebaran radius sudut θₑ yang mengikuti √M.',
+      '4. Rekam data variasi massa lensa terhadap θₑ untuk memverifikasi prediksi Relativitas Umum Einstein.',
+    ],
+  },
+
+  'earth-plate-volcano': {
+    chapterNumber: 9,
+    chapterTitle: 'Bab 9: Ilmu Kebumian, Geofisika & Perubahan Iklim Global',
+    competencyLevel: 'Menengah',
+    commonMisconceptions: [
+      'Magma gunung api berasal langsung dari inti cair Bumi di kedalaman ribuan kilometer. Faktanya: Magma subduksi terbentuk di kedalaman dangkal mantel atas (~90–140 km) akibat pelepasan air dari lempeng samudra yang menurunkan titik leleh batuan mantel.',
+      'Semua gunung api meletus secara eksplosif melontarkan awan abu tinggi. Faktanya: Gunung api dengan magma basaltik rendah silika (seperti Kilauea Hawaii) cenderung mengalirkan lava cair tenang (efusif), berbeda dari gunung api subduksi kaya silika di Indonesia.',
+    ],
+    realWorldApplications: [
+      'Pemantauan status aktivitas gunung api (Normal–Waspada–Siaga–Awas) oleh PVMBG di seluruh busur Cincin Api Indonesia.',
+      'Penentuan zona bahaya awan panas (piroklastik) dan peringatan jalur penerbangan terhadap sebaran kolom abu vulkanik.',
+      'Eksplorasi energi panas bumi (geothermal) yang melimpah di sepanjang sabuk subduksi Sumatra, Jawa, dan Sulawesi.',
+    ],
+    stepByStepGuide: [
+      '1. Atur sudut subduksi 45° dan kecepatan konvergensi 7 cm/tahun, lalu amati penunjaman lempeng samudra serta pembentukan kantong magma di bawah gunung api.',
+      '2. Naikkan kadar silika SiO₂ dari 50% (basaltik) ke 70% (riolitik) dan perhatikan lonjakan eksponensial viskositas magma serta tinggi kolom abu.',
+      '3. Variasikan kadar gas volatil H₂O untuk memicu transisi dari erupsi efusif (VEI 1) menuju letusan Plinian dahsyat (VEI 5–6).',
+      '4. Rekam data kadar silika terhadap tinggi kolom abu untuk menyimpulkan hubungan viskositas dengan eksplosivitas vulkanik.',
+    ],
+  },
+
+  'earth-tsunami-shoaling': {
+    chapterNumber: 9,
+    chapterTitle: 'Bab 9: Ilmu Kebumian, Geofisika & Perubahan Iklim Global',
+    competencyLevel: 'Menengah',
+    commonMisconceptions: [
+      'Tsunami adalah gelombang ombak tunggal raksasa yang selalu diawali air laut surut. Faktanya: Tsunami terdiri dari rangkaian beberapa gelombang (wave train) dengan jeda 10–40 menit, dan apakah air surut atau langsung naik lebih dulu bergantung pada fase palung atau puncak patahan gempa.',
+      'Tsunami melaju makin cepat saat semakin dekat dengan daratan pantai. Faktanya: Kecepatan tsunami (c = √(g·h)) justru MELAMBAT drastis saat memasuki pantai dangkal; perlambatan inilah yang memampatkan panjang gelombang dan membuat tingginya menjulang naik.',
+    ],
+    realWorldApplications: [
+      'Sistem peringatan dini tsunami Indonesia (InaTEWS BMKG) yang menggabungkan pemodelan cepat rambat batimetri dan jaringan pelampung DART.',
+      'Perencanaan jalur evakuasi vertikal (shelter tsunami) dan sabuk hijau mangrove di pesisir barat Sumatra, selatan Jawa, dan Palu.',
+      'Analisis risiko infrastruktur pelabuhan, pembangkit listrik pesisir, dan jembatan pantai terhadap tinggi run-up tsunami.',
+    ],
+    stepByStepGuide: [
+      '1. Atur kedalaman laut dalam h₀ = 4000 m, amplitudo awal H₀ = 1,2 m, dan kedalaman pantai hₛ = 12 m.',
+      '2. Amati perbedaan mencolok antara kecepatan laut dalam (~713 km/jam) dan kecepatan saat mendekati pantai dangkal (~39 km/jam).',
+      '3. Perkecil kedalaman pantai hₛ secara bertahap dari 50 m menuju 5 m untuk menyaksikan kompresi panjang gelombang dan menjulangnya puncak air di layar 3D.',
+      '4. Rekam data kedalaman pantai hₛ terhadap tinggi gelombang Hₛ untuk menguji prediksi Hukum Green H ∝ h^(−1/4).',
+    ],
+  },
+
+  'earth-seismic-waves': {
+    chapterNumber: 9,
+    chapterTitle: 'Bab 9: Ilmu Kebumian, Geofisika & Perubahan Iklim Global',
+    competencyLevel: 'Menengah',
+    commonMisconceptions: [
+      'Gelombang gempa yang datang paling awal (gelombang P) adalah yang paling merusak bangunan. Faktanya: Gelombang P memang tercepat tetapi beramplitudo kecil; guncangan paling merusak justru dibawa oleh gelombang geser S dan gelombang permukaan yang datang belakangan.',
+      'Satu stasiun seismograf saja sudah cukup untuk menentukan koordinat pasti episentrum gempa. Faktanya: Satu stasiun hanya menentukan jarak radius episentrum; diperlukan minimal tiga stasiun seismograf (metode triangulasi) untuk mengunci satu titik perpotongan episentrum.',
+    ],
+    realWorldApplications: [
+      'Sistem Peringatan Dini Gempa Bumi (EEW / InaEEWS BMKG) yang mendeteksi gelombang P pertama untuk memberi jeda emas beberapa detik sebelum gelombang S yang merusak tiba.',
+      'Pemetaan struktur lapisan inti luar cair Bumi karena gelombang geser S tidak dapat merambat menembus fluida cair.',
+      'Perancangan standar bangunan tahan gempa (SNI 1726) berbasis peta percepatan tanah puncak (PGA).',
+    ],
+    stepByStepGuide: [
+      '1. Atur jarak episentrum D = 120 km, kedalaman fokus h = 15 km, serta kecepatan kerak vₚ = 6,5 km/s dan vₛ = 3,7 km/s.',
+      '2. Jalankan simulasi dan amati pada seismograf bahwa getaran pertama gelombang P tiba lebih dulu sebelum gelombang S yang beramplitudo lebih besar.',
+      '3. Variasikan jarak episentrum dari 50 km hingga 400 km, lalu catat selisih waktu kedatangan S−P serta penurunan percepatan tanah puncak (PGA).',
+      '4. Lakukan regresi linier jarak D terhadap selisih waktu S−P untuk memverifikasi gradien elastis kerak Bumi.',
+    ],
+  },
+
+  'earth-greenhouse-radiation': {
+    chapterNumber: 9,
+    chapterTitle: 'Bab 9: Ilmu Kebumian, Geofisika & Perubahan Iklim Global',
+    competencyLevel: 'Dasar',
+    commonMisconceptions: [
+      'Efek rumah kaca adalah fenomena buatan manusia yang sepenuhnya berbahaya. Faktanya: Efek rumah kaca alami justru esensial menjaga suhu rata-rata Bumi di sekitar +15 °C; tanpa atmosfer rumah kaca, Bumi akan membeku di sekitar −18 °C.',
+      'Lubang lapisan ozon merupakan penyebab utama pemanasan global modern. Faktanya: Penipisan ozon terutama meningkatkan radiasi UV-B, sedangkan pemanasan global modern didorong oleh peningkatan konsentrasi gas rumah kaca seperti CO₂ dan CH₄ yang memerangkap radiasi inframerah.',
+    ],
+    realWorldApplications: [
+      'Pemodelan skenario iklim IPCC (SSP1–SSP5) untuk memproyeksikan kenaikan suhu global akibat emisi karbon industri.',
+      'Evaluasi umpan balik albedo es kutub (ice-albedo feedback) akibat mencairnya lapisan es Arktik dan gletser pegunungan.',
+      'Perencanaan kota hijau dan atap reflektif (cool roof) untuk meningkatkan albedo lokal guna menekan efek pulau panas perkotaan.',
+    ],
+    stepByStepGuide: [
+      '1. Mulai pada kondisi pra-industri dengan konsentrasi CO₂ = 280 ppm, albedo α = 0,30, dan konstanta surya S₀ = 1361 W/m².',
+      '2. Bandingkan suhu efektif tanpa atmosfer (sekitar 255 K atau −18 °C) dengan suhu permukaan aktual yang dihangatkan efek rumah kaca alami.',
+      '3. Naikkan konsentrasi CO₂ secara bertahap ke 420 ppm, 600 ppm, dan 800 ppm, lalu catat peningkatan radiative forcing ΔF dan suhu permukaan.',
+      '4. Uji variasi albedo permukaan dari 0,15 (lautan gelap) ke 0,60 (es salju) untuk mengamati perubahan drastis neraca radiasi planet.',
+    ],
+  },
+
+  'earth-hydrology-darcy': {
+    chapterNumber: 9,
+    chapterTitle: 'Bab 9: Ilmu Kebumian, Geofisika & Perubahan Iklim Global',
+    competencyLevel: 'Menengah',
+    commonMisconceptions: [
+      'Air tanah mengalir di bawah permukaan sebagai sungai bawah tanah berongga raksasa. Faktanya: Sebagian besar air tanah mengisi dan meresap perlahan melalui celah pori-pori mikroskopis antar butiran pasir, kerikil, atau rekahan batuan akuifer.',
+      'Kecepatan aliran air tanah hanya bergantung pada kemiringan lereng tanah. Faktanya: Konduktivitas hidrolik batuan (K) bisa berbeda jutaan kali lipat antara lempung kedap air dan kerikil kasar, sehingga jenis media berpori sangat menentukan debit aliran.',
+    ],
+    realWorldApplications: [
+      'Perencanaan sumur resapan biopori dan pengelolaan cekungan air tanah (CAT) perkotaan guna mencegah penurunan muka tanah.',
+      'Analisis pergerakan dan mitigasi pencemaran limbah lindi di sekitar tempat pembuangan akhir (TPA) menuju sumur warga.',
+      'Desain bendungan urugan tanah dan tanggul sungai untuk mencegah kegagalan erosi buluh (piping) akibat gradien hidrolik ekstrem.',
+    ],
+    stepByStepGuide: [
+      '1. Atur parameter awal akuifer pasir: konduktivitas K = 12 m/hari, luas penampang A = 25 m², dan panjang akuifer L = 100 m.',
+      '2. Variasikan beda tinggi hidrolik Δh dari 2 m hingga 24 m dan amati perubahan tinggi piezometer serta laju partikel air pada model 3D.',
+      '3. Bandingkan hasil debit Q saat konduktivitas K diubah antara tanah lanau rendah (2 m/hari) dan kerikil kasar tinggi (40 m/hari).',
+      '4. Rekam data variasi Δh terhadap debit Q untuk menguji kesebandingan linier Hukum Darcy Q = K · A · (Δh / L).',
+    ],
+  },
+
+  'earth-radioactive-decay': {
+    chapterNumber: 9,
+    chapterTitle: 'Bab 9: Ilmu Kebumian, Geofisika & Perubahan Iklim Global',
+    competencyLevel: 'Lanjut',
+    commonMisconceptions: [
+      'Setelah dua kali waktu paruh (2 · T₁/₂), seluruh zat radioaktif sudah habis meluruh 100%. Faktanya: Setiap satu waktu paruh hanya mengurangi separuh dari jumlah yang tersisa, sehingga setelah 2 waktu paruh masih tersisa 25% (1/4), dan setelah 3 waktu paruh tersisa 12,5% (1/8).',
+      'Pemanasan atau tekanan tinggi dapat mempercepat laju peluruhan radioaktif suatu isotop. Faktanya: Peluruhan inti atom adalah proses nuklir kuantum yang tidak dipengaruhi suhu, tekanan, maupun ikatan kimia lingkungan.',
+    ],
+    realWorldApplications: [
+      'Penanggalan arkeologi fosil tulang, kayu purba, dan artefak sejarah hingga usia ~50.000 tahun dengan isotop Karbon-14.',
+      'Penentuan umur batuan kerak Bumi dan meteorit berusia miliaran tahun menggunakan pasangan isotop Uranium-238/Timbal-206.',
+      'Perhitungan dosis aman dan manajemen limbah radioisotop kedokteran nuklir berbasis prinsip waktu paruh.',
+    ],
+    stepByStepGuide: [
+      '1. Setel isotop standar Karbon-14 dengan waktu paruh T₁/₂ = 5,73 ribu tahun (kyr) dan jumlah inti awal N₀ = 10.000 inti.',
+      '2. Geser waktu peluruhan t tepat pada kelipatan waktu paruh (5,73 kyr; 11,46 kyr; dan 17,19 kyr) sambil mengamati perubahan inti induk menjadi inti anak stabil.',
+      '3. Catat persentase inti tersisa (50%, 25%, 12,5%) dan amati penurunan aktivitas radiasi pada pencacah Geiger-Müller.',
+      '4. Rekam sekurangnya 5 titik data waktu t terhadap persentase tersisa untuk memetakan kurva peluruhan eksponensial radiometrik.',
+    ],
+  },
 };
+
 
 

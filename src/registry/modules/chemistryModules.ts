@@ -209,13 +209,14 @@ export const CHEMISTRY_MODULES: ExperimentModule[] = [
     parameters: [
       { key: 'anodeConcM', label: 'Konsentrasi Anoda [Zn²⁺]', unit: 'M', min: 0.01, max: 2.0, step: 0.05, defaultValue: 0.1, variableRole: 'bebas', instrumentType: 'voltmeter' },
       { key: 'cathodeConcM', label: 'Konsentrasi Katoda [Cu²⁺]', unit: 'M', min: 0.01, max: 2.0, step: 0.05, defaultValue: 1.0, variableRole: 'kontrol', instrumentType: 'voltmeter' },
+      { key: 'initialTempC', label: 'Suhu Sel Elektrokimia (T)', unit: '°C', min: 10, max: 80, step: 1, defaultValue: 25, variableRole: 'kontrol', instrumentType: 'thermometer' },
     ],
     outputs: [
-      { key: 'cellPotential', label: 'Potensial Sel Terukur (E sel)', unit: 'V', formulaLatex: 'E_{\\text{sel}} = E^\\circ - \\frac{0.0592}{2}\\log Q', precision: 3 },
+      { key: 'cellPotential', label: 'Potensial Sel Terukur (E sel)', unit: 'V', formulaLatex: 'E_{\\text{sel}} = E^\\circ - \\frac{RT}{nF}\\ln Q', precision: 3 },
       { key: 'stdCellPotential', label: 'Potensial Standar (E° sel)', unit: 'V', formulaLatex: 'E^\\circ_{\\text{sel}} = 1.10\\text{ V}', precision: 3 },
       { key: 'gibbsEnergyKj', label: 'Energi Gibbs Sel (ΔG)', unit: 'kJ/mol', formulaLatex: '\\Delta G = -nFE_{\\text{sel}}', precision: 2 },
     ],
-    defaultRegressionAxes: { xKey: 'anodeConcM', yKey: 'cellPotential', expectedSlopeMeaning: 'Gradien Logaritmik Nernst (-0.0296 V/dekade)' },
+    defaultRegressionAxes: { xKey: 'anodeConcM', yKey: 'cellPotential', expectedSlopeMeaning: 'Gradien Logaritmik Nernst (-0.0296 V/dekade pada 25 °C)' },
     preLabQuiz: [
       {
         id: 'redox-q1',
@@ -224,14 +225,28 @@ export const CHEMISTRY_MODULES: ExperimentModule[] = [
         correctIndex: 0,
         explanation: 'Menurut akronim standar AnOx-RedCat: Anoda adalah elektroda tempat terjadinya Oksidasi, sedangkan Katoda adalah tempat terjadinya Reduksi.',
       },
+      {
+        id: 'redox-q2',
+        question: 'Berdasarkan Persamaan Nernst pada sel Daniell (Zn|Zn²⁺ || Cu²⁺|Cu), apa dampak peningkatan konsentrasi ion katoda [Cu²⁺] terhadap potensial sel terukur?',
+        options: [
+          'Potensial sel menurun karena reaksi bergeser ke kiri',
+          'Potensial sel meningkat karena rasio kuosien reaksi Q = [Zn²⁺]/[Cu²⁺] mengecil',
+          'Potensial sel selalu tetap tepat 1,10 V berapapun konsentrasinya',
+          'Arus elektron berbalik dari katoda menuju anoda',
+        ],
+        correctIndex: 1,
+        explanation: 'Karena Q = [Zn²⁺]/[Cu²⁺], memperbesar [Cu²⁺] membuat Q lebih kecil sehingga suku −(RT/nF)·ln(Q) menjadi lebih positif dan menaikkan potensial sel.',
+      },
     ],
     computeStep: (params) => {
-      const { anodeConcM = 0.1, cathodeConcM = 1.0 } = params;
+      const { anodeConcM = 0.1, cathodeConcM = 1.0, initialTempC = 25 } = params;
       const stdCellPotential = 1.10; // Zn-Cu Daniell standard
       const Q = Math.max(1e-4, anodeConcM) / Math.max(1e-4, cathodeConcM);
-      const cellPotential = stdCellPotential - (0.0592 / 2) * Math.log10(Q);
       const n = 2;
-      const F = 96485; // C/mol
+      const R = 8.314462618; // J/(mol·K)
+      const F = 96485.33212; // C/mol
+      const tempK = Math.max(273.15, initialTempC + 273.15);
+      const cellPotential = stdCellPotential - ((R * tempK) / (n * F)) * Math.log(Q);
       const gibbsEnergyKj = (-n * F * cellPotential) / 1000;
       return { cellPotential, stdCellPotential, gibbsEnergyKj };
     },
@@ -644,6 +659,111 @@ export const CHEMISTRY_MODULES: ExperimentModule[] = [
         electrolysisElectronMoles,
         electrolysisMassDepositedG,
         electrolysisAnodeGasMl,
+      };
+    },
+  },
+
+  {
+    id: 'buffer-henderson',
+    title: 'Larutan Penyangga (Buffer) & Kapasitas pH Henderson–Hasselbalch',
+    domain: 'kimia',
+    subCategory: 'Kimia Larutan & Kesetimbangan Ion',
+    chapterNumber: 5,
+    chapterTitle: 'Larutan, Titrasi Volumetri & Elektrokimia Modern',
+    competencyLevel: 'Menengah',
+    supportedTiers: ['SMA', 'Mahasiswa'],
+    difficulty: 2,
+    estimatedMinutes: 30,
+    objectives: {
+      SMP: [
+        'Mengamati perbedaan ketahanan warna indikator pH antara larutan penyangga dan air murni ketika ditetesi asam atau basa.',
+      ],
+      SMA: [
+        'Menghitung pH larutan penyangga menggunakan Persamaan Henderson–Hasselbalch pH = pKₐ + log([A⁻]/[HA]).',
+        'Membandingkan lonjakan perubahan pH pada larutan penyangga melawan air murni tanpa penyangga saat ditambahkan sedikit asam kuat atau basa kuat.',
+      ],
+      Mahasiswa: [
+        'Menganalisis kapasitas penyangga Van Slyke β = 2,303 · C · Kₐ[H⁺]/(Kₐ + [H⁺])² serta batas rentang efektif penyangga pKₐ ± 1.',
+        'Mengevaluasi peran sistem penyangga asetat, fosfat intraseluler, dan bikarbonat darah dalam menjaga homeostasis pH fisiologis.',
+      ],
+    },
+    theorySummary:
+      'Larutan penyangga (buffer) terdiri atas pasangan asam lemah (HA) dan basa konjugasinya (A⁻) yang mampu mempertahankan pH hampir konstan ketika ditambahkan sedikit asam kuat atau basa kuat. Penambahan ion H⁺ dinetralkan oleh basa konjugasi A⁻ membentuk HA, sedangkan penambahan OH⁻ dinetralkan oleh HA membentuk A⁻. Nilai pH sistem mengikuti Persamaan Henderson–Hasselbalch pH = pKₐ + log([A⁻]/[HA]), dan kapasitas penyangga mencapai puncaknya ketika [A⁻] = [HA] (pH = pKₐ).',
+    keyEquations: [
+      '\\text{pH} = \\text{p}K_a + \\log_{10}\\!\\left(\\frac{[A⁻]}{[HA]}\\right)',
+      '\\beta = 2,303 \\cdot C_{\\text{tot}} \\cdot \\frac{K_a [\\text{H}⁺]}{(K_a + [\\text{H}⁺])^2}',
+      '\\Delta\\text{pH} = |\\text{pH}_{\\text{akhir}} - \\text{pH}_{\\text{awal}}|',
+    ],
+    apparatusList: [
+      'Dua gelas kimia pembanding 3D (Gelas Penyangga vs Gelas Kontrol Air Murni) + pengaduk magnetik',
+      'Elektroda pH meter digital ganda presisi (±0,01 pH) & pipet tetes asam kuat HCl / basa kuat NaOH',
+      'Indikator pH universal spektrum penuh & paket penyangga Asetat, Fosfat, dan Bikarbonat',
+    ],
+    safetyNotes: [
+      'Gunakan kacamata pelindung saat meneteskan larutan gangguan HCl atau NaOH pekat ke dalam gelas kimia.',
+      'Bilas elektroda pH dengan akuades sebelum memindahkan probe antar larutan penyangga berbeda.',
+    ],
+    parameters: [
+      { key: 'bufferAcidConcM', label: 'Konsentrasi Asam Lemah [HA]', unit: 'M', min: 0.05, max: 1.0, step: 0.05, defaultValue: 0.25, variableRole: 'bebas' },
+      { key: 'bufferSaltConcM', label: 'Konsentrasi Basa Konjugasi [A⁻]', unit: 'M', min: 0.05, max: 1.0, step: 0.05, defaultValue: 0.25, variableRole: 'bebas' },
+      { key: 'bufferPka', label: 'Tetapan Keasaman (pKₐ)', unit: '', min: 3.0, max: 10.0, step: 0.05, defaultValue: 4.76, variableRole: 'kontrol' },
+      { key: 'addedStrongAcidMm', label: 'Gangguan Asam (+HCl) / Basa (−NaOH)', unit: 'mmol/L', min: -60, max: 60, step: 2, defaultValue: 10, variableRole: 'bebas', instrumentType: 'burette' },
+    ],
+    outputs: [
+      { key: 'bufferPh', label: 'pH Larutan Penyangga', unit: 'pH', formulaLatex: '\\text{p}K_a + \\log([A^-]/[HA])', precision: 2 },
+      { key: 'unbufferedWaterPh', label: 'pH Air Murni (Pembanding)', unit: 'pH', formulaLatex: '-\\log[\\text{H}^+]', precision: 2 },
+      { key: 'bufferDeltaPh', label: 'Pergeseran ΔpH Buffer', unit: 'pH', formulaLatex: '|\\Delta\\text{pH}|', precision: 2 },
+      { key: 'bufferCapacityBeta', label: 'Kapasitas Buffer (β)', unit: 'mol/L', formulaLatex: '\\beta', precision: 3 },
+    ],
+    defaultRegressionAxes: {
+      xKey: 'addedStrongAcidMm',
+      yKey: 'bufferPh',
+      expectedSlopeMeaning: 'Kemiringan landai kurva pH larutan penyangga terhadap gangguan asam/basa kuat',
+    },
+    preLabQuiz: [
+      {
+        id: 'buf-q1',
+        question: 'Suatu larutan penyangga asetat (pKₐ = 4,76) disiapkan dengan konsentrasi [CH₃COOH] = 0,25 M dan [CH₃COO⁻] = 0,25 M. Berapakah pH awal larutan tersebut sebelum diberi gangguan?',
+        options: ['3,76', '4,76', '5,76', '7,00'],
+        correctIndex: 1,
+        explanation: 'Saat [A⁻] = [HA], rasio [A⁻]/[HA] = 1 dan log(1) = 0, sehingga menurut Henderson–Hasselbalch pH = pKₐ + 0 = 4,76.',
+      },
+      {
+        id: 'buf-q2',
+        question: 'Mengapa penambahan 10 mmol/L HCl menurunkan pH air murni secara drastis dari 7,00 menjadi 2,00, sementara pH larutan penyangga 0,25 M hanya turun kurang dari 0,05 satuan?',
+        options: [
+          'Karena HCl tidak terionisasi di dalam larutan penyangga',
+          'Karena basa konjugasi A⁻ dalam penyangga segera menangkap ion H⁺ berlebih menjadi asam lemah HA sehingga rasio [A⁻]/[HA] hanya bergeser sedikit',
+          'Karena suhu larutan penyangga selalu turun ke 0 °C',
+          'Karena air murni tidak mengandung molekul H₂O',
+        ],
+        correctIndex: 1,
+        explanation: 'Ion H⁺ dari HCl bereaksi stoikiometris dengan A⁻ membentuk HA. Selama jumlah gangguan jauh lebih kecil dari konsentrasi buffer, perubahan log([A⁻]/[HA]) sangat kecil.',
+      },
+    ],
+    computeStep: (params) => {
+      const pka = Math.max(2.0, Math.min(11.5, params.bufferPka ?? 4.76));
+      const ha0 = Math.max(0.02, params.bufferAcidConcM ?? 0.25);
+      const a0 = Math.max(0.02, params.bufferSaltConcM ?? 0.25);
+      const deltaM = (params.addedStrongAcidMm ?? 10) / 1000;
+      const initPh = pka + Math.log10(a0 / ha0);
+      const effHa = ha0 + deltaM;
+      const effA = a0 - deltaM;
+      let bufferPh: number;
+      if (effA <= 1e-4) bufferPh = Math.max(0.5, -Math.log10(Math.max(1e-5, -effA)));
+      else if (effHa <= 1e-4) bufferPh = Math.min(13.5, 14 + Math.log10(Math.max(1e-5, -effHa)));
+      else bufferPh = Math.max(0.5, Math.min(13.5, pka + Math.log10(effA / effHa)));
+      let waterPh = 7.0;
+      if (deltaM > 1e-6) waterPh = Math.max(0.5, -Math.log10(deltaM));
+      else if (deltaM < -1e-6) waterPh = Math.min(13.5, 14 + Math.log10(-deltaM));
+      const ka = Math.pow(10, -pka);
+      const h = Math.pow(10, -bufferPh);
+      const beta = 2.303 * (ha0 + a0) * ((ka * h) / Math.pow(ka + h, 2));
+      return {
+        bufferPh: Number(bufferPh.toFixed(2)),
+        unbufferedWaterPh: Number(waterPh.toFixed(2)),
+        bufferDeltaPh: Number(Math.abs(bufferPh - initPh).toFixed(2)),
+        bufferCapacityBeta: Number(beta.toFixed(3)),
       };
     },
   },

@@ -156,6 +156,34 @@ export function handleRoomCreate(
       ? payload.schoolId.trim()
       : ws.schoolId || DEFAULT_SCHOOL_ID);
   const roomId = customId.toUpperCase().trim();
+  const existingRoom = state.activeLabRooms.get(roomId);
+  if (existingRoom) {
+    const existingSchool = existingRoom.schoolId || DEFAULT_SCHOOL_ID;
+    if (existingSchool !== schoolId) {
+      ws.send(
+        JSON.stringify({
+          type: 'ROOM_ERROR',
+          payload: {
+            message: `Kode meja [${roomId}] sudah digunakan oleh sekolah lain.`,
+            code: 'SCHOOL_TENANT_MISMATCH',
+          },
+        })
+      );
+      return;
+    }
+    if (existingRoom.teacherSocketId && existingRoom.teacherSocketId !== ws.socketId) {
+      ws.send(
+        JSON.stringify({
+          type: 'ROOM_ERROR',
+          payload: {
+            message: `Kode meja [${roomId}] sedang aktif digunakan oleh pengajar lain. Gunakan kode ruangan berbeda.`,
+            code: 'ROOM_ALREADY_EXISTS',
+          },
+        })
+      );
+      return;
+    }
+  }
   const now = Date.now();
   const newRoom: LabRoom & { pinHash?: string } = {
     roomId,
@@ -285,10 +313,6 @@ export function handleRoomJoin(
 
   clearJoinPinAttempts(attemptKey);
 
-  const resolvedUserId = userId || ws.userId || `user-${now}`;
-  const wantsTeacherRole =
-    role === 'teacher' || role === 'Pengajar' || role === 'Guru';
-
   const joinTokenClaims =
     typeof payload.sessionToken === 'string' && payload.sessionToken.trim()
       ? verifySessionToken(payload.sessionToken.trim())
@@ -302,12 +326,20 @@ export function handleRoomJoin(
     ws.sessionClaims = joinTokenClaims;
   }
 
+  // Bind student identity to verified JWT subject if present; never allow a student to claim a teacher's userId
+  const rawCandidateUserId =
+    joinTokenClaims && joinTokenClaims.role === 'student'
+      ? joinTokenClaims.sub
+      : userId || ws.userId || `user-${now}`;
+  const wantsTeacherRole =
+    role === 'teacher' || role === 'Pengajar' || role === 'Guru';
+
   const isExistingRoomTeacherReconnect = Boolean(
     isVerifiedTokenTeacher ||
       (isReconnect &&
         room.teacherSocketId === ws.socketId &&
         Object.values(room.clients).some(
-          (c) => c.userId === resolvedUserId && c.role === 'teacher'
+          (c) => c.userId === rawCandidateUserId && c.role === 'teacher'
         ))
   );
 
@@ -352,8 +384,21 @@ export function handleRoomJoin(
   const clientRole: 'teacher' | 'student' =
     wantsTeacherRole && teacherAuth.authorized ? 'teacher' : 'student';
 
+  // Prevent unverified students from colliding with or evicting a teacher's userId in room.clients
+  const collidesWithTeacher =
+    clientRole === 'student' &&
+    Object.values(room.clients).some(
+      (c) => c.userId === rawCandidateUserId && c.role === 'teacher'
+    );
+  const resolvedUserId = collidesWithTeacher
+    ? `stu-${ws.socketId || now}`
+    : rawCandidateUserId;
+
   for (const [existingSockId, existingClient] of Object.entries(room.clients)) {
     if (existingSockId !== ws.socketId && existingClient.userId === resolvedUserId) {
+      if (clientRole === 'student' && existingClient.role === 'teacher') {
+        continue;
+      }
       delete room.clients[existingSockId];
     }
   }
@@ -429,19 +474,23 @@ export function handleRoomRejoin(
   payload: WsPayloadOf<'ROOM_REJOIN'>,
   services: WsHandlerServices
 ): void {
-  const { state, broadcastRoom } = services;
+  const { state } = services;
   const roomPin =
     typeof payload.roomPin === 'string'
       ? payload.roomPin.trim()
       : typeof payload.pin === 'string'
         ? payload.pin.trim()
         : '';
-  const participantId =
+  const rawParticipantId =
     typeof payload.participantId === 'string'
       ? payload.participantId.trim()
       : typeof payload.userId === 'string'
         ? payload.userId.trim()
         : ws.userId || '';
+  const participantId =
+    ws.sessionClaims && ws.sessionClaims.role === 'student'
+      ? ws.sessionClaims.sub
+      : rawParticipantId;
   const roomIdHint =
     typeof payload.roomId === 'string' ? payload.roomId.trim().toUpperCase() : undefined;
 
@@ -536,7 +585,7 @@ export function handleRoomRejoin(
     return;
   }
 
-  // Fallback if only relational row exists
+  // Fallback if only relational row exists: restore snapshot privately to the rejoining socket only
   if (restored.latestSnapshot) {
     ws.send(
       JSON.stringify({
@@ -550,17 +599,6 @@ export function handleRoomRejoin(
       })
     );
   }
-  if (roomIdHint) {
-    broadcastRoom(roomIdHint, {
-      type: 'SIMULATION_SNAPSHOT_RESTORE',
-      payload: {
-        roomPin: restored.dbRoom.pin,
-        roomId: roomIdHint,
-        params: restored.latestSnapshot?.params ?? {},
-        updatedAt: restored.latestSnapshot?.updatedAt ?? now,
-      },
-    });
-  }
 }
 
 export function handleSimulationSnapshotPush(
@@ -568,27 +606,37 @@ export function handleSimulationSnapshotPush(
   payload: WsPayloadOf<'SIMULATION_SNAPSHOT_PUSH'>,
   services: WsHandlerServices
 ): void {
-  if (!ws.roomId && !ws.sessionClaims && !ws.userId) return;
   const { state, broadcastRoom } = services;
-  const roomPin =
-    typeof payload.roomPin === 'string' && payload.roomPin.trim()
-      ? payload.roomPin.trim()
-      : ws.roomId || '';
+  const isMemberOfCurrentRoom = Boolean(
+    ws.roomId && state.activeLabRooms.get(ws.roomId)?.clients[ws.socketId]
+  );
+  if (!ws.sessionClaims && !isMemberOfCurrentRoom) return;
+
   const params = payload.params;
-  if (!roomPin || !params || typeof params !== 'object') return;
+  if (!params || typeof params !== 'object') return;
 
   const targetRoomId =
     (typeof payload.roomId === 'string' && payload.roomId.trim().toUpperCase()) ||
     ws.roomId;
-  if (targetRoomId && state.activeLabRooms.has(targetRoomId)) {
-    const activeRoom = state.activeLabRooms.get(targetRoomId)!;
-    const roomSchool = activeRoom.schoolId || DEFAULT_SCHOOL_ID;
-    const socketSchool = ws.schoolId || DEFAULT_SCHOOL_ID;
-    if (roomSchool !== socketSchool) {
-      return;
-    }
+  if (!targetRoomId) return;
+
+  const activeRoom = state.activeLabRooms.get(targetRoomId);
+  if (!activeRoom) return;
+
+  const roomSchool = activeRoom.schoolId || DEFAULT_SCHOOL_ID;
+  const socketSchool = ws.schoolId || DEFAULT_SCHOOL_ID;
+  if (roomSchool !== socketSchool) {
+    return;
   }
 
+  const isTargetRoomMember =
+    ws.roomId === targetRoomId && Boolean(activeRoom.clients[ws.socketId]);
+  const isVerifiedTeacher = ws.role === 'Pengajar';
+  if (!isTargetRoomMember && !isVerifiedTeacher) {
+    return;
+  }
+
+  const roomPin = activeRoom.pin || targetRoomId;
   const now = Date.now();
   const saved = state.saveRoomSimulationSnapshot(
     roomPin,
@@ -648,12 +696,15 @@ export function handleStudentTelemetrySync(
   const room = state.activeLabRooms.get(targetRoomId);
   if (!room) return;
 
+  // Only joined members of the target room may push live telemetry to it
+  const client = room.clients[ws.socketId];
+  if (!client || ws.roomId !== targetRoomId) return;
+
   const studentName =
     typeof payload.studentName === 'string' ? payload.studentName : undefined;
   const telemetry = payload.telemetry as StudentLiveTelemetry | undefined;
   if (!telemetry) return;
 
-  const client = room.clients[ws.socketId];
   if (client) {
     client.telemetry = {
       ...telemetry,

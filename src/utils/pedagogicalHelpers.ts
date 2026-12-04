@@ -459,6 +459,26 @@ export function getPhysicsParameterFeedback(
       : 'Sesuai Hukum Ohm (Iₘₐₓ = εₘₐₓ / R), penurunan beban R menaikkan arus induksi dan daya disipasi.';
   }
 
+  if (mode === 'archimedes-buoyancy') {
+    if (paramKey === 'objectDensity') {
+      return value < 1000
+        ? isSmp
+          ? 'Massa jenis benda lebih kecil dari air -> benda mengapung di permukaan!'
+          : 'ρb < ρf menghasilkan gaya apung seimbang pada fraksi tercelup ρb / ρf.'
+        : isSmp
+        ? 'Benda lebih padat dari cairan -> benda tenggelam penuh dan menarik neraca pegas!'
+        : 'ρb > ρf membuat benda tercelup 100% dengan berat semu Wsemu = Wudara − Fₐ.';
+    }
+    if (paramKey === 'fluidDensity') {
+      return isSmp
+        ? 'Cairan makin pekat (seperti air laut atau gliserin) -> dorongan ke atas (gaya apung) makin kuat!'
+        : 'Hukum Archimedes (Fₐ = ρf·Vcelup·g): menaikkan massa jenis fluida ρf memperbesar gaya apung secara linear.';
+    }
+    return isSmp
+      ? 'Volume benda lebih besar menyingkirkan lebih banyak air sehingga gaya apung ikut membesar.'
+      : 'Volume benda V berbanding lurus terhadap volume fluida terpindah dan besar gaya apung Fₐ.';
+  }
+
   return isSmp
     ? 'Menggeser variabel ini langsung mengubah hasil pengukuran di ruang 3D.'
     : 'Perubahan variabel bebas ini memperbarui keadaan sistem secara deterministik.';
@@ -586,6 +606,21 @@ export function getChemistryParameterFeedback(
     return isSmp
       ? 'Jenis logam elektrolit menentukan massa atom dan jumlah elektron yang dibutuhkan per ion untuk mengendap.'
       : 'Massa ekuivalen kimia e = Ar / n mengatur efisiensi massa endapan per Faraday muatan (96.485 C/mol e⁻).';
+  }
+
+  if (mode === 'buffer-henderson') {
+    if (paramKey === 'addedStrongAcidMm') {
+      return Math.abs(value) <= 30
+        ? isSmp
+          ? 'Tambahan asam/basa kecil langsung diredam oleh larutan penyangga sehingga pH hampir tidak goyah!'
+          : 'Zona penyangga aktif: pasangan HA/A⁻ menetralkan gangguan H⁺/OH⁻ dengan ΔpH sangat kecil dibanding air murni.'
+        : isSmp
+        ? 'Tambahan asam/basa sangat besar mulai menguras cadangan penyangga — perhatikan beda tajam dengan air murni!'
+        : 'Mendekati batas kapasitas buffer (β): jika cadangan [A⁻] atau [HA] habis, terjadi buffer breakdown.';
+    }
+    return isSmp
+      ? 'Makin pekat konsentrasi asam lemah & garamnya, makin kuat daya tahan larutan menjaga pH.'
+      : 'Persamaan Henderson–Hasselbalch: rasio [A⁻]/[HA] menentukan pH, sedangkan konsentrasi total menentukan kapasitas β.';
   }
 
   // thermo-calorimetry & reaction-kinetics-arrhenius
@@ -857,6 +892,30 @@ export function getBiologyParameterFeedback(
       : 'Tegangan V dan konsentrasi agarosa (%) mengatur medan listrik pendorong serta ukuran pori pengayak gel.';
   }
 
+  if (moduleId === 'microbiology-antibiotic') {
+    if (paramKey === 'antibioticDoseUg') {
+      return value >= 20
+        ? isSmp
+          ? 'Dosis antibiotik tinggi -> lingkaran bening bebas bakteri di sekitar cakram makin lebar!'
+          : 'Difusi radial dosis tinggi memperluas area konsentrasi > MIC sehingga diameter zona hambat Kirby–Bauer melebar.'
+        : isSmp
+        ? 'Dosis rendah -> bakteri masih berani tumbuh cukup dekat dengan cakram antibiotik.'
+        : 'Konsentrasi difusi cepat turun di bawah ambang MIC sehingga zona inhibisi menyempit.';
+    }
+    if (paramKey === 'bacterialResistanceFactor') {
+      return value >= 2.0
+        ? isSmp
+          ? 'Bakteri makin kebal (resisten) -> zona bening menyusut drastis meski dosis antibiotik sama!'
+          : 'Resistensi antimikroba (AMR) menaikkan MIC efektif sehingga kategori CLSI bergeser menuju Resisten (< 15 mm).'
+        : isSmp
+        ? 'Galur bakteri masih peka sehingga antibiotik efektif menghambat pertumbuhannya.'
+        : 'Faktor resistensi rendah menjaga MIC normal dan respons inhibisi optimal.';
+    }
+    return isSmp
+      ? 'Suhu dekat 37 °C membuat koloni bakteri berkembang biak paling cepat selama inkubasi.'
+      : 'Laju pertumbuhan logistik bakteri r(T) memuncak di sekitar 37 °C dengan waktu generasi td = ln(2)/r.';
+  }
+
   return isSmp
     ? 'Mengubah variabel ini langsung memengaruhi proses biologis pada model 3D.'
     : 'Perubahan parameter fisiologis ini memperbarui respons biologis sistem.';
@@ -996,6 +1055,26 @@ export function getAstronomyParameterFeedback(
     return isSmp
       ? 'Bintang yang lebih berat berputar di lintasan lebih sempit dekat pusat massa daripada pasangannya.'
       : 'Rasio massa M₁/M₂ membagi jari-jari orbit barisenter (r₁/r₂ = M₂/M₁) dan membalik perbandingan semi-amplitudo K₁/K₂.';
+  }
+
+  if (mode === 'gravitational-lensing') {
+    if (paramKey === 'sourceAlignmentArcsec') {
+      return value <= 0.08
+        ? isSmp
+          ? 'Sumber hampir tepat segaris di belakang galaksi lensa -> Cincin Einstein penuh terbentuk melingkar terang!'
+          : 'Offset β → 0″ menghasilkan simetri aksial penuh (Cincin Einstein) dengan faktor pembesaran fluks μ sangat tinggi.'
+        : isSmp
+        ? 'Sumber sedikit melenceng dari garis tengah -> cincin terpecah menjadi dua busur melengkung!'
+        : 'Parameter dampak u = β/θₑ membesar sehingga bayangan terpisah menjadi busur utama (+) dan sekunder (−).';
+    }
+    if (paramKey === 'lensMass12Solar') {
+      return isSmp
+        ? 'Galaksi lensa makin berat -> ruang-waktu makin melengkung dan lingkaran Cincin Einstein makin lebar!'
+        : 'Radius Einstein θₑ sebanding dengan √M: massa bintang & materi gelap lebih besar melebarkan sudut pembelokan cahaya.';
+    }
+    return isSmp
+      ? 'Mengubah jarak galaksi lensa dan kuasar sumber mengatur geometri sudut pembelokan cahaya kosmik.'
+      : 'Faktor jarak kosmologis Dₗₛ / (Dₗ·Dₛ) mencapai efisiensi pelensaan tertinggi saat lensa berada di tengah jarak sumber.';
   }
 
   return isSmp

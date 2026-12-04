@@ -106,7 +106,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
         className={`relative h-8 px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
           isOpen
             ? 'comfort-tab-active border-transparent'
-            : 'bg-[var(--comfort-surface)] border-[var(--comfort-border)] hover:border-[var(--comfort-accent-border)] text-[var(--comfort-text)]'
+            : 'bg-[var(--comfort-surface-subtle)]/70 border-transparent hover:border-[var(--comfort-border)] hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)]'
         }`}
       >
         {userRole === 'pengajar' ? (
@@ -121,7 +121,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
         <span className="hidden sm:inline font-semibold">
           {userRole === 'pengajar' ? 'Guru' : activeProfile?.name?.split(' ')[0] || 'Siswa'}
         </span>
-        <SlidersHorizontal className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+        <SlidersHorizontal className="w-3 h-3 opacity-60 shrink-0" aria-hidden="true" />
       </motion.button>
 
       <AnimatePresence>

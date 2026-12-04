@@ -186,8 +186,8 @@ describe('spatialHudHelpers', () => {
     );
   });
 
-  it('formats every keyEquation across all 40 modules cleanly without leaked LaTeX or unbalanced parens', () => {
-    assert.equal(EXPERIMENT_CATALOG.length, 40);
+  it('formats every keyEquation across all 46 modules cleanly without leaked LaTeX or unbalanced parens', () => {
+    assert.equal(EXPERIMENT_CATALOG.length, 46);
     const leakedPattern =
       /\\|\b(frac|rightleftharpoons|xrightarrow|rightarrow|left|right|text|mathrm|ll|gg|chi|tau|Pi)\b/;
 

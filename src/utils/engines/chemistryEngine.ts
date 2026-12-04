@@ -6,7 +6,8 @@ export type ChemistryMode =
   | 'reaction-kinetics-arrhenius'
   | 'spectrophotometry-beer'
   | 'chemical-equilibrium-lechatelier'
-  | 'electrolysis-faraday';
+  | 'electrolysis-faraday'
+  | 'buffer-henderson';
 
 export interface ThermoReactionPreset {
   id: string;
@@ -71,6 +72,12 @@ export interface ChemistryParams {
   electrolysisElectrolyteId?: 'cuso4' | 'agno3' | 'znso4' | 'niso4';
   electrolysisMolarMass?: number; // Ar logam (g/mol)
   electrolysisValenceN?: number; // n elektron (1 - 3)
+  // Buffer Solution & Henderson-Hasselbalch
+  bufferSystemId?: 'acetate' | 'phosphate' | 'carbonate';
+  bufferAcidConcM?: number; // [HA] (0.05 - 1.0 M)
+  bufferSaltConcM?: number; // [A-] (0.05 - 1.0 M)
+  bufferPka?: number; // pKa (3.0 - 10.0)
+  addedStrongAcidMm?: number; // +mmol/L HCl or -mmol/L NaOH (-60 to +60 mmol/L)
 }
 
 export interface ChemistryMetrics {
@@ -127,7 +134,49 @@ export interface ChemistryMetrics {
   electrolysisMassDepositedG?: number; // m = (Ar * Q) / (n * F) (gram)
   electrolysisAnodeGasMl?: number; // V_O2(STP) = (Q / (4*F)) * 22414 (mL)
   electrolysisMetalSymbol?: string;
+  // Buffer Solution & Henderson-Hasselbalch Metrics
+  bufferPh?: number; // pH buffer setelah gangguan
+  bufferInitialPh?: number; // pH buffer sebelum gangguan
+  bufferDeltaPh?: number; // |pH - pH_awal|
+  unbufferedWaterPh?: number; // pH air murni dengan gangguan asam/basa identik
+  bufferCapacityBeta?: number; // Van Slyke buffer capacity beta (mol/(L·pH))
+  bufferRatioBaseToAcid?: number; // [A-]_eff / [HA]_eff
+  bufferStatusLabel?: string;
+  bufferColorHex?: string;
+  waterColorHex?: string;
 }
+
+export interface BufferSystemPreset {
+  id: 'acetate' | 'phosphate' | 'carbonate';
+  name: string;
+  pairFormula: string;
+  pKa: number;
+  biologicalRole: string;
+}
+
+export const BUFFER_PRESETS: BufferSystemPreset[] = [
+  {
+    id: 'acetate',
+    name: 'Penyangga Asetat (CH₃COOH / CH₃COO⁻)',
+    pairFormula: 'CH₃COOH ⇌ H⁺ + CH₃COO⁻',
+    pKa: 4.76,
+    biologicalRole: 'Standar analisis biokimia & preservasi pangan pada rentang pH 3.8–5.8',
+  },
+  {
+    id: 'phosphate',
+    name: 'Penyangga Fosfat Intraseluler (H₂PO₄⁻ / HPO₄²⁻)',
+    pairFormula: 'H₂PO₄⁻ ⇌ H⁺ + HPO₄²⁻',
+    pKa: 7.21,
+    biologicalRole: 'Menjaga homeostasis pH sitoplasma sel hidup & medium kultur sekitar pH 7.2',
+  },
+  {
+    id: 'carbonate',
+    name: 'Penyangga Bikarbonat Darah (H₂CO₃ / HCO₃⁻)',
+    pairFormula: 'H₂CO₃ ⇌ H⁺ + HCO₃⁻',
+    pKa: 6.37,
+    biologicalRole: 'Sistem penyangga utama plasma darah manusia (pH 7.35–7.45)',
+  },
+];
 
 export interface ElectrolysisPreset {
   id: 'cuso4' | 'agno3' | 'znso4' | 'niso4';
@@ -520,6 +569,67 @@ export function calculateChemistryMetrics(params: ChemistryParams): ChemistryMet
   // O2 evolution at inert anode: 4 mol e- produces 1 mol O2 (22414 mL STP)
   const electrolysisAnodeGasMl = (electrolysisElectronMoles / 4) * 22414;
 
+  // Buffer Solution & Henderson-Hasselbalch (pH = pKa + log10([A-]/[HA]))
+  const bufPreset =
+    BUFFER_PRESETS.find((b) => b.id === params.bufferSystemId) ?? BUFFER_PRESETS[0];
+  const bufPka = Math.max(2.0, Math.min(11.5, params.bufferPka ?? bufPreset.pKa));
+  const bufAcid0 = Math.max(0.02, params.bufferAcidConcM ?? 0.25);
+  const bufSalt0 = Math.max(0.02, params.bufferSaltConcM ?? 0.25);
+  const deltaAcidM = (params.addedStrongAcidMm ?? 10) / 1000; // +HCl, -NaOH (mol/L)
+
+  const bufferInitialPh = bufPka + Math.log10(bufSalt0 / bufAcid0);
+  const effAcid = bufAcid0 + deltaAcidM;
+  const effSalt = bufSalt0 - deltaAcidM;
+
+  let bufferPh: number;
+  let bufferStatusLabel: string;
+  if (effSalt <= 1e-4) {
+    // Excess strong acid exhausted conjugate base
+    const excessH = Math.max(1e-5, -effSalt);
+    bufferPh = Math.max(0.5, -Math.log10(excessH));
+    bufferStatusLabel = 'Kapasitas Buffer Terlampaui (Asam Berlebih)';
+  } else if (effAcid <= 1e-4) {
+    // Excess strong base exhausted weak acid
+    const excessOh = Math.max(1e-5, -effAcid);
+    bufferPh = Math.min(13.5, 14 + Math.log10(excessOh));
+    bufferStatusLabel = 'Kapasitas Buffer Terlampaui (Basa Berlebih)';
+  } else {
+    bufferPh = Math.max(0.5, Math.min(13.5, bufPka + Math.log10(effSalt / effAcid)));
+    bufferStatusLabel =
+      Math.abs(bufferPh - bufPka) <= 1.0
+        ? 'Zona Penyangga Efektif (pKₐ ± 1)'
+        : 'Mendekati Batas Kapasitas Penyangga';
+  }
+
+  const bufferDeltaPh = Math.abs(bufferPh - bufferInitialPh);
+  const bufferRatioBaseToAcid = Math.max(0.001, Math.min(999, Math.max(1e-4, effSalt) / Math.max(1e-4, effAcid)));
+
+  // Van Slyke buffer capacity: beta = 2.303 * C_total * Ka * [H+] / (Ka + [H+])^2
+  const kaVal = Math.pow(10, -bufPka);
+  const hConc = Math.pow(10, -bufferPh);
+  const cTotal = bufAcid0 + bufSalt0;
+  const bufferCapacityBeta =
+    2.303 * cTotal * ((kaVal * hConc) / Math.pow(kaVal + hConc, 2));
+
+  // Unbuffered pure water comparison under identical acid/base perturbation
+  let unbufferedWaterPh = 7.0;
+  if (deltaAcidM > 1e-6) {
+    unbufferedWaterPh = Math.max(0.5, -Math.log10(deltaAcidM));
+  } else if (deltaAcidM < -1e-6) {
+    unbufferedWaterPh = Math.min(13.5, 14 + Math.log10(-deltaAcidM));
+  }
+
+  const phToUniversalHex = (phVal: number): string => {
+    if (phVal < 3.5) return '#ef4444';
+    if (phVal < 5.2) return '#f97316';
+    if (phVal < 6.4) return '#eab308';
+    if (phVal <= 7.6) return '#10b981';
+    if (phVal <= 9.2) return '#0ea5e9';
+    return '#6366f1';
+  };
+  const bufferColorHex = phToUniversalHex(bufferPh);
+  const waterColorHex = phToUniversalHex(unbufferedWaterPh);
+
   return {
     tempKelvin: Number(tempKelvin.toFixed(2)),
     finalTempC: Number(finalTempC.toFixed(2)),
@@ -583,5 +693,14 @@ export function calculateChemistryMetrics(params: ChemistryParams): ChemistryMet
     electrolysisMassDepositedG: Number(electrolysisMassDepositedG.toFixed(3)),
     electrolysisAnodeGasMl: Number(electrolysisAnodeGasMl.toFixed(1)),
     electrolysisMetalSymbol: elecPreset.metalSymbol,
+    bufferPh: Number(bufferPh.toFixed(2)),
+    bufferInitialPh: Number(bufferInitialPh.toFixed(2)),
+    bufferDeltaPh: Number(bufferDeltaPh.toFixed(2)),
+    unbufferedWaterPh: Number(unbufferedWaterPh.toFixed(2)),
+    bufferCapacityBeta: Number(bufferCapacityBeta.toFixed(3)),
+    bufferRatioBaseToAcid: Number(bufferRatioBaseToAcid.toFixed(3)),
+    bufferStatusLabel,
+    bufferColorHex,
+    waterColorHex,
   };
 }

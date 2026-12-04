@@ -13,7 +13,12 @@ export type LabSessionReturn = ReturnType<typeof useLabSession>;
 export interface LabSessionContextValue extends LabSessionReturn {
   recordsRegression: ReturnType<typeof computeRecordsRegressionSummary>;
   onExportCSV: () => void;
-  onSubmitQuizScoreAndGrade: (score: number, count: number) => void;
+  onSubmitQuizScoreAndGrade: (
+    score: number,
+    count: number,
+    totalCount?: number,
+    diagnosticItems?: Array<{ title: string; badge: string; feedback: string }>
+  ) => void;
   onSyncWithGroup: (domain: ScienceDomain, summary: string) => void;
   onCompleteChallenge: (id: string) => void;
   onCreateTask: (title: string, domain: ScienceDomain) => void;
@@ -42,8 +47,19 @@ export const LabSessionProvider: React.FC<{
   }, [session]);
 
   const onSubmitQuizScoreAndGrade = useCallback(
-    (score: number, count: number) => {
-      session.submitQuizScore(session.currentProfile.name, score, count);
+    (
+      score: number,
+      count: number,
+      totalCount?: number,
+      diagnosticItems?: Array<{ title: string; badge: string; feedback: string }>
+    ) => {
+      session.submitQuizScore(
+        session.currentProfile.name,
+        score,
+        count,
+        totalCount,
+        diagnosticItems
+      );
       session.setLksGraded(true);
     },
     [session]

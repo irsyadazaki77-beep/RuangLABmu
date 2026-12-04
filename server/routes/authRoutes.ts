@@ -5,6 +5,7 @@ import {
   comparePasscodeTimingSafe,
   hashPasscodeScrypt,
   requireAuthMiddleware,
+  revokeSessionToken,
   signSessionToken,
   verifyPasscodeScrypt,
 } from '../auth/sessionToken';
@@ -67,10 +68,12 @@ export function createAuthRouter({
         return;
       }
 
-      const hasClaimed = await state.asyncRepository.hasAnyTeacherCredential(schoolId);
+      const hasClaimedSchool = await state.asyncRepository.hasAnyTeacherCredential(schoolId);
+      const hasAnyServerTeacher =
+        hasClaimedSchool || (await state.asyncRepository.hasAnyTeacherCredential());
       res.json({
-        mode: hasClaimed ? 'claimed' : 'needs_bootstrap',
-        requiresBootstrap: !hasClaimed,
+        mode: hasAnyServerTeacher ? 'claimed' : 'needs_bootstrap',
+        requiresBootstrap: !hasAnyServerTeacher,
         schoolId,
       });
     } catch (err) {
@@ -97,8 +100,8 @@ export function createAuthRouter({
         return;
       }
 
-      const alreadyClaimed = await state.asyncRepository.hasAnyTeacherCredential(schoolId);
-      if (alreadyClaimed) {
+      const alreadyClaimedSchool = await state.asyncRepository.hasAnyTeacherCredential(schoolId);
+      if (alreadyClaimedSchool) {
         res.status(409).json({
           error: 'CONFLICT',
           code: 'TEACHER_ALREADY_BOOTSTRAPPED',
@@ -107,6 +110,25 @@ export function createAuthRouter({
         });
         return;
       }
+
+      // Once any teacher has claimed this server instance, block unauthenticated
+      // creation of rogue school tenants unless requested by an already-authenticated admin/teacher.
+      const hasAnyServerTeacher = await state.asyncRepository.hasAnyTeacherCredential();
+      const callerIsVerifiedTeacherOrAdmin = Boolean(
+        req.authSession &&
+          (req.authSession.role === 'admin' || req.authSession.role === 'teacher')
+      );
+      if (hasAnyServerTeacher && !callerIsVerifiedTeacherOrAdmin) {
+        res.status(409).json({
+          error: 'CONFLICT',
+          code: 'SERVER_ALREADY_BOOTSTRAPPED',
+          message:
+            'Server sekolah ini sudah memiliki pengajar utama terdaftar. Hubungi pengajar utama untuk mendaftarkan sekolah tambahan.',
+        });
+        return;
+      }
+
+      await state.asyncRepository.ensureSchool({ id: schoolId });
 
       const credentialId = `teacher:${schoolId}:primary`;
       const passcodeHash = hashPasscodeScrypt(passcode);
@@ -159,6 +181,7 @@ export function createAuthRouter({
       const clientIp = rateLimitKeyGenerator(req);
 
       if (role === 'student') {
+        let effectiveSchoolId = schoolId;
         if (roomId) {
           const targetRoom = state.activeLabRooms.get(roomId.toUpperCase()) as
             | (import('../../src/utils/collabProtocol').LabRoom & { pinHash?: string })
@@ -172,13 +195,35 @@ export function createAuthRouter({
             });
             return;
           }
+          const roomSchool = targetRoom.schoolId || DEFAULT_SCHOOL_ID;
+          if (roomSchool !== schoolId) {
+            res.status(403).json({
+              error: 'FORBIDDEN',
+              code: 'SCHOOL_TENANT_MISMATCH',
+              message: 'Ruangan ini tidak terdaftar pada sekolah yang dipilih.',
+            });
+            return;
+          }
+          effectiveSchoolId = roomSchool;
         }
-        const studentSub = userId || `stu-${crypto.randomUUID().slice(0, 8)}`;
+
+        // Never trust an unauthenticated caller-supplied userId (prevents student impersonation).
+        // Preserve an existing subject ONLY when refreshing an already-verified session for the same subject & school.
+        const canPreserveExistingSub = Boolean(
+          userId &&
+            req.authSession &&
+            req.authSession.role === 'student' &&
+            req.authSession.sub === userId &&
+            req.authSession.schoolId === effectiveSchoolId
+        );
+        const studentSub = canPreserveExistingSub
+          ? req.authSession!.sub
+          : `stu-${crypto.randomUUID()}`;
         const resolvedName = displayName || 'Siswa Praktikan';
         const signed = signSessionToken({
           sub: studentSub,
           role: 'student',
-          schoolId,
+          schoolId: effectiveSchoolId,
           displayName: resolvedName,
           roomId,
         });
@@ -194,7 +239,7 @@ export function createAuthRouter({
       const envPasscode = getEnvTeacherPasscode();
       let authorized = false;
       let resolvedTeacherName = displayName || 'Pengajar RuangLABmu';
-      let resolvedActorId = userId || `teacher:${schoolId}:primary`;
+      let resolvedActorId = `teacher:${schoolId}:primary`;
 
       if (envPasscode) {
         authorized = Boolean(passcode && comparePasscodeTimingSafe(passcode, envPasscode));
@@ -209,24 +254,22 @@ export function createAuthRouter({
             passcode && verifyPasscodeScrypt(passcode, storedCred.password_hash)
           );
           resolvedActorId = storedCred.id;
-        } else if (roomId) {
-          // Optional fallback when authenticating with an active room's generated PIN
-          const room = state.activeLabRooms.get(roomId.toUpperCase()) as
-            | (import('../../src/utils/collabProtocol').LabRoom & { pinHash?: string })
-            | undefined;
-          const expectedSecret = room?.pinHash || room?.pin;
-          if (room && expectedSecret && passcode) {
-            authorized = verifyRoomPinTimingSafe(passcode, expectedSecret);
-            if (authorized && !displayName && room.teacherName) {
-              resolvedTeacherName = room.teacherName;
-            }
-          }
         } else {
-          res.status(409).json({
-            error: 'BOOTSTRAP_REQUIRED',
-            code: 'TEACHER_BOOTSTRAP_REQUIRED',
-            message:
-              'PIN pengajar belum diatur pada server lokal ini. Silakan buat PIN pengajar pertama kali.',
+          // Never allow student-shared room PINs to mint a full teacher session token.
+          const hasAnyServerTeacher = await state.asyncRepository.hasAnyTeacherCredential();
+          if (!hasAnyServerTeacher) {
+            res.status(409).json({
+              error: 'BOOTSTRAP_REQUIRED',
+              code: 'TEACHER_BOOTSTRAP_REQUIRED',
+              message:
+                'PIN pengajar belum diatur pada server lokal ini. Silakan buat PIN pengajar pertama kali.',
+            });
+            return;
+          }
+          res.status(401).json({
+            error: 'UNAUTHORIZED',
+            code: 'INVALID_TEACHER_PASSCODE',
+            message: 'Kredensial pengajar tidak ditemukan atau PIN tidak valid.',
           });
           return;
         }
@@ -287,6 +330,23 @@ export function createAuthRouter({
       ok: true,
       session: req.authSession,
     });
+  });
+
+  router.post('/api/auth/logout', requireAuthMiddleware, (req, res) => {
+    const session = req.authSession!;
+    revokeSessionToken(session);
+    state.recordAuditLog({
+      schoolId: session.schoolId,
+      actorId: session.sub,
+      actorName: session.displayName,
+      actorRole: session.role,
+      action: 'AUTH_LOGOUT',
+      targetType: 'session',
+      targetId: session.jti || session.sub,
+      metadata: { revoked: true },
+      ipAddress: rateLimitKeyGenerator(req),
+    });
+    res.json({ ok: true, revoked: true });
   });
 
   return router;
