@@ -8,6 +8,7 @@ import {
   Columns2,
   Copy,
   Cpu,
+  Hand,
   HelpCircle,
   Maximize2,
   Minimize2,
@@ -15,6 +16,7 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Send,
   SlidersHorizontal,
   Volume2,
   VolumeX,
@@ -59,7 +61,18 @@ export interface SpatialHudTopBarProps {
   recordsCount?: number;
   onProceedToAnalysis?: () => void;
   onOpenHelpGuide?: () => void;
+  isStudentRole?: boolean;
+  isHelpRequested?: boolean;
+  activeHelpReason?: string | null;
+  onRequestTeacherHelp?: (reason: string) => void;
+  onResolveTeacherHelp?: () => void;
 }
+
+const QUICK_HELP_REASONS: ReadonlyArray<string> = [
+  'Bingung kalibrasi alat atau variabel 3D',
+  'Data pengamatan dan regresi melenceng',
+  'Perlu arahan langkah pengerjaan LKS',
+];
 
 export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
   domainLabel,
@@ -96,22 +109,41 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
   recordsCount = 0,
   onProceedToAnalysis,
   onOpenHelpGuide,
+  isStudentRole = true,
+  isHelpRequested = false,
+  activeHelpReason = null,
+  onRequestTeacherHelp,
+  onResolveTeacherHelp,
 }) => {
   const [displayPopoverOpen, setDisplayPopoverOpen] = useState(false);
+  const [helpPopoverOpen, setHelpPopoverOpen] = useState(false);
+  const [customHelpReason, setCustomHelpReason] = useState('');
   const displayPopoverRef = useRef<HTMLDivElement>(null);
+  const helpPopoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!displayPopoverOpen) return;
+    if (!displayPopoverOpen && !helpPopoverOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       if (
+        displayPopoverOpen &&
         displayPopoverRef.current &&
         !displayPopoverRef.current.contains(e.target as Node)
       ) {
         setDisplayPopoverOpen(false);
       }
+      if (
+        helpPopoverOpen &&
+        helpPopoverRef.current &&
+        !helpPopoverRef.current.contains(e.target as Node)
+      ) {
+        setHelpPopoverOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDisplayPopoverOpen(false);
+      if (e.key === 'Escape') {
+        setDisplayPopoverOpen(false);
+        setHelpPopoverOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -119,7 +151,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [displayPopoverOpen]);
+  }, [displayPopoverOpen, helpPopoverOpen]);
 
   const hasCustomDisplayActive =
     liteDeviceMode || prefer2DFallback || dualModeActive || sonificationEnabled;
@@ -488,6 +520,136 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
         )}
 
         <span className="hidden sm:block w-px h-4 bg-[var(--comfort-border)]/70 mx-0.5 shrink-0" aria-hidden="true" />
+
+        {/* Student Real-Time Hand-Raise / Request Teacher Help */}
+        {isStudentRole && onRequestTeacherHelp && (
+          <div ref={helpPopoverRef} className="relative shrink-0">
+            <button
+              type="button"
+              data-testid="hud-raise-hand-btn"
+              aria-expanded={helpPopoverOpen}
+              aria-pressed={isHelpRequested}
+              onClick={() => {
+                labSound.playClick(isHelpRequested ? 520 : 620);
+                setHelpPopoverOpen((prev) => !prev);
+                setDisplayPopoverOpen(false);
+              }}
+              title={
+                isHelpRequested
+                  ? 'Permintaan bantuan terkirim ke guru — klik untuk melihat atau membatalkan'
+                  : 'Angkat tangan untuk meminta arahan guru secara langsung'
+              }
+              className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+                isHelpRequested
+                  ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)] border border-[var(--comfort-warning-border)]'
+                  : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
+              }`}
+            >
+              <Hand className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">
+                {isHelpRequested ? 'Menunggu Guru' : 'Minta Bantuan'}
+              </span>
+            </button>
+
+            <AnimatePresence>
+              {helpPopoverOpen && (
+                <motion.div
+                  key="hud-raise-hand-popover"
+                  data-testid="hud-raise-hand-popover"
+                  variants={MODAL_POPOVER_VARIANTS}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                  className="absolute right-0 mt-2 w-72 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-elevated)] text-[var(--comfort-text)] shadow-xl p-3.5 space-y-2.5 z-40"
+                >
+                  <div className="flex items-center justify-between border-b border-[var(--comfort-border)] pb-2">
+                    <span className="text-xs font-semibold">
+                      {isHelpRequested ? 'Status Bantuan Aktif' : 'Angkat Tangan ke Guru'}
+                    </span>
+                    <span className="text-2xs text-[var(--comfort-text-muted)]">
+                      {isHelpRequested ? 'Butuh Bantuan' : 'Real-Time'}
+                    </span>
+                  </div>
+
+                  {isHelpRequested ? (
+                    <div className="space-y-2.5">
+                      <p className="text-xs text-[var(--comfort-text-muted)] leading-relaxed">
+                        Guru telah menerima sinyal bantuan Anda:
+                      </p>
+                      <div className="rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] px-2.5 py-2 text-xs text-[var(--comfort-text)]">
+                        {activeHelpReason || 'Membutuhkan arahan pengajar pada eksperimen.'}
+                      </div>
+                      {onResolveTeacherHelp && (
+                        <button
+                          type="button"
+                          data-testid="hud-help-cancel-btn"
+                          onClick={() => {
+                            labSound.playClick(500);
+                            onResolveTeacherHelp();
+                            setHelpPopoverOpen(false);
+                          }}
+                          className="w-full min-h-[36px] px-3 py-1.5 rounded-lg comfort-btn-secondary text-xs font-semibold cursor-pointer"
+                        >
+                          Batalkan Permintaan Bantuan
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="space-y-1">
+                        {QUICK_HELP_REASONS.map((reason, idx) => (
+                          <button
+                            key={reason}
+                            type="button"
+                            data-testid={`hud-help-quick-reason-${idx}`}
+                            onClick={() => {
+                              labSound.playClick(660);
+                              onRequestTeacherHelp(reason);
+                              setCustomHelpReason('');
+                              setHelpPopoverOpen(false);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] hover:border-[var(--comfort-accent)] text-xs text-[var(--comfort-text)] transition-colors cursor-pointer"
+                          >
+                            {reason}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="pt-1 space-y-1.5">
+                        <input
+                          type="text"
+                          data-testid="hud-help-reason-input"
+                          maxLength={160}
+                          value={customHelpReason}
+                          onChange={(e) => setCustomHelpReason(e.target.value)}
+                          placeholder="Atau tulis kendala singkat..."
+                          className="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-xs text-[var(--comfort-text)] placeholder:text-[var(--comfort-text-muted)] focus:outline-none focus:border-[var(--comfort-accent)]"
+                        />
+                        <button
+                          type="button"
+                          data-testid="hud-help-submit-btn"
+                          onClick={() => {
+                            labSound.playClick(680);
+                            onRequestTeacherHelp(
+                              customHelpReason.trim() ||
+                                'Membutuhkan arahan pengajar pada eksperimen.'
+                            );
+                            setCustomHelpReason('');
+                            setHelpPopoverOpen(false);
+                          }}
+                          className="w-full min-h-[36px] px-3 py-1.5 rounded-lg comfort-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Kirim ke Guru</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
 
         {/* Quick Dr. LabMu Assistant Button */}
         <button

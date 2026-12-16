@@ -154,6 +154,7 @@ export function createLabRouter({
       students: scoped.studentRoster,
       notifications: scoped.notifications,
       paramLocks,
+      gradeOverrides: scoped.gradeOverrides,
     });
   });
 

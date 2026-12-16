@@ -7,7 +7,6 @@ import {
   X,
   CheckCircle2,
   FileCode2,
-  Sparkles,
   SlidersHorizontal,
   Loader2,
   TrendingUp,
@@ -269,7 +268,7 @@ export const AcademicReportPreviewModal: React.FC<
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[var(--comfort-text)] truncate">
-                  Laporan Praktikum Otomatis (jsPDF · Standar A4)
+                  Pratinjau Laporan Praktikum (Standar A4)
                 </h3>
                 <span className="text-2xs font-mono font-semibold text-[var(--comfort-success)] inline-flex items-center gap-1 shrink-0">
                   <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
@@ -395,9 +394,9 @@ export const AcademicReportPreviewModal: React.FC<
             {/* Live Computed Data & OLS Snapshot */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-2xs font-mono uppercase tracking-wider font-bold text-[var(--comfort-text-muted)] flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[var(--comfort-text)] flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
-                  Ringkasan Otomatis OLS
+                  Ringkasan Analisis Data
                 </span>
                 <span className="text-2xs font-mono font-semibold text-[var(--comfort-accent)]">
                   {computedSummary.ols.precisionGrade}
@@ -483,8 +482,8 @@ export const AcademicReportPreviewModal: React.FC<
                   onClick={handleAutoDraftConclusion}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-2xs font-semibold bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] hover:opacity-90 border border-[var(--comfort-accent-border)] transition-opacity cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                  <span>Susun Otomatis</span>
+                  <FileText className="w-3 h-3" aria-hidden="true" />
+                  <span>Susun Draf</span>
                 </button>
               </div>
               <textarea
@@ -493,14 +492,14 @@ export const AcademicReportPreviewModal: React.FC<
                 rows={5}
                 value={studentConclusion}
                 onChange={(e) => handleConclusionChange(e.target.value)}
-                placeholder="Tulis kesimpulan hasil praktikum Anda, atau klik 'Susun Otomatis' untuk menyusun draf berbasis hasil regresi OLS..."
+                placeholder="Tulis kesimpulan hasil praktikum Anda, atau klik 'Susun Draf' untuk merangkum hasil pengamatan..."
                 className="w-full rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] px-3 py-2 text-xs text-[var(--comfort-text)] placeholder:text-[var(--comfort-text-muted)] leading-relaxed focus:outline-none focus:border-[var(--comfort-accent)] resize-y"
               />
               <div className="flex items-center justify-between text-2xs text-[var(--comfort-text-muted)] font-mono">
                 <span>
                   {studentConclusion.trim()
-                    ? 'Kesimpulan khusus aktif'
-                    : 'Kosong -> pakai draf otomatis OLS'}
+                    ? 'Kesimpulan praktikan aktif'
+                    : 'Kosong -> pakai ringkasan pengamatan'}
                 </span>
                 <span className="tabular-nums">{studentConclusion.length} karakter</span>
               </div>
@@ -558,7 +557,7 @@ export const AcademicReportPreviewModal: React.FC<
 
             {/* PDF Sections Checklist */}
             <fieldset className="space-y-2 pt-2 border-t border-[var(--comfort-border)]">
-              <legend className="text-2xs font-mono uppercase tracking-wider font-bold text-[var(--comfort-text-muted)]">
+              <legend className="text-xs font-semibold text-[var(--comfort-text)]">
                 Bagian yang Disertakan di PDF
               </legend>
               <div className="space-y-1.5 text-xs text-[var(--comfort-text)]">

@@ -75,8 +75,13 @@ export function useLabParamsSync({
       astronomy: 'solar-kepler',
       earth: 'earth-seismic-waves',
     };
-    const modId = activeModuleId || domainDefaultMap[activeDomain] || 'newton-incline';
-    return getExperimentById(modId) ?? EXPERIMENT_CATALOG[0];
+    const defaultForDomain = domainDefaultMap[activeDomain] || 'newton-incline';
+    const modId = activeModuleId || defaultForDomain;
+    return (
+      getExperimentById(modId) ??
+      getExperimentById(defaultForDomain) ??
+      EXPERIMENT_CATALOG[0]
+    );
   }, [activeDomain, activeModuleId, selectedBioModuleId]);
 
   const activeScienceDomain: ScienceDomain =
@@ -91,8 +96,10 @@ export function useLabParamsSync({
       : 'Fisika';
 
   const currentModuleHypothesis = hypothesisNotesByModule[currentExperimentModule.id] ?? {
-    independentVar: 'Variabel Bebas',
-    dependentVar: 'Variabel Terikat',
+    independentVar:
+      currentExperimentModule.defaultRegressionAxes?.xKey || 'Variabel Bebas',
+    dependentVar:
+      currentExperimentModule.defaultRegressionAxes?.yKey || 'Variabel Terikat',
     hypothesisText: '',
     reflectionText: '',
     updatedAt: '',

@@ -9,8 +9,8 @@ import {
   Download,
   FileText,
   Loader2,
+  PlusCircle,
   Printer,
-  Sparkles,
 } from 'lucide-react';
 import {
   BANNER_SLIDE_VARIANTS,
@@ -629,6 +629,79 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
           animate="visible"
           className="space-y-4"
         >
+          {/* Low/Zero-Record Guided Recovery & 1-Click Sample Data Seeding Banner */}
+          {moduleRecords.length < 3 && (
+            <div
+              data-testid="stage3-data-readiness-banner"
+              className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+            >
+              <div className="space-y-0.5">
+                <div className="font-semibold text-[var(--comfort-text)]">
+                  Tabel Pengamatan Anda Memiliki {moduleRecords.length}/3 Data Rekaman Modul Ini
+                </div>
+                <p className="text-2xs text-[var(--comfort-text-muted)] leading-relaxed">
+                  Untuk analisis regresi dari percobaan Anda sendiri, rekam minimal 3 variasi data di Simulasi 3D — atau muat 5 titik data contoh kurasi ke tabel pengamatan Anda.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onBackToLab && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick();
+                      onBackToLab();
+                    }}
+                    className="comfort-btn-secondary px-3 py-1.5 min-h-[34px] rounded-lg text-2xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Rekam di 3D</span>
+                  </button>
+                )}
+                {onAddManualRecord && activeModulePreset && (
+                  <button
+                    type="button"
+                    data-testid="stage3-seed-sample-records-btn"
+                    onClick={() => {
+                      labSound.playRecordSuccess();
+                      const nowStr = new Date().toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      });
+                      const domainLabel = (effectiveDomain || activeMod?.domain || 'Fisika') as ExperimentRecord['domain'];
+                      activeModulePreset.points.forEach((pt, idx) => {
+                        onAddManualRecord({
+                          id: `SMP-${idx + 1}`,
+                          timestamp: nowStr,
+                          domain: domainLabel,
+                          moduleId: moduleId || activeMod?.id,
+                          experimentTitle: activeMod?.title || activeModulePreset.title,
+                          studentName: activeStudentName,
+                          groupId: activeGroupId,
+                          parametersSummary: `${axisMeta.xAxisLabel}: ${pt.x}`,
+                          keyMetrics: {
+                            [axisMeta.y1AxisLabel]: String(pt.y1),
+                            ...(pt.y2 !== undefined ? { [axisMeta.y2AxisLabel]: String(pt.y2) } : {}),
+                          },
+                          notes: `Sampel kurasi modul (${pt.label})`,
+                          numericX: pt.x,
+                          numericY1: pt.y1,
+                          numericY2: pt.y2,
+                        });
+                      });
+                      setHasManualDatasetChoice(true);
+                      setSelectedDatasetKey('module-records');
+                    }}
+                    className="comfort-btn-primary px-3 py-1.5 min-h-[34px] rounded-lg text-2xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Muat 5 Data Contoh ke Tabel</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Publication-Grade 4-Column KPI Summary Ribbon (Hairline-Divided, Non-Nested) */}
           <section
             data-testid="stage3-kpi-ribbon"
@@ -636,7 +709,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
             className="rounded-xl studio-surface grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--comfort-border)]/80 overflow-hidden"
           >
             <div className="px-4 py-3 space-y-1">
-              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
+              <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
                 Titik Data
               </div>
               <div className="flex items-baseline gap-1.5">
@@ -648,13 +721,13 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                 </span>
               </div>
               <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
-                {isLiveObservationDataset ? '● Observasi Langsung' : '◆ Preset Kurasi'}
+                {isLiveObservationDataset ? 'Data percobaan sendiri' : 'Data contoh modul'}
               </div>
             </div>
 
             <div className="px-4 py-3 space-y-1">
-              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
-                Koefisien R²
+              <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
+                Kesesuaian Kurva (R²)
               </div>
               <div className="flex items-baseline gap-1.5">
                 <span
@@ -669,20 +742,20 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                   {summaryFit ? summaryFit.rSquared.toFixed(4) : '—'}
                 </span>
               </div>
-              <div className="text-2xs font-mono text-[var(--comfort-text-muted)] truncate">
+              <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
                 {summaryFit
                   ? summaryFit.rSquared >= 0.95
-                    ? '● Sangat Presisi'
+                    ? 'Kesesuaian sangat kuat'
                     : summaryFit.rSquared >= 0.85
-                    ? '● Korelasi Baik'
-                    : '▲ Perlu Evaluasi'
+                    ? 'Kesesuaian baik'
+                    : 'Perlu variasi data tambahan'
                   : 'Minimal 2 titik'}
               </div>
             </div>
 
             <div className="px-4 py-3 space-y-1">
-              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
-                Galat RMSE
+              <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
+                Simpangan Rata-Rata (RMSE)
               </div>
               <div className="flex items-baseline gap-1.5">
                 <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--comfort-text)] tabular-nums">
@@ -690,13 +763,13 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                 </span>
               </div>
               <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
-                Simpangan residu rata-rata
+                Selisih rata-rata terhadap kurva
               </div>
             </div>
 
             <div className="px-4 py-3 space-y-1">
-              <div className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
-                Model Kurva
+              <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
+                Persamaan Kurva
               </div>
               <div className="text-sm sm:text-base font-bold text-[var(--comfort-text)] truncate leading-snug pt-0.5">
                 {summaryFit ? summaryFit.modelLabel : 'Belum dihitung'}
@@ -914,14 +987,14 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
           >
             <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--comfort-border)]">
               <div className="space-y-1">
-                <div className="text-2xs font-mono uppercase tracking-wider font-bold text-[var(--comfort-accent)]">
-                  Laporan Praktikum Otomatis · Format PDF (jsPDF)
+                <div className="text-xs font-semibold text-[var(--comfort-accent)]">
+                  Dokumen Laporan Praktikum · Standar A4
                 </div>
                 <h2 className="text-sm sm:text-base font-bold text-[var(--comfort-text)]">
-                  Ringkasan Data, Regresi OLS &amp; Kesimpulan Siswa
+                  Ringkasan Data, Grafik Kurva &amp; Kesimpulan Siswa
                 </h2>
                 <p className="text-xs text-[var(--comfort-text-muted)] comfort-report-prose">
-                  Susun kesimpulan praktikum dari hasil regresi OLS, lalu unduh berkas PDF resmi A4 lengkap dengan grafik vektor, tabel data, dan lembar pengesahan.
+                  Tulis atau susun draf kesimpulan dari hasil pengamatan Anda, lalu unduh laporan resmi A4 lengkap dengan grafik, tabel data, dan lembar pengesahan.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -954,7 +1027,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
             {/* 4-Column Hairline OLS & Data Summary Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] border-b border-[var(--comfort-border)]">
               <div className="px-4 py-3 space-y-0.5">
-                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+                <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
                   Ringkasan Data
                 </div>
                 <div className="font-mono text-base font-bold text-[var(--comfort-text)] tabular-nums">
@@ -962,14 +1035,14 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                 </div>
                 <div className="text-2xs text-[var(--comfort-text-muted)] truncate">
                   {liveStage3PdfSummary.xStats
-                    ? `X: ${liveStage3PdfSummary.xStats.min.toFixed(1)}–${liveStage3PdfSummary.xStats.max.toFixed(1)}`
+                    ? `Rentang X: ${liveStage3PdfSummary.xStats.min.toFixed(1)}–${liveStage3PdfSummary.xStats.max.toFixed(1)}`
                     : 'Menunggu data'}
                 </div>
               </div>
 
               <div className="px-4 py-3 space-y-0.5">
-                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
-                  Regresi OLS (R²)
+                <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
+                  Kesesuaian Kurva (R²)
                 </div>
                 <div className="font-mono text-base font-bold text-[var(--comfort-success)] tabular-nums">
                   {liveStage3PdfSummary.ols.hasValidFit
@@ -982,8 +1055,8 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
               </div>
 
               <div className="px-4 py-3 space-y-0.5">
-                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
-                  Persamaan &amp; Slope
+                <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
+                  Persamaan &amp; Simpangan
                 </div>
                 <div className="font-mono text-xs font-bold text-[var(--comfort-accent)] truncate pt-0.5">
                   {liveStage3PdfSummary.ols.equationString}
@@ -994,11 +1067,11 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
               </div>
 
               <div className="px-4 py-3 space-y-0.5">
-                <div className="text-2xs font-mono uppercase text-[var(--comfort-text-muted)]">
+                <div className="text-xs font-medium text-[var(--comfort-text-muted)]">
                   Status Kesimpulan
                 </div>
                 <div className="text-xs font-bold text-[var(--comfort-text)] pt-0.5">
-                  {localConclusion.trim() ? 'Ditulis Praktikan' : 'Siap Draf Otomatis'}
+                  {localConclusion.trim() ? 'Ditulis Praktikan' : 'Siap Disusun'}
                 </div>
                 <div className="text-2xs font-mono text-[var(--comfort-text-muted)]">
                   Kode: {liveStage3PdfSummary.verificationCode}
@@ -1013,7 +1086,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                   htmlFor="stage3-conclusion-textarea"
                   className="text-xs font-bold text-[var(--comfort-text)]"
                 >
-                  Kesimpulan Siswa (Otomatis Disertakan dalam PDF)
+                  Kesimpulan Praktikan (Disertakan dalam Laporan PDF)
                 </label>
                 <button
                   type="button"
@@ -1024,8 +1097,8 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                   }}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-2xs font-semibold bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border border-[var(--comfort-accent-border)] hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                  <span>Susun Kesimpulan Otomatis dari OLS</span>
+                  <FileText className="w-3 h-3" aria-hidden="true" />
+                  <span>Bantu Susun Draf Kesimpulan</span>
                 </button>
               </div>
               <textarea
@@ -1034,7 +1107,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                 rows={3}
                 value={localConclusion}
                 onChange={(e) => handleConclusionInputChange(e.target.value)}
-                placeholder="Tuliskan kesimpulan percobaan Anda berdasarkan grafik regresi OLS dan hipotesis awal, atau klik 'Susun Kesimpulan Otomatis dari OLS'..."
+                placeholder="Tuliskan kesimpulan percobaan Anda berdasarkan grafik pengamatan dan dugaan awal, atau klik 'Bantu Susun Draf Kesimpulan'..."
                 className="w-full rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] px-3 py-2 text-xs text-[var(--comfort-text)] placeholder:text-[var(--comfort-text-muted)] leading-relaxed focus:outline-none focus:border-[var(--comfort-accent)]"
               />
               <AnimatePresence>

@@ -183,6 +183,15 @@ export const ServerNotificationSchema = z
   })
   .passthrough();
 
+export const TeacherGradeOverrideSchema = z.object({
+  studentId: z.string().trim().min(1).max(120),
+  studentName: z.string().trim().max(120).optional(),
+  adjustment: z.number().finite().min(-15).max(15),
+  feedbackNote: z.string().max(1000).optional().default(''),
+  updatedBy: z.string().max(120).optional(),
+  updatedAt: z.string().max(60),
+});
+
 export const ClientIdentifyPayloadSchema = z.object({
   userId: z.string().max(120).optional(),
   userName: z.string().max(120).optional(),
@@ -364,6 +373,21 @@ export const ClientToServerMessageSchema = z.discriminatedUnion('type', [
     payload: ServerExperimentRecordSchema,
   }),
   z.object({
+    type: z.literal('record:update'),
+    payload: z
+      .object({
+        id: z.string().min(1).max(120),
+        experimentTitle: z.string().min(1).max(200).optional(),
+        parametersSummary: z.string().max(1000).optional(),
+        keyMetrics: z.record(z.string(), z.union([z.number().finite(), z.string()])).optional(),
+        numericX: z.number().finite().optional(),
+        numericY1: z.number().finite().optional(),
+        numericY2: z.number().finite().optional(),
+        notes: z.string().max(2000).optional(),
+      })
+      .passthrough(),
+  }),
+  z.object({
     type: z.literal('record:delete'),
     payload: z.object({
       id: z.string().min(1).max(120),
@@ -464,6 +488,40 @@ export const ClientToServerMessageSchema = z.discriminatedUnion('type', [
         .passthrough(),
     }),
   }),
+  z.object({
+    type: z.literal('student:help:request'),
+    payload: z.object({
+      studentId: z.string().trim().max(120).optional(),
+      studentName: z.string().trim().max(120).optional(),
+      groupId: z.string().trim().max(120).optional(),
+      domain: ScienceDomainDisplaySchema.optional(),
+      moduleTitle: z.string().trim().max(200).optional(),
+      reason: z.string().trim().max(200).optional().default('Membutuhkan arahan pengajar pada eksperimen.'),
+      roomId: z.string().trim().max(32).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal('student:help:resolve'),
+    payload: z.object({
+      studentId: z.string().trim().max(120).optional(),
+      studentName: z.string().trim().max(120).optional(),
+      roomId: z.string().trim().max(32).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal('teacher:grade:override'),
+    payload: z.object({
+      studentId: z.string().trim().min(1, 'ID siswa wajib diisi.').max(120),
+      adjustment: z.number().finite().min(-15).max(15),
+      feedbackNote: z.string().trim().max(1000).optional().default(''),
+      author: z.string().trim().max(120).optional(),
+      roomId: z.string().trim().max(32).optional(),
+      teacherPin: z.string().max(64).optional(),
+      pin: z.string().max(64).optional(),
+      teacherToken: z.string().max(1024).optional(),
+      sessionToken: z.string().max(1024).optional(),
+    }),
+  }),
 ]);
 
 export const WsValidationIssueSchema = z.object({
@@ -487,6 +545,7 @@ export const ServerToClientMessageSchema = z.discriminatedUnion('type', [
       students: z.array(z.record(z.string(), z.unknown())).optional(),
       notifications: z.array(z.record(z.string(), z.unknown())).optional(),
       paramLocks: z.array(ParameterLockPayloadSchema).optional(),
+      gradeOverrides: z.record(z.string(), TeacherGradeOverrideSchema).optional(),
     }),
   }),
   z.object({
@@ -631,6 +690,13 @@ export const ServerToClientMessageSchema = z.discriminatedUnion('type', [
     }),
   }),
   z.object({
+    type: z.literal('record:updated'),
+    payload: z.object({
+      record: ServerExperimentRecordSchema,
+      students: z.array(z.record(z.string(), z.unknown())).optional(),
+    }),
+  }),
+  z.object({
     type: z.literal('record:deleted'),
     payload: z.object({
       id: z.string().min(1),
@@ -710,6 +776,26 @@ export const ServerToClientMessageSchema = z.discriminatedUnion('type', [
       version: z.number().finite(),
     }),
   }),
+  z.object({
+    type: z.literal('student:help:updated'),
+    payload: z.object({
+      studentId: z.string().optional(),
+      studentName: z.string().min(1),
+      status: z.enum(['Nominal', 'Butuh Bantuan', 'Selesai']),
+      helpReason: z.string().optional(),
+      helpRequestedAt: z.string().optional(),
+      students: z.array(z.record(z.string(), z.unknown())).optional(),
+      notification: ServerNotificationSchema.optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal('teacher:grade:overridden'),
+    payload: z.object({
+      override: TeacherGradeOverrideSchema,
+      students: z.array(z.record(z.string(), z.unknown())).optional(),
+      notification: ServerNotificationSchema.optional(),
+    }),
+  }),
 ]);
 
 export type ClientIdentifyPayload = z.infer<typeof ClientIdentifyPayloadSchema>;
@@ -725,6 +811,7 @@ export type LabRoomClientContract = z.infer<typeof LabRoomClientSchema>;
 export type StudentLiveTelemetryContract = z.infer<typeof StudentLiveTelemetrySchema>;
 export type TeacherLaserRayContract = z.infer<typeof TeacherLaserRayPayloadSchema>;
 export type TeacherCameraSyncContract = z.infer<typeof TeacherCameraSyncPayloadSchema>;
+export type TeacherGradeOverrideContract = z.infer<typeof TeacherGradeOverrideSchema>;
 export type WsMessageOf<T extends ClientToServerMessage['type']> = Extract<
   ClientToServerMessage,
   { type: T }

@@ -5,6 +5,7 @@ import type {
   GroupTask,
   ServerNotification,
   StudentProgress,
+  TeacherGradeOverrideRecord,
 } from '../state/labServerState';
 import { authorizeTeacherAction } from './wsAuth';
 import type { ExtWebSocket, WsHandlerServices } from './wsTypes';
@@ -66,28 +67,92 @@ export function handleRecordCreate(
   });
 }
 
+export function handleRecordUpdate(
+  patch: WsPayloadOf<'record:update'>,
+  services: WsHandlerServices,
+  ws?: ExtWebSocket
+): void {
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
+  const { state } = services;
+  const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
+  const existing = scoped.experimentRecords.find((r) => r.id === patch.id);
+  if (!existing) return;
+
+  if (ws && ws.role !== 'Pengajar') {
+    const auth = authorizeTeacherAction(ws, {}, state.activeLabRooms);
+    const isSameStudent =
+      !ws.userName ||
+      existing.studentName.toLowerCase() === ws.userName.toLowerCase();
+    const isSameGroup = !ws.groupId || existing.groupId === ws.groupId;
+    if (!auth.authorized && !isSameStudent && !isSameGroup) {
+      return;
+    }
+  }
+
+  if (typeof patch.experimentTitle === 'string' && patch.experimentTitle.trim()) {
+    existing.experimentTitle = patch.experimentTitle.trim();
+  }
+  if (typeof patch.parametersSummary === 'string') {
+    existing.parametersSummary = patch.parametersSummary;
+  }
+  if (patch.keyMetrics && typeof patch.keyMetrics === 'object') {
+    existing.keyMetrics = {
+      ...existing.keyMetrics,
+      ...patch.keyMetrics,
+    };
+  }
+  if (typeof patch.numericX === 'number' && Number.isFinite(patch.numericX)) {
+    existing.numericX = patch.numericX;
+  }
+  if (typeof patch.numericY1 === 'number' && Number.isFinite(patch.numericY1)) {
+    existing.numericY1 = patch.numericY1;
+  }
+  if (typeof patch.numericY2 === 'number' && Number.isFinite(patch.numericY2)) {
+    existing.numericY2 = patch.numericY2;
+  }
+  if (typeof patch.notes === 'string') {
+    existing.notes = patch.notes;
+  }
+
+  state.persistServerState();
+  emitScopedActivity(services, ws, {
+    type: 'record:updated',
+    payload: { record: existing, students: scoped.studentRoster },
+  });
+}
+
 export function handleRecordDelete(
   id: string,
   services: WsHandlerServices,
   ws?: ExtWebSocket
 ): void {
   const { state } = services;
+  const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
+  const idx = scoped.experimentRecords.findIndex((r) => r.id === id);
+  if (idx === -1) return;
+
   if (ws) {
+    const targetRec = scoped.experimentRecords[idx];
     const auth = authorizeTeacherAction(ws, {}, state.activeLabRooms);
-    if (!auth.authorized && ws.role !== 'Pengajar') {
+    const isTeacher = auth.authorized || ws.role === 'Pengajar';
+    const isOwnStudentRecord =
+      isWsIdentifiedOrInRoom(ws, services) &&
+      Boolean(
+        (ws.userName &&
+          targetRec.studentName.toLowerCase() === ws.userName.toLowerCase()) ||
+          (ws.groupId && targetRec.groupId === ws.groupId)
+      );
+    if (!isTeacher && !isOwnStudentRecord) {
       return;
     }
   }
-  const scoped = state.getScopedActivityState(ws?.roomId, ws?.schoolId);
-  const idx = scoped.experimentRecords.findIndex((r) => r.id === id);
-  if (idx !== -1) {
-    scoped.experimentRecords.splice(idx, 1);
-    state.persistServerState();
-    emitScopedActivity(services, ws, {
-      type: 'record:deleted',
-      payload: { id },
-    });
-  }
+
+  scoped.experimentRecords.splice(idx, 1);
+  state.persistServerState();
+  emitScopedActivity(services, ws, {
+    type: 'record:deleted',
+    payload: { id },
+  });
 }
 
 export function handleTaskToggle(
@@ -133,7 +198,8 @@ export function handleTaskCreate(
     domain:
       payload.domain === 'Kimia' ||
       payload.domain === 'Biologi' ||
-      payload.domain === 'Astronomi'
+      payload.domain === 'Astronomi' ||
+      payload.domain === 'Kebumian'
         ? payload.domain
         : 'Fisika',
     completed: false,
@@ -311,6 +377,8 @@ export function handleTeacherFeedback(
   scoped.collabNotes.push(note);
   if (targetStu && targetStu.status === 'Butuh Bantuan') {
     targetStu.status = 'Nominal';
+    targetStu.helpReason = undefined;
+    targetStu.helpRequestedAt = undefined;
   }
   state.persistServerState();
   emitScopedActivity(
@@ -437,4 +505,224 @@ export function handleMysterySubmit(
       notification: notif,
     },
   });
+}
+
+export function handleStudentHelpRequest(
+  ws: ExtWebSocket,
+  payload: WsPayloadOf<'student:help:request'>,
+  services: WsHandlerServices
+): void {
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
+  const { state } = services;
+  const effectiveRoomId = payload.roomId || ws.roomId;
+  const scoped = state.getScopedActivityState(effectiveRoomId, ws.schoolId);
+  const studentName = String(payload.studentName || ws.userName || 'Siswa').trim() || 'Siswa';
+  const studentId =
+    payload.studentId ||
+    ws.userId ||
+    `stu-${studentName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const groupId = String(payload.groupId || ws.groupId || 'Kelompok 1').trim();
+  const reason =
+    String(payload.reason || '').trim().slice(0, 200) ||
+    'Membutuhkan arahan pengajar pada eksperimen.';
+  const nowLabel = new Date().toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  let stu = scoped.studentRoster.find(
+    (s) => s.id === studentId || s.name.toLowerCase() === studentName.toLowerCase()
+  );
+  if (!stu) {
+    stu = {
+      id: studentId,
+      name: studentName,
+      groupId,
+      activeDomain: payload.domain || 'Fisika',
+      currentActivity: payload.moduleTitle
+        ? `Praktikum: ${payload.moduleTitle}`
+        : 'Praktikum 3D Aktif',
+      trialsRecorded: 0,
+      tasksCompleted: 0,
+      totalTasks: 4,
+      completionPct: 20,
+      lastActive: 'Baru saja',
+      status: 'Butuh Bantuan',
+      helpReason: reason,
+      helpRequestedAt: nowLabel,
+    };
+    scoped.studentRoster.unshift(stu);
+  } else {
+    stu.status = 'Butuh Bantuan';
+    stu.helpReason = reason;
+    stu.helpRequestedAt = nowLabel;
+    stu.lastActive = 'Baru saja';
+    if (payload.moduleTitle) {
+      stu.currentActivity = `Praktikum: ${payload.moduleTitle}`;
+    }
+  }
+
+  const notif: ServerNotification = {
+    id: `notif-help-${Date.now()}`,
+    timestamp: new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }),
+    severity: 'elevated',
+    domain: 'Kolaborasi',
+    title: `Permintaan Bantuan: ${stu.name}`,
+    message: `${stu.name} (${stu.groupId}) mengangkat tangan: "${reason}"`,
+  };
+  scoped.notifications.unshift(notif);
+  state.persistServerState();
+
+  emitScopedActivity(
+    services,
+    ws,
+    {
+      type: 'student:help:updated',
+      payload: {
+        studentId: stu.id,
+        studentName: stu.name,
+        status: stu.status,
+        helpReason: stu.helpReason,
+        helpRequestedAt: stu.helpRequestedAt,
+        students: scoped.studentRoster,
+        notification: notif,
+      },
+    },
+    effectiveRoomId || undefined
+  );
+}
+
+export function handleStudentHelpResolve(
+  ws: ExtWebSocket,
+  payload: WsPayloadOf<'student:help:resolve'>,
+  services: WsHandlerServices
+): void {
+  if (!isWsIdentifiedOrInRoom(ws, services)) return;
+  const { state } = services;
+  const effectiveRoomId = payload.roomId || ws.roomId;
+  const scoped = state.getScopedActivityState(effectiveRoomId, ws.schoolId);
+  const studentName = String(payload.studentName || ws.userName || 'Siswa').trim() || 'Siswa';
+  const studentId = payload.studentId || ws.userId;
+
+  const stu = scoped.studentRoster.find(
+    (s) =>
+      (studentId && s.id === studentId) ||
+      s.name.toLowerCase() === studentName.toLowerCase()
+  );
+  if (stu) {
+    if (stu.status === 'Butuh Bantuan') {
+      stu.status = 'Nominal';
+    }
+    stu.helpReason = undefined;
+    stu.helpRequestedAt = undefined;
+    stu.lastActive = 'Baru saja';
+    state.persistServerState();
+  }
+
+  emitScopedActivity(
+    services,
+    ws,
+    {
+      type: 'student:help:updated',
+      payload: {
+        studentId: stu?.id || studentId,
+        studentName: stu?.name || studentName,
+        status: stu?.status || 'Nominal',
+        students: scoped.studentRoster,
+      },
+    },
+    effectiveRoomId || undefined
+  );
+}
+
+export function handleTeacherGradeOverride(
+  ws: ExtWebSocket,
+  payload: WsPayloadOf<'teacher:grade:override'>,
+  services: WsHandlerServices
+): void {
+  const { state } = services;
+  const auth = authorizeTeacherAction(ws, payload, state.activeLabRooms, payload.roomId, true);
+  if (!auth.authorized) return;
+
+  const effectiveRoomId = auth.targetRoomId || ws.roomId;
+  const scoped = state.getScopedActivityState(effectiveRoomId, ws.schoolId);
+  const isDefaultSchool = !ws.schoolId || ws.schoolId === DEFAULT_SCHOOL_ID;
+  const targetStu =
+    scoped.studentRoster.find((s) => s.id === payload.studentId) ||
+    (isDefaultSchool
+      ? state.studentRoster.find((s) => s.id === payload.studentId)
+      : undefined);
+
+  const clampedAdjustment = Math.max(-15, Math.min(15, Math.round(payload.adjustment)));
+  const cleanNote = String(payload.feedbackNote || '').trim().slice(0, 1000);
+  const author =
+    typeof payload.author === 'string' && payload.author.trim()
+      ? payload.author.trim()
+      : ws.userName || 'Pengajar';
+  const updatedAt = new Date().toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const overrideRecord: TeacherGradeOverrideRecord = {
+    studentId: payload.studentId,
+    studentName: targetStu?.name,
+    adjustment: clampedAdjustment,
+    feedbackNote: cleanNote,
+    updatedBy: author,
+    updatedAt,
+  };
+
+  scoped.gradeOverrides[payload.studentId] = overrideRecord;
+  if (targetStu) {
+    targetStu.gradeOverride = overrideRecord;
+    if (targetStu.status === 'Butuh Bantuan' && cleanNote) {
+      targetStu.status = 'Nominal';
+      targetStu.helpReason = undefined;
+      targetStu.helpRequestedAt = undefined;
+    }
+  }
+
+  const adjSign = clampedAdjustment > 0 ? `+${clampedAdjustment}` : `${clampedAdjustment}`;
+  const notif: ServerNotification = {
+    id: `notif-grade-${Date.now()}`,
+    timestamp: new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }),
+    severity: 'nominal',
+    domain: 'Pengajar',
+    title: targetStu
+      ? `Koreksi Rubrik untuk ${targetStu.name} (${adjSign} poin)`
+      : `Koreksi Rubrik Siswa (${adjSign} poin)`,
+    message: cleanNote
+      ? `${author}: "${cleanNote}"`
+      : `${author} memperbarui penyesuaian nilai rubrik sebesar ${adjSign} poin.`,
+  };
+  scoped.notifications.unshift(notif);
+  state.persistServerState();
+
+  emitScopedActivity(
+    services,
+    ws,
+    {
+      type: 'teacher:grade:overridden',
+      payload: {
+        override: overrideRecord,
+        students:
+          scoped.studentRoster.length > 0
+            ? scoped.studentRoster
+            : isDefaultSchool
+              ? state.studentRoster
+              : [],
+        notification: notif,
+      },
+    },
+    effectiveRoomId || undefined
+  );
 }

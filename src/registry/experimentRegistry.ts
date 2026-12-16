@@ -148,8 +148,26 @@ export function getExperimentsByDomain(
   });
 }
 
+export const EXPERIMENT_ID_ALIASES: Readonly<Record<string, string>> = {
+  'projectile-gravity': 'projectile-motion',
+  'orbital-gravity': 'gravity-orbital',
+  'electrochemistry-cell': 'redox-electrochemistry',
+  'earth-seismology-waves': 'earth-seismic-waves',
+  'earth-plate-tectonics': 'earth-plate-volcano',
+  'earth-atmosphere-greenhouse': 'earth-greenhouse-radiation',
+  'hukum-pendulum': 'pendulum-harmonic',
+  'titrasi-asam-basa': 'acid-base-titration',
+  'enzyme-kinetics': 'enzyme-catalase',
+  'osmosis-plasmolysis': 'cell-osmosis-tonicity',
+  'hukum-kepler': 'solar-kepler',
+  'exoplanet-transit': 'stellar-exoplanet',
+};
+
 export function getExperimentById(id: string): ExperimentModule | undefined {
-  return EXPERIMENT_CATALOG.find((mod) => mod.id === id);
+  const cleanId = (id || '').trim();
+  if (!cleanId) return undefined;
+  const canonicalId = EXPERIMENT_ID_ALIASES[cleanId] || cleanId;
+  return EXPERIMENT_CATALOG.find((mod) => mod.id === canonicalId || mod.id === cleanId);
 }
 
 export function getAllExperiments(tier?: EducationTier): ExperimentModule[] {

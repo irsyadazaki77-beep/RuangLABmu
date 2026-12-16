@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Atom, Award, CheckCircle2, HelpCircle, X, Zap } from 'lucide-react';
+import { Atom, Award, CheckCircle2, HelpCircle, Search, X, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { ExperimentModule } from '../../registry/experimentRegistry';
@@ -271,6 +271,34 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
     }
   }, [activeModal]);
 
+  useEffect(() => {
+    if (isLobbyMode || userRole !== 'siswa') return;
+
+    const handleStageShortcut = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+        e.preventDefault();
+        const targetStep = Number(e.key) as 1 | 2 | 3 | 4;
+        labSound.playClick(580);
+        setWorkflowStep(targetStep);
+      }
+    };
+
+    window.addEventListener('keydown', handleStageShortcut);
+    return () => window.removeEventListener('keydown', handleStageShortcut);
+  }, [isLobbyMode, userRole, setWorkflowStep]);
+
   const handleShareModuleLink = async () => {
     labSound.playClick(680);
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ruanglabmu.app';
@@ -381,8 +409,26 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
             </div>
           )}
 
-          {/* Zone 3: Cara Pakai · Connectivity · Meja Bersama · Profile & Settings */}
+          {/* Zone 3: Quick Command Palette (Ctrl+K) · Cara Pakai · Connectivity · Meja Bersama · Profile & Settings */}
           <div className="flex items-center gap-1.5 shrink-0 relative">
+            <button
+              type="button"
+              data-testid="top-nav-command-palette-btn"
+              onClick={() => {
+                labSound.playClick(640);
+                openModal('command-palette');
+              }}
+              aria-label="Cari Cepat & Pintasan (Ctrl+K)"
+              title="Cari modul atau jalankan aksi cepat (Pintasan: Ctrl+K)"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] border border-transparent hover:border-[var(--comfort-border)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">Cari Cepat</span>
+              <kbd className="hidden lg:inline-block px-1 py-0.5 rounded bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono text-2xs leading-none opacity-80">
+                Ctrl+K
+              </kbd>
+            </button>
+
             <button
               type="button"
               data-testid="lobby-help-guide-btn"

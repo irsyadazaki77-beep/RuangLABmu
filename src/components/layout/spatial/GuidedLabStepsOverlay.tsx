@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   PlusCircle,
   RotateCcw,
@@ -63,6 +65,8 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
     suggestedActionLabel,
   } = cue;
 
+  const allStepsCompleted = completedCount >= steps.length;
+
   if (dismissed) {
     return (
       <div
@@ -81,7 +85,7 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
         >
           <Compass className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
           <span className="tabular-nums">
-            Lihat Panduan ({activeStepIdx + 1}/{steps.length})
+            Lihat Panduan ({activeStepIdx + 1}/{steps.length}) · Data {Math.min(recordsCount, 3)}/3
           </span>
         </button>
       </div>
@@ -96,6 +100,29 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
     }));
   };
 
+  const handleAdvanceActiveStep = () => {
+    if (allStepsCompleted && recordsCount >= 3 && onProceedToAnalysis) {
+      labSound.playSuccessChime();
+      onProceedToAnalysis();
+      return;
+    }
+    labSound.playClick(680);
+    setManualStepChecks((prev) => ({
+      ...prev,
+      [activeStepIdx]: true,
+    }));
+  };
+
+  const handleStepBackward = () => {
+    labSound.playClick(520);
+    const prevIdx = Math.max(0, activeStepIdx - 1);
+    setManualStepChecks((prev) => ({
+      ...prev,
+      [prevIdx]: false,
+      [activeStepIdx]: false,
+    }));
+  };
+
   const handleResetChecklist = () => {
     labSound.playClick(480);
     setManualStepChecks({});
@@ -106,7 +133,7 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
       data-testid="guided-lab-steps-overlay"
       className="pointer-events-none w-full flex justify-center"
     >
-      <div className="pointer-events-auto w-full max-w-[560px] rounded-xl studio-hud-surface overflow-hidden">
+      <div className="pointer-events-auto w-full max-w-[620px] rounded-xl studio-hud-surface overflow-hidden">
         <div className="flex items-center">
           <button
             type="button"
@@ -129,6 +156,9 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              <span className="hidden sm:inline font-mono text-2xs text-[var(--comfort-hud-muted)] tabular-nums">
+                Data {recordsCount}/3
+              </span>
               <span
                 className={`hidden md:inline text-2xs font-semibold whitespace-nowrap ${
                   suggestedAction === 'go-to-analysis'
@@ -136,7 +166,7 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
                     : 'text-[var(--comfort-accent)]'
                 }`}
               >
-                {suggestedActionLabel}
+                · {suggestedActionLabel}
               </span>
               {expanded ? (
                 <ChevronUp className="w-3.5 h-3.5 text-[var(--comfort-hud-muted)] shrink-0" aria-hidden="true" />
@@ -144,6 +174,32 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-[var(--comfort-hud-muted)] shrink-0" aria-hidden="true" />
               )}
             </div>
+          </button>
+
+          {/* Direct 1-Click Step Advance Button on Compact Bar */}
+          <button
+            type="button"
+            data-testid="guided-advance-step-btn"
+            onClick={handleAdvanceActiveStep}
+            title={
+              allStepsCompleted && recordsCount >= 3
+                ? 'Semua langkah selesai — lanjut ke Analisis & LKS'
+                : `Tandai Langkah ${activeStepIdx + 1} selesai & lanjut ke langkah berikutnya`
+            }
+            className={`min-h-[36px] px-2.5 text-2xs font-semibold border-l border-[var(--comfort-border)] inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+              allStepsCompleted && recordsCount >= 3
+                ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] hover:opacity-90'
+                : 'text-[var(--comfort-accent)] hover:bg-[var(--comfort-accent-soft)]/60'
+            }`}
+          >
+            <span>
+              {allStepsCompleted && recordsCount >= 3
+                ? 'Ke LKS'
+                : allStepsCompleted
+                ? 'Selesai ✓'
+                : 'Lanjut'}
+            </span>
+            <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />
           </button>
 
           <button
@@ -180,19 +236,40 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
               className="overflow-hidden"
             >
               <div className="px-3 pb-2.5 pt-2 border-t border-[var(--comfort-border)] space-y-2 text-2xs">
-                <div className="flex items-center justify-between gap-2 text-[var(--comfort-hud-muted)]">
-                  <span>Klik langkah untuk menandai selesai / belum selesai:</span>
-                  {Object.keys(manualStepChecks).length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--comfort-hud-muted)]">
+                  <span>Klik langkah untuk menandai selesai, atau gunakan navigasi langkah:</span>
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      data-testid="reset-guided-checklist-btn"
-                      onClick={handleResetChecklist}
-                      className="inline-flex items-center gap-1 text-[var(--comfort-accent)] hover:underline cursor-pointer font-semibold"
+                      data-testid="guided-prev-step-btn"
+                      onClick={handleStepBackward}
+                      disabled={activeStepIdx === 0 && completedCount === 0}
+                      className="px-2 py-0.5 rounded border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-[var(--comfort-hud-text)] disabled:opacity-40 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
                     >
-                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                      <span>Sinkron Otomatis</span>
+                      <ChevronLeft className="w-3 h-3" aria-hidden="true" />
+                      <span>Sebelumnya</span>
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      data-testid="guided-next-step-btn"
+                      onClick={handleAdvanceActiveStep}
+                      className="px-2 py-0.5 rounded border border-[var(--comfort-accent)]/40 bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <span>Langkah Berikutnya</span>
+                      <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                    {Object.keys(manualStepChecks).length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="reset-guided-checklist-btn"
+                        onClick={handleResetChecklist}
+                        className="inline-flex items-center gap-1 text-[var(--comfort-accent)] hover:underline cursor-pointer font-semibold ml-1"
+                      >
+                        <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                        <span>Reset</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <ol className="space-y-1.5 max-h-[190px] overflow-y-auto">
@@ -254,7 +331,7 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
                     className="px-2.5 py-1 rounded-lg bg-[var(--comfort-accent)] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <PlusCircle className="w-3 h-3" aria-hidden="true" />
-                    <span>Catat Sampel ({recordsCount})</span>
+                    <span>Catat Sampel ({recordsCount}/3)</span>
                   </button>
 
                   {onProceedToAnalysis && recordsCount >= 2 && (
@@ -280,3 +357,4 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
     </div>
   );
 };
+

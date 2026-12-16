@@ -92,7 +92,7 @@ export const PreLabTheoryPanel: React.FC<PreLabTheoryPanelProps> = ({
             {/* Primary Equation Plate */}
             {primaryEquation && (
               <div className="lab-formula-plate px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2.5">
-                <span className="text-2xs font-mono uppercase tracking-wider font-semibold text-[var(--comfort-text-muted)]">
+                <span className="text-xs font-semibold text-[var(--comfort-text-muted)]">
                   Persamaan Utama
                 </span>
                 <div className="font-mono text-sm sm:text-base text-[var(--comfort-accent)] font-bold tracking-tight">

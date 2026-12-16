@@ -147,6 +147,33 @@ describe('areScene3DPropsEqual', () => {
     const next = { params: { mass: 4 }, simTime: 1.1 };
     assert.equal(areScene3DPropsEqual(prev, next), false);
   });
+
+  it('skips re-render when plain record props (params, outputs, metrics) are fresh allocations with identical values', () => {
+    const simTimeRef = { current: 2.4 };
+    const prev = {
+      moduleId: 'earth-hydrology-darcy',
+      params: { hydraulicHeadDiff: 8, hydraulicConductivity: 12 },
+      outputs: { darcyFluxMPerDay: 0.96, dischargeM3PerDay: 24 },
+      simTime: 2.4,
+      simTimeRef,
+    };
+    const next = {
+      moduleId: 'earth-hydrology-darcy',
+      params: { hydraulicHeadDiff: 8, hydraulicConductivity: 12 },
+      outputs: { darcyFluxMPerDay: 0.96, dischargeM3PerDay: 24 },
+      simTime: 2.47,
+      simTimeRef,
+    };
+
+    assert.equal(areScene3DPropsEqual(prev, next), true);
+    assert.equal(
+      areScene3DPropsEqual(prev, {
+        ...next,
+        outputs: { darcyFluxMPerDay: 0.96, dischargeM3PerDay: 25 },
+      }),
+      false
+    );
+  });
 });
 
 describe('WebGL HUD compositor smoothness guard', () => {

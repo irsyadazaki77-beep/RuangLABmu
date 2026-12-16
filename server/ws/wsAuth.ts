@@ -158,6 +158,7 @@ export function handleClientIdentify(
           students: scoped.studentRoster,
           notifications: scoped.notifications,
           paramLocks,
+          gradeOverrides: scoped.gradeOverrides,
         },
       })
     );

@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Ruler,
   Glasses,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useLabStore } from '../../stores/useLabStore';
@@ -129,6 +130,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
   const [recordToastLabel, setRecordToastLabel] = useState<string | null>(null);
   const [isScrubberOpen, setIsScrubberOpen] = useState<boolean>(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isMobileToolsOpen, setIsMobileToolsOpen] = useState<boolean>(false);
   const [isDockCollapsed, setIsDockCollapsed] = useState<boolean>(false);
   const [gestureHintDismissed, setGestureHintDismissed] = useState<boolean>(() => {
     try {
@@ -416,6 +418,28 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         </div>
       )}
 
+      {/* Contextual Next-Step Progress Cue when 1 or 2 trials are recorded */}
+      {!recordToastLabel && recordsCount > 0 && recordsCount < 3 && userRole === 'siswa' && !showScrubberRow && (
+        <div
+          data-testid="dock-next-step-guidance"
+          className="hidden sm:flex items-center justify-between gap-2 px-2 pb-1 text-2xs text-[var(--comfort-hud-muted)] border-b border-[var(--comfort-border)]/50 tabular-nums"
+        >
+          <span className="truncate">
+            Progres <strong className="font-mono text-[var(--comfort-hud-text)]">{recordsCount}/3</strong> · Ubah nilai variabel lalu tekan <kbd className="font-mono font-bold text-[var(--comfort-hud-text)]">D</kbd> ({3 - recordsCount} variasi lagi untuk regresi)
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              labSound.playClick();
+              setWorkflowStep(3);
+            }}
+            className="text-[var(--comfort-accent)] hover:underline font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            Lihat Grafik →
+          </button>
+        </div>
+      )}
+
       {/* Keyboard Shortcuts Popover (rendered outside overflow-x-auto container so it never clips) */}
       <AnimatePresence>
         {isShortcutsOpen && (
@@ -524,6 +548,181 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Responsive Mobile 3D Tools Tray (Progressive Disclosure for < sm viewports) */}
+      <AnimatePresence initial={false}>
+        {isMobileToolsOpen && (
+          <motion.div
+            key="dock-mobile-tools-tray"
+            data-testid="dock-mobile-tools-tray"
+            variants={ACCORDION_BODY_VARIANTS}
+            initial="collapsed"
+            animate="expanded"
+            exit="collapsed"
+            className="sm:hidden overflow-hidden border-b border-[var(--comfort-border)]/70 pb-1.5 mb-0.5"
+          >
+            <div className="pt-1 px-1 space-y-2 text-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--comfort-hud-muted)]">
+                  Alat Bantu &amp; Pengaturan Meja 3D
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileToolsOpen(false)}
+                  aria-label="Tutup baki alat 3D"
+                  className="p-1 rounded-md text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Row 1: Speed + Reset + Time Scrubber */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div
+                  className="flex items-center gap-1 bg-[var(--comfort-surface-subtle)] p-0.5 rounded-lg"
+                  role="group"
+                  aria-label="Kecepatan Simulasi Mobile"
+                >
+                  {SPEED_OPTIONS.map((spd) => {
+                    const isActive = Math.abs(playbackSpeed - spd) < 0.05;
+                    return (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => {
+                          labSound.playClick();
+                          setPlaybackSpeed(spd);
+                        }}
+                        className={`min-h-[32px] px-2.5 py-1 rounded-md text-2xs font-mono font-bold transition-colors cursor-pointer tabular-nums ${
+                          isActive
+                            ? 'comfort-tab-active'
+                            : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)]'
+                        }`}
+                      >
+                        {spd}x
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleResetTrial}
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-text)] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
+                    <span>{t('controls.reset')}</span>
+                  </button>
+
+                  {timelineCount > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        labSound.playClick(580);
+                        setIsScrubberOpen((prev) => !prev);
+                      }}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg border font-mono font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                        showScrubberRow
+                          ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border-[var(--comfort-accent)]/40'
+                          : 'border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-text)]'
+                      }`}
+                    >
+                      <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Linimasa</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 2: Metrology, VR, Snapshot, Audio & Voice Mentor */}
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    labSound.playClick(620);
+                    cycleMetrologyTool();
+                  }}
+                  className={`min-h-[36px] px-2 py-1 rounded-lg border font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                    activeMetrologyTool !== 'none'
+                      ? 'comfort-tab-active border-transparent'
+                      : 'border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-text)]'
+                  }`}
+                >
+                  <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {activeMetrologyTool === 'none'
+                      ? 'Ukur'
+                      : activeMetrologyTool === 'ruler'
+                      ? 'Mistar'
+                      : activeMetrologyTool === 'protractor'
+                      ? 'Busur'
+                      : 'Probe'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    labSound.playClick(660);
+                    toggleVrStereoscopicMode();
+                  }}
+                  className={`min-h-[36px] px-2 py-1 rounded-lg border font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                    vrStereoscopicMode
+                      ? 'comfort-tab-active border-transparent'
+                      : 'border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-text)]'
+                  }`}
+                >
+                  <Glasses className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>VR 3D</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCapture3DSnapshot}
+                  className="min-h-[36px] px-2 py-1 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-text)] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
+                  <span>Foto{snapshotCount > 0 ? ` (${snapshotCount})` : ''}</span>
+                </button>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleSound();
+                      labSound.setEnabled(!soundEnabled);
+                    }}
+                    aria-label={soundEnabled ? 'Bisukan efek suara' : 'Nyalakan efek suara'}
+                    className={`flex-1 min-h-[36px] rounded-lg border flex items-center justify-center cursor-pointer ${
+                      soundEnabled
+                        ? 'border-[var(--comfort-accent)]/40 bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)]'
+                        : 'border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-muted)]'
+                    }`}
+                  >
+                    {soundEnabled ? <Volume2 className="w-3.5 h-3.5" aria-hidden="true" /> : <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      labSound.playClick(voiceState.fullDuplexEnabled ? 440 : 720);
+                      aiVoiceAssistant.toggleFullDuplexSession();
+                    }}
+                    aria-label="Asisten Suara Dr. LabMu"
+                    className={`flex-1 min-h-[36px] rounded-lg border flex items-center justify-center cursor-pointer ${
+                      voiceState.fullDuplexEnabled
+                        ? 'bg-[var(--comfort-danger)] text-white border-transparent'
+                        : 'border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] text-[var(--comfort-hud-muted)]'
+                    }`}
+                  >
+                    {voiceState.fullDuplexEnabled ? <Mic className="w-3.5 h-3.5" aria-hidden="true" /> : <MicOff className="w-3.5 h-3.5" aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex flex-nowrap items-center justify-start gap-1 overflow-x-auto no-scrollbar">
         {/* 0. Quick Record Data CTA ([D]) — Priority #1 */}
         <button
@@ -532,7 +731,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           onClick={() => handleRecordTrial('dock')}
           title="[D] Catat Data Pengamatan 3D Saat Ini"
           aria-label="+ Catat Data Pengamatan 3D (Shortcut D)"
-          className={`min-h-[34px] px-3 py-1 rounded-xl text-2xs sm:text-xs font-semibold flex items-center gap-1.5 transition-transform active:scale-[0.96] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`min-h-[36px] sm:min-h-[34px] px-3 py-1 rounded-xl text-2xs sm:text-xs font-semibold flex items-center gap-1.5 transition-transform active:scale-[0.96] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             recordPulse
               ? 'bg-[var(--comfort-success)] text-white'
               : 'comfort-btn-primary'
@@ -563,7 +762,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
               setWorkflowStep(3);
             }}
             title="Data minimal terpenuhi — lanjut ke Hasil & LKS"
-            className="flex min-h-[32px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-2xs font-semibold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="flex min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-2xs font-semibold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>Hasil &amp; LKS</span>
             <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -578,7 +777,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           onClick={handleToggleSimulation}
           title="[Space] Jalankan atau Jeda Percobaan"
           aria-label="Jalankan atau Jeda Simulasi 3D (Shortcut Space)"
-          className="min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-medium text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+          className="min-h-[36px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-lg text-2xs sm:text-xs font-medium text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
           {isSimulating ? (
             <Pause className="w-3.5 h-3.5 text-[var(--comfort-accent)]" aria-hidden="true" />
@@ -588,19 +787,39 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           <span>{isSimulating ? t('controls.pause') : t('controls.play')}</span>
         </button>
 
-        {/* 2. Reset */}
+        {/* Mobile Compact Tools Tray Toggle (< sm only) */}
+        <button
+          type="button"
+          data-testid="dock-mobile-tools-toggle-btn"
+          aria-expanded={isMobileToolsOpen}
+          onClick={() => {
+            labSound.playClick(580);
+            setIsMobileToolsOpen((prev) => !prev);
+          }}
+          title="Buka alat bantu meja 3D (Kecepatan, Ukur, VR, Foto, Suara)"
+          className={`sm:hidden min-h-[36px] px-2.5 py-1 rounded-lg text-2xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            isMobileToolsOpen || activeMetrologyTool !== 'none' || vrStereoscopicMode || Math.abs(playbackSpeed - 1) > 0.05
+              ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border border-[var(--comfort-accent)]/40'
+              : 'text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Alat 3D</span>
+        </button>
+
+        {/* 2. Reset (inline on sm+) */}
         <button
           type="button"
           onClick={handleResetTrial}
           title="[R] Ulangi Percobaan dari Awal"
           aria-label="Ulangi Percobaan dari Awal (Shortcut R)"
-          className="min-h-[32px] px-1.5 sm:px-2 py-1 rounded-lg text-xs font-medium flex items-center gap-1 text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+          className="hidden sm:flex min-h-[32px] px-1.5 sm:px-2 py-1 rounded-lg text-xs font-medium items-center gap-1 text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="hidden md:inline">{t('controls.reset')}</span>
         </button>
 
-        {/* 2.5. Time-Travel Scrubber Toggle */}
+        {/* 2.5. Time-Travel Scrubber Toggle (inline on sm+) */}
         {timelineCount > 1 && (
           <button
             type="button"
@@ -611,7 +830,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
             }}
             aria-pressed={showScrubberRow}
             title="Buka / tutup Linimasa Time-Travel Simulasi 3D"
-            className={`min-h-[32px] px-1.5 py-1 rounded-lg text-2xs font-mono font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+            className={`hidden sm:flex min-h-[32px] px-1.5 py-1 rounded-lg text-2xs font-mono font-semibold items-center gap-1 transition-colors cursor-pointer shrink-0 ${
               showScrubberRow
                 ? 'bg-[var(--comfort-accent-soft)] text-[var(--comfort-accent)] border border-[var(--comfort-accent)]/40'
                 : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
@@ -624,9 +843,9 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
 
         <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)]/70 mx-0.5 shrink-0" aria-hidden="true" />
 
-        {/* 3. Speed Selector */}
+        {/* 3. Speed Selector (inline on sm+) */}
         <div
-          className="flex items-center gap-0.5 bg-[var(--comfort-surface-subtle)]/70 p-0.5 rounded-lg shrink-0"
+          className="hidden sm:flex items-center gap-0.5 bg-[var(--comfort-surface-subtle)]/70 p-0.5 rounded-lg shrink-0"
           role="group"
           aria-label={t('controls.speed')}
         >
@@ -656,7 +875,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
 
         <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)] mx-0.5 shrink-0" aria-hidden="true" />
 
-        {/* 4. Sound Toggle */}
+        {/* 4. Sound Toggle (inline on sm+) */}
         <button
           type="button"
           onClick={() => {
@@ -665,7 +884,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           }}
           title={`[M] ${soundEnabled ? t('controls.mute') : t('controls.unmute')}`}
           aria-label={soundEnabled ? 'Bisukan suara laboratorium (Shortcut M)' : 'Nyalakan suara laboratorium (Shortcut M)'}
-          className={`min-h-[32px] px-1.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`hidden sm:flex min-h-[32px] px-1.5 py-1 rounded-lg text-xs font-semibold items-center gap-1 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             soundEnabled
               ? 'text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)]'
               : 'text-[var(--comfort-hud-muted)] hover:bg-[var(--comfort-surface-subtle)]'
@@ -674,13 +893,13 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           {soundEnabled ? <Volume2 className="w-4 h-4" aria-hidden="true" /> : <VolumeX className="w-4 h-4" aria-hidden="true" />}
         </button>
 
-        {/* 5. Snapshot */}
+        {/* 5. Snapshot (inline on sm+) */}
         <button
           type="button"
           onClick={handleCapture3DSnapshot}
           title="[S] Ambil Foto Alat untuk Laporan"
           aria-label="Ambil Foto Alat 3D untuk Laporan (Shortcut S)"
-          className={`min-h-[32px] px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`hidden sm:flex min-h-[32px] px-2 py-1 rounded-lg text-xs font-semibold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             snapshotPulse
               ? 'comfort-tab-active'
               : 'text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
@@ -695,7 +914,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           )}
         </button>
 
-        {/* 5.5. 3D Metrology Instrument Trigger ([I]) */}
+        {/* 5.5. 3D Metrology Instrument Trigger ([I], inline on sm+) */}
         <button
           type="button"
           data-testid="dock-metrology-tool-btn"
@@ -706,7 +925,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           aria-pressed={activeMetrologyTool !== 'none'}
           title="[I] Instrumen Ukur 3D (Mistar / Busur / Probe)"
           aria-label="Ganti Instrumen Ukur 3D (Shortcut I)"
-          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`hidden sm:flex min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             activeMetrologyTool !== 'none'
               ? 'comfort-tab-active'
               : 'text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
@@ -729,7 +948,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           </span>
         </button>
 
-        {/* 5.75. Stereoscopic VR / Cardboard Split Mode ([V]) */}
+        {/* 5.75. Stereoscopic VR / Cardboard Split Mode ([V], inline on sm+) */}
         <button
           type="button"
           data-testid="dock-vr-stereo-btn"
@@ -740,7 +959,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           aria-pressed={vrStereoscopicMode}
           title="[V] Mode Stereoskopik VR / Cardboard"
           aria-label="Mode Stereoskopik VR / Cardboard (Shortcut V)"
-          className={`min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`hidden sm:flex min-h-[32px] px-2 py-1 rounded-lg text-2xs sm:text-xs font-semibold items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             vrStereoscopicMode
               ? 'comfort-tab-active'
               : 'text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
@@ -777,7 +996,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
 
         <div className="hidden sm:block w-px h-4 bg-[var(--comfort-border)] mx-0.5 shrink-0" aria-hidden="true" />
 
-        {/* 7. Voice Assistant Button */}
+        {/* 7. Voice Assistant Button (inline on sm+) */}
         <button
           type="button"
           data-testid="voice-lab-mentor-dock"
@@ -795,7 +1014,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
               ? 'Suara Dr. LabMu Aktif (Klik untuk matikan)'
               : 'Tanya Dr. LabMu via Suara Interaktif'
           }
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`hidden sm:flex w-8 h-8 rounded-lg items-center justify-center transition-colors cursor-pointer relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             voiceState.fullDuplexEnabled
               ? 'bg-[var(--comfort-danger)] text-white shadow-sm ring-2 ring-[var(--comfort-danger)]/40'
               : 'text-[var(--comfort-hud-muted)] hover:bg-[var(--comfort-surface-subtle)] hover:text-[var(--comfort-danger)]'
@@ -822,6 +1041,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
           onClick={() => {
             labSound.playClick(540);
             setIsShortcutsOpen(false);
+            setIsMobileToolsOpen(false);
             setIsDockCollapsed(true);
           }}
           aria-expanded={true}

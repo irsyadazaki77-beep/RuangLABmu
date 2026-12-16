@@ -16,7 +16,8 @@ export type ActiveModal =
   | 'portfolio'
   | 'gradebook'
   | 'ai-mission-builder'
-  | 'auth';
+  | 'auth'
+  | 'command-palette';
 export type MobileTab = 'canvas' | 'variables' | 'telemetry' | 'worksheet' | 'ai';
 export type LobbyViewMode = 'chapters' | 'all';
 export type LobbyDomainFilter =

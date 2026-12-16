@@ -6,6 +6,7 @@ import {
   getDomainTimelineBuffer,
   clearAllTimelineBuffers,
 } from './simulationTimelineBuffer';
+import { sampleDecimatedTimelineFrames } from '../hooks/useTimelineRecorder';
 
 test('SimulationTimelineBuffer stores frames up to 600 capacity and wraps around cleanly', () => {
   const buf = new SimulationTimelineBuffer<{ angle: number }, { speed: number }>(
@@ -79,3 +80,22 @@ test('getDomainTimelineBuffer maintains per-domain ring buffers and clearAllTime
   assert.equal(phys.getCount(), 0);
   assert.equal(chem.getCount(), 0);
 });
+
+test('sampleDecimatedTimelineFrames samples directly by stride while preserving oldest and newest frame bounds', () => {
+  const buf = new SimulationTimelineBuffer<
+    { mass: number },
+    { primary: number; secondary: number }
+  >(DEFAULT_TIMELINE_CAPACITY);
+
+  for (let i = 0; i < 600; i++) {
+    buf.push(i * 0.1, { mass: 4 }, { primary: i * 1.5, secondary: i * 0.5 });
+  }
+
+  const decimated = sampleDecimatedTimelineFrames(buf, 96);
+  assert.equal(decimated.length, 96);
+  assert.equal(decimated[0].t, 0);
+  assert.equal(decimated[0].primary, 0);
+  assert.equal(decimated[decimated.length - 1].t, 59.9);
+  assert.equal(decimated[decimated.length - 1].primary, 599 * 1.5);
+});
+

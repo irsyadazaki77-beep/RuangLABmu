@@ -11,7 +11,20 @@ export const EASE_EXIT = [0.4, 0, 1, 1] as const;
 
 export const DURATION_FAST = 0.14;
 export const DURATION_BASE = 0.18;
-export const DURATION_STAGE = 0.22;
+export const DURATION_STAGE = 0.2;
+
+export function getCompositorTransition(reducedMotion = false): {
+  duration: number;
+  ease: typeof EASE_STUDIO;
+} {
+  if (reducedMotion) {
+    return { duration: 0, ease: EASE_STUDIO };
+  }
+  return {
+    duration: DURATION_BASE,
+    ease: EASE_STUDIO,
+  };
+}
 
 export const SPRING_TACTILE: Transition = {
   type: 'spring',

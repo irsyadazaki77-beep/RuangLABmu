@@ -14,6 +14,7 @@ import {
   SPRING_TACTILE,
   STAGE_VIEW_VARIANTS,
   TAB_PANEL_VARIANTS,
+  getCompositorTransition,
   getStaggerDelay,
 } from './motionPresets';
 
@@ -31,8 +32,17 @@ test('getStaggerDelay produces bounded non-negative stagger delays', () => {
 test('motion durations strictly respect routine micro-interaction latency budgets', () => {
   assert.ok(DURATION_FAST <= 0.16);
   assert.ok(DURATION_BASE <= 0.2);
-  assert.ok(DURATION_STAGE <= 0.24);
+  assert.ok(DURATION_STAGE <= 0.2);
   assert.equal(EASE_STUDIO.length, 4);
+});
+
+test('getCompositorTransition enforces <= 200ms budget and zero-duration reduced motion', () => {
+  const normal = getCompositorTransition(false);
+  assert.ok(normal.duration <= 0.2);
+  assert.equal(normal.ease.length, 4);
+
+  const reduced = getCompositorTransition(true);
+  assert.equal(reduced.duration, 0);
 });
 
 test('spring presets avoid sloppy underdamped bounce', () => {

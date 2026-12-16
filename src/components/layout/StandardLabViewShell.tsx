@@ -16,6 +16,8 @@ import { SpatialTelemetryDrawer } from './spatial/SpatialTelemetryDrawer';
 import { MobileInstrumentSheet } from './spatial/MobileInstrumentSheet';
 import { LabExitConfirmModal } from './spatial/LabExitConfirmModal';
 import { GuidedLabStepsOverlay } from './spatial/GuidedLabStepsOverlay';
+import { LiveTeacherGuidanceCard } from './spatial/LiveTeacherGuidanceCard';
+import { useOptionalLabSessionContext } from '../../contexts/LabSessionContext';
 
 export type CameraPreset = string;
 
@@ -222,6 +224,15 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const outboxStatus = useOfflineOutboxStatus();
+  const labSession = useOptionalLabSessionContext();
+  const wsPendingCount = labSession?.pendingWsOutboxCount ?? 0;
+  const totalPendingSyncCount = outboxStatus.pendingCount + wsPendingCount;
+  const effectiveOutboxLabel =
+    wsPendingCount > 0 && outboxStatus.pendingCount === 0
+      ? `${wsPendingCount} aksi antre`
+      : totalPendingSyncCount > outboxStatus.pendingCount
+        ? `${totalPendingSyncCount} antre sinkron`
+        : outboxStatus.label;
 
   useEffect(() => {
     return () => {
@@ -425,8 +436,8 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
         isOnline={isOnline}
         wsConnected={wsConnected}
         outboxSyncStatus={outboxStatus.syncStatus}
-        outboxPendingCount={outboxStatus.pendingCount}
-        outboxLabel={outboxStatus.label}
+        outboxPendingCount={totalPendingSyncCount}
+        outboxLabel={effectiveOutboxLabel}
         liteDeviceMode={liteDeviceMode}
         onToggleLiteDeviceMode={toggleLiteDeviceMode}
         fps={livePerfStats.fps}
@@ -455,10 +466,28 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
           labSound.playClick(620);
           setOnboardingTourOpen(true);
         }}
+        isStudentRole={userRole !== 'pengajar'}
+        isHelpRequested={labSession?.isHelpRequested ?? false}
+        activeHelpReason={labSession?.activeHelpReason ?? null}
+        onRequestTeacherHelp={
+          labSession
+            ? (reason: string) => {
+                labSession.requestTeacherHelp(
+                  reason,
+                  moduleTitle,
+                  labSession.activeScienceDomain
+                );
+              }
+            : undefined
+        }
+        onResolveTeacherHelp={labSession?.resolveTeacherHelp}
       />
 
-      {/* 3. Unified Non-Overlapping Center Overlay Stack (Guided Steps + Module Top Overlay + Compact Live Readout) */}
-      {(hasGuidedSteps || hasTopOverlay || showFloatingLiveReadout) && (
+      {/* 3. Unified Non-Overlapping Center Overlay Stack (Guided Steps + Live Teacher Guidance + Module Top Overlay + Compact Live Readout) */}
+      {(hasGuidedSteps ||
+        hasTopOverlay ||
+        showFloatingLiveReadout ||
+        (userRole !== 'pengajar' && Boolean(labSession?.latestTeacherGuidance))) && (
         <div
           className={`pointer-events-none absolute top-[64px] z-20 flex-col items-center gap-1.5 transition-[left,right] duration-200 ${
             mobileSheetExpanded ? 'hidden lg:flex' : 'flex'
@@ -479,6 +508,17 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
                 }
               }}
               onProceedToAnalysis={onProceedToAnalysis}
+            />
+          )}
+
+          {userRole !== 'pengajar' && labSession?.latestTeacherGuidance && (
+            <LiveTeacherGuidanceCard
+              guidance={labSession.latestTeacherGuidance}
+              onDismiss={labSession.dismissTeacherGuidance}
+              onOpenCollabNotes={() => {
+                setDrawerTab('worksheet');
+                setDrawerOpen(true);
+              }}
             />
           )}
 

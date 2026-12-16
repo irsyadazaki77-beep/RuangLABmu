@@ -79,23 +79,31 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     setDrawerTab,
     toggleZenMode,
     setComfortPrefs,
+    activeModal,
     openModal,
+    closeModal,
   } = useUIStore(
     useShallow((s) => ({
       setDrawerTab: s.setDrawerTab,
       toggleZenMode: s.toggleZenMode,
       setComfortPrefs: s.setComfortPrefs,
+      activeModal: s.activeModal,
       openModal: s.openModal,
+      closeModal: s.closeModal,
     }))
   );
 
-  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalOpen;
+  const isStoreOpen = activeModal === 'command-palette';
+  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalOpen || isStoreOpen;
 
   const handleClose = () => {
     if (controlledOnClose) {
       controlledOnClose();
     } else {
       setInternalOpen(false);
+    }
+    if (activeModal === 'command-palette') {
+      closeModal();
     }
     setSearchQuery('');
   };
@@ -108,6 +116,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         labSound.playClick(640);
         if (controlledOnClose && controlledIsOpen !== undefined) {
           if (controlledIsOpen) controlledOnClose();
+        } else if (isStoreOpen) {
+          closeModal();
+          setInternalOpen(false);
         } else {
           setInternalOpen((prev) => !prev);
         }
@@ -118,7 +129,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, controlledIsOpen, controlledOnClose]);
+  }, [isOpen, isStoreOpen, controlledIsOpen, controlledOnClose, closeModal]);
 
   // Focus input automatically on open
   useEffect(() => {

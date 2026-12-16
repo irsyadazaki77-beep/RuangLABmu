@@ -89,11 +89,36 @@ export interface Scene3DPropsCompareOptions {
   ignoreKeys?: readonly string[];
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+export function shallowRecordEqual(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>
+): boolean {
+  if (a === b) return true;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const k = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!Object.is(a[k], b[k])) return false;
+  }
+  return true;
+}
+
 /**
  * Memo comparator for Three.js Scene3D wrappers.
- * Prevents 15Hz React HUD clock ticks and inline callback identity churn from forcing
- * redundant React reconciliations of WebGL host wrappers, while still re-rendering
- * immediately whenever any scientific parameter, metric, mode, cursor, or camera prop changes.
+ * Prevents 15Hz React HUD clock ticks, inline callback identity churn, and
+ * value-identical plain record allocations from forcing redundant React reconciliations
+ * of WebGL host wrappers, while still re-rendering immediately whenever any scientific
+ * parameter, metric, mode, cursor, or camera prop value changes.
  */
 export function areScene3DPropsEqual<T extends object>(
   prev: Readonly<T>,
@@ -128,6 +153,12 @@ export function areScene3DPropsEqual<T extends object>(
     // data prop changes (params, metrics, mode, etc.) trigger re-renders and refresh refs/closures.
     if (typeof prevVal === 'function' && typeof nextVal === 'function') {
       continue;
+    }
+
+    if (isPlainRecord(prevVal) && isPlainRecord(nextVal)) {
+      if (shallowRecordEqual(prevVal, nextVal)) {
+        continue;
+      }
     }
 
     return false;

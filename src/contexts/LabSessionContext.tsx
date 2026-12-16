@@ -216,3 +216,7 @@ export function useLabSessionContext(): LabSessionContextValue {
   }
   return ctx;
 }
+
+export function useOptionalLabSessionContext(): LabSessionContextValue | null {
+  return useContext(LabSessionContext);
+}

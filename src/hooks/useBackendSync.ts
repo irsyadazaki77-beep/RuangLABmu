@@ -18,16 +18,38 @@ import { DEFAULT_SCHOOL_ID, flushOfflineOutbox } from '../utils/offlineOutbox';
 import { useAuthStore } from '../stores/useAuthStore';
 import { apiFetch } from '../utils/apiClient';
 
+export interface SyncedTeacherGradeOverride {
+  adjustment: number;
+  feedbackNote: string;
+  updatedAt: string;
+  updatedBy?: string;
+  studentName?: string;
+}
+
+export interface LiveTeacherGuidance {
+  id: string;
+  author: string;
+  title: string;
+  message: string;
+  timestamp: string;
+  adjustment?: number;
+}
+
 export interface BackendSyncState {
   records: ExperimentRecord[];
   tasks: GroupTaskItem[];
   notes: CollabNoteItem[];
   students: StudentProgressItem[];
   notifications: LabNotification[];
+  gradeOverrides: Record<string, SyncedTeacherGradeOverride>;
   activeMysteryChallenge: MysterySampleChallenge | null;
   mysterySubmissions: MysterySubmissionResult[];
   wsConnected: boolean;
   isHydrated: boolean;
+  pendingWsOutboxCount: number;
+  isHelpRequested: boolean;
+  activeHelpReason: string | null;
+  latestTeacherGuidance: LiveTeacherGuidance | null;
 }
 
 export interface UseBackendSyncReturn extends BackendSyncState {
@@ -42,6 +64,19 @@ export interface UseBackendSyncReturn extends BackendSyncState {
   submitQuizScore: (studentName: string, score: number, correctCount: number) => void;
   pushNotification: (notif: LabNotification) => void;
   broadcastTeacherFeedback: (targetStudentId: string, message: string, author: string) => void;
+  saveTeacherGradeOverride: (
+    studentId: string,
+    adjustment: number,
+    feedbackNote: string,
+    author: string
+  ) => void;
+  requestTeacherHelp: (
+    reason?: string,
+    moduleTitle?: string,
+    scienceDomain?: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian'
+  ) => void;
+  resolveTeacherHelp: () => void;
+  dismissTeacherGuidance: () => void;
   broadcastMysteryChallenge: (challenge: MysterySampleChallenge, author: string) => void;
   activateMysteryChallenge: (challenge: MysterySampleChallenge) => void;
   submitMysteryExam: (studentName: string, result: MysterySubmissionResult, challengeTitle: string) => void;
@@ -178,10 +213,17 @@ export function useBackendSync(
   const [notes, setNotes] = useState<CollabNoteItem[]>([]);
   const [students, setStudents] = useState<StudentProgressItem[]>([]);
   const [notifications, setNotifications] = useState<LabNotification[]>([]);
+  const [gradeOverrides, setGradeOverrides] = useState<
+    Record<string, SyncedTeacherGradeOverride>
+  >({});
   const [activeMysteryChallenge, setActiveMysteryChallenge] = useState<MysterySampleChallenge | null>(null);
   const [mysterySubmissions, setMysterySubmissions] = useState<MysterySubmissionResult[]>([]);
   const [wsConnected, setWsConnected] = useState<boolean>(false);
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
+  const [pendingWsOutboxCount, setPendingWsOutboxCount] = useState<number>(0);
+  const [isHelpRequested, setIsHelpRequested] = useState<boolean>(false);
+  const [activeHelpReason, setActiveHelpReason] = useState<string | null>(null);
+  const [latestTeacherGuidance, setLatestTeacherGuidance] = useState<LiveTeacherGuidance | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -204,6 +246,11 @@ export function useBackendSync(
             if (Array.isArray(data.notes)) setNotes(data.notes as CollabNoteItem[]);
             if (Array.isArray(data.students)) setStudents(data.students as StudentProgressItem[]);
             if (Array.isArray(data.notifications)) setNotifications(data.notifications as LabNotification[]);
+            if (isPlainObject(data.gradeOverrides)) {
+              setGradeOverrides(
+                data.gradeOverrides as Record<string, SyncedTeacherGradeOverride>
+              );
+            }
           }
           setIsHydrated(true);
           return;
@@ -221,6 +268,11 @@ export function useBackendSync(
             if (Array.isArray(parsed.records)) setRecords(parsed.records as ExperimentRecord[]);
             if (Array.isArray(parsed.tasks)) setTasks(parsed.tasks as GroupTaskItem[]);
             if (Array.isArray(parsed.notes)) setNotes(parsed.notes as CollabNoteItem[]);
+            if (isPlainObject(parsed.gradeOverrides)) {
+              setGradeOverrides(
+                parsed.gradeOverrides as Record<string, SyncedTeacherGradeOverride>
+              );
+            }
           }
         }
       } catch {
@@ -241,12 +293,12 @@ export function useBackendSync(
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ records, tasks, notes })
+        JSON.stringify({ records, tasks, notes, gradeOverrides })
       );
     } catch {
       // ignore storage error
     }
-  }, [records, tasks, notes, isHydrated]);
+  }, [records, tasks, notes, gradeOverrides, isHydrated]);
 
   // 2. WebSocket Connection, Exponential Backoff Reconnect, Outbox Flush & Validated Routing
   useEffect(() => {
@@ -323,6 +375,7 @@ export function useBackendSync(
             socket.send(serializedMsg);
           }
         });
+        setPendingWsOutboxCount(outboxQueueRef.current.size());
         void flushOfflineOutbox({ force: true });
       };
 
@@ -341,9 +394,24 @@ export function useBackendSync(
           if (Array.isArray(payload.records)) setRecords(payload.records as ExperimentRecord[]);
           if (Array.isArray(payload.tasks)) setTasks(payload.tasks as GroupTaskItem[]);
           if (Array.isArray(payload.notes)) setNotes(payload.notes as CollabNoteItem[]);
-          if (Array.isArray(payload.students)) setStudents(payload.students as StudentProgressItem[]);
+          if (Array.isArray(payload.students)) {
+            const roster = payload.students as StudentProgressItem[];
+            setStudents(roster);
+            const me = roster.find(
+              (s) => s.name.toLowerCase() === identityRef.current.studentName.toLowerCase()
+            );
+            if (me) {
+              setIsHelpRequested(me.status === 'Butuh Bantuan');
+              setActiveHelpReason(me.status === 'Butuh Bantuan' ? me.helpReason || null : null);
+            }
+          }
           if (Array.isArray(payload.notifications)) {
             setNotifications(payload.notifications as LabNotification[]);
+          }
+          if (isPlainObject(payload.gradeOverrides)) {
+            setGradeOverrides(
+              payload.gradeOverrides as Record<string, SyncedTeacherGradeOverride>
+            );
           }
           if (Array.isArray(payload.paramLocks)) {
             useCollabStore
@@ -490,6 +558,14 @@ export function useBackendSync(
           if (Array.isArray(payload.students)) {
             setStudents(payload.students as StudentProgressItem[]);
           }
+        } else if (type === 'record:updated' && isPlainObject(payload.record)) {
+          const updatedRecord = payload.record as unknown as ExperimentRecord;
+          setRecords((prev) =>
+            prev.map((r) => (r.id === updatedRecord.id ? { ...r, ...updatedRecord } : r))
+          );
+          if (Array.isArray(payload.students)) {
+            setStudents(payload.students as StudentProgressItem[]);
+          }
         } else if (type === 'record:deleted' && typeof payload.id === 'string') {
           setRecords((prev) => prev.filter((r) => r.id !== payload.id));
         } else if (type === 'task:updated' && Array.isArray(payload.tasks)) {
@@ -512,16 +588,125 @@ export function useBackendSync(
             setNotifications((prev) => [notif, ...prev.slice(0, 24)]);
           }
         } else if (type === 'teacher:broadcasted') {
+          let incomingNotif: LabNotification | null = null;
           if (isPlainObject(payload.notification)) {
-            const notif = payload.notification as unknown as LabNotification;
-            setNotifications((prev) => [notif, ...prev.slice(0, 24)]);
+            incomingNotif = payload.notification as unknown as LabNotification;
+            setNotifications((prev) =>
+              prev.some((n) => n.id === incomingNotif!.id)
+                ? prev
+                : [incomingNotif!, ...prev.slice(0, 24)]
+            );
           }
           if (isPlainObject(payload.note)) {
             const note = payload.note as unknown as CollabNoteItem;
-            setNotes((prev) => [...prev, note]);
+            setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [...prev, note]));
           }
           if (Array.isArray(payload.students)) {
             setStudents(payload.students as StudentProgressItem[]);
+          }
+          if (incomingNotif && identityRef.current.role === 'Siswa') {
+            const lowerTitle = incomingNotif.title.toLowerCase();
+            const lowerMyName = identityRef.current.studentName.toLowerCase();
+            const isForMeOrClass =
+              lowerTitle.includes(lowerMyName) || lowerTitle.includes('pengumuman kelas');
+            if (isForMeOrClass) {
+              const authorFromNote =
+                isPlainObject(payload.note) && typeof payload.note.author === 'string'
+                  ? payload.note.author
+                  : 'Pengajar';
+              setLatestTeacherGuidance((prev) =>
+                prev?.id === incomingNotif!.id
+                  ? prev
+                  : {
+                      id: incomingNotif!.id,
+                      author: authorFromNote,
+                      title: incomingNotif!.title,
+                      message: incomingNotif!.message,
+                      timestamp: incomingNotif!.timestamp,
+                    }
+              );
+              if (lowerTitle.includes(lowerMyName)) {
+                setIsHelpRequested(false);
+                setActiveHelpReason(null);
+              }
+            }
+          }
+        } else if (type === 'student:help:updated') {
+          if (Array.isArray(payload.students)) {
+            setStudents(payload.students as StudentProgressItem[]);
+          }
+          if (isPlainObject(payload.notification)) {
+            const notif = payload.notification as unknown as LabNotification;
+            setNotifications((prev) =>
+              prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev.slice(0, 24)]
+            );
+          }
+          if (
+            typeof payload.studentName === 'string' &&
+            payload.studentName.toLowerCase() === identityRef.current.studentName.toLowerCase()
+          ) {
+            const waiting = payload.status === 'Butuh Bantuan';
+            setIsHelpRequested(waiting);
+            setActiveHelpReason(
+              waiting && typeof payload.helpReason === 'string' ? payload.helpReason : null
+            );
+          }
+        } else if (type === 'teacher:grade:overridden' && isPlainObject(payload.override)) {
+          const ov = payload.override as {
+            studentId: string;
+            studentName?: string;
+            adjustment: number;
+            feedbackNote?: string;
+            updatedBy?: string;
+            updatedAt: string;
+          };
+          setGradeOverrides((prev) => ({
+            ...prev,
+            [ov.studentId]: {
+              adjustment: ov.adjustment,
+              feedbackNote: ov.feedbackNote || '',
+              updatedAt: ov.updatedAt,
+              updatedBy: ov.updatedBy,
+              studentName: ov.studentName,
+            },
+          }));
+          if (Array.isArray(payload.students)) {
+            setStudents(payload.students as StudentProgressItem[]);
+          }
+          let incomingNotif: LabNotification | null = null;
+          if (isPlainObject(payload.notification)) {
+            incomingNotif = payload.notification as unknown as LabNotification;
+            setNotifications((prev) =>
+              prev.some((n) => n.id === incomingNotif!.id)
+                ? prev
+                : [incomingNotif!, ...prev.slice(0, 24)]
+            );
+          }
+          if (
+            identityRef.current.role === 'Siswa' &&
+            ov.studentName &&
+            ov.studentName.toLowerCase() === identityRef.current.studentName.toLowerCase()
+          ) {
+            const guidanceId = incomingNotif?.id || `grade-${ov.studentId}-${ov.updatedAt}`;
+            setLatestTeacherGuidance((prev) =>
+              prev?.id === guidanceId
+                ? prev
+                : {
+                    id: guidanceId,
+                    author: ov.updatedBy || 'Pengajar',
+                    title: incomingNotif?.title || 'Pembaruan Nilai & Umpan Balik Guru',
+                    message:
+                      ov.feedbackNote ||
+                      incomingNotif?.message ||
+                      'Pengajar memperbarui catatan koreksi rubrik praktikum Anda.',
+                    timestamp: ov.updatedAt,
+                    adjustment: ov.adjustment,
+                  }
+            );
+            if (ov.feedbackNote) {
+              setIsHelpRequested(false);
+              setActiveHelpReason(null);
+            }
           }
         } else if (type === 'mystery:broadcasted') {
           if (isPlainObject(payload.challenge)) {
@@ -542,6 +727,90 @@ export function useBackendSync(
           if (isPlainObject(payload.notification)) {
             const notif = payload.notification as unknown as LabNotification;
             setNotifications((prev) => [notif, ...prev.slice(0, 24)]);
+          }
+        } else if (type === 'submission:created') {
+          if (isPlainObject(payload.notification)) {
+            const notif = payload.notification as unknown as LabNotification;
+            setNotifications((prev) =>
+              prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev.slice(0, 24)]
+            );
+          }
+          if (isPlainObject(payload.submission)) {
+            const sub = payload.submission as Record<string, unknown>;
+            const subStudentName =
+              typeof sub.studentName === 'string' ? sub.studentName.trim() : '';
+            const subTitle =
+              typeof sub.experimentTitle === 'string' ? sub.experimentTitle : 'Praktikum';
+            if (subStudentName) {
+              setStudents((prev) =>
+                prev.map((s) =>
+                  s.name.toLowerCase() === subStudentName.toLowerCase()
+                    ? {
+                        ...s,
+                        completionPct: 100,
+                        status: 'Selesai',
+                        currentActivity: `Mengumpulkan laporan: ${subTitle}`,
+                        lastActive: 'Baru saja',
+                      }
+                    : s
+                )
+              );
+            }
+          }
+        } else if (type === 'submission:graded' && isPlainObject(payload.submission)) {
+          const sub = payload.submission as Record<string, unknown>;
+          const subId = typeof sub.id === 'string' ? sub.id : `sub-${Date.now()}`;
+          const subStudentName =
+            typeof sub.studentName === 'string' ? sub.studentName.trim() : '';
+          const subTitle =
+            typeof sub.experimentTitle === 'string' ? sub.experimentTitle : 'Laporan Praktikum';
+          const teacherScore =
+            typeof sub.teacherScore === 'number' && Number.isFinite(sub.teacherScore)
+              ? sub.teacherScore
+              : null;
+          const teacherFeedback =
+            typeof sub.teacherFeedback === 'string' ? sub.teacherFeedback.trim() : '';
+          const gradedAtStr = new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+
+          const isForMe =
+            identityRef.current.role === 'Siswa' &&
+            subStudentName &&
+            subStudentName.toLowerCase() === identityRef.current.studentName.toLowerCase();
+
+          if (isForMe || identityRef.current.role === 'Pengajar') {
+            const notifId = `notif-graded-${subId}-${teacherScore ?? 'na'}`;
+            const notifTitle =
+              teacherScore !== null
+                ? `Laporan Dinilai Guru: ${subStudentName} (${teacherScore}/100)`
+                : `Umpan Balik Laporan: ${subStudentName}`;
+            const notifMessage =
+              teacherFeedback ||
+              `Laporan "${subTitle}" telah diperiksa oleh pengajar${
+                teacherScore !== null ? ` dengan nilai akhir ${teacherScore}/100.` : '.'
+              }`;
+            const gradedNotif: LabNotification = {
+              id: notifId,
+              timestamp: gradedAtStr,
+              severity: 'nominal',
+              domain: 'Pengajar',
+              title: notifTitle,
+              message: notifMessage,
+            };
+            setNotifications((prev) =>
+              prev.some((n) => n.id === notifId) ? prev : [gradedNotif, ...prev.slice(0, 24)]
+            );
+            if (isForMe) {
+              setLatestTeacherGuidance({
+                id: notifId,
+                author: 'Pengajar',
+                title: notifTitle,
+                message: notifMessage,
+                timestamp: gradedAtStr,
+              });
+            }
           }
         }
       };
@@ -676,6 +945,7 @@ export function useBackendSync(
       wsRef.current.send(JSON.stringify({ type, payload }));
     } else {
       outboxQueueRef.current.enqueue(type, payload);
+      setPendingWsOutboxCount(outboxQueueRef.current.size());
     }
   }, []);
 
@@ -705,8 +975,9 @@ export function useBackendSync(
       setRecords((prev) =>
         prev.map((r) => (r.id === id ? { ...r, ...patch } : r))
       );
+      sendWs('record:update', { id, ...patch });
     },
-    []
+    [sendWs]
   );
 
   const deleteRecord = useCallback(
@@ -741,7 +1012,9 @@ export function useBackendSync(
         id: `task-${Date.now()}`,
         groupId: targetGroupId || groupId,
         title,
-        domain: (targetDomain as 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi') || 'Fisika',
+        domain:
+          (targetDomain as 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian') ||
+          'Fisika',
         completed: false,
       };
       setTasks((prev) => [...prev, newTask]);
@@ -789,12 +1062,112 @@ export function useBackendSync(
         targetStudentId,
         message,
         author,
+        roomId: useCollabStore.getState().activeRoomId || undefined,
         teacherPin: activePin,
         sessionToken: useAuthStore.getState().token || undefined,
       });
     },
     [sendWs]
   );
+
+  const saveTeacherGradeOverride = useCallback(
+    (studentId: string, adjustment: number, feedbackNote: string, author: string) => {
+      const clampedAdj = Math.max(-15, Math.min(15, Math.round(adjustment)));
+      const cleanNote = feedbackNote.trim().slice(0, 1000);
+      const updatedAt = new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setGradeOverrides((prev) => ({
+        ...prev,
+        [studentId]: {
+          adjustment: clampedAdj,
+          feedbackNote: cleanNote,
+          updatedAt,
+          updatedBy: author,
+        },
+      }));
+      const activePin =
+        useCollabStore.getState().roomPin || activeRoomSessionRef.current?.pin || undefined;
+      sendWs('teacher:grade:override', {
+        studentId,
+        adjustment: clampedAdj,
+        feedbackNote: cleanNote,
+        author,
+        roomId: useCollabStore.getState().activeRoomId || undefined,
+        teacherPin: activePin,
+        sessionToken: useAuthStore.getState().token || undefined,
+      });
+    },
+    [sendWs]
+  );
+
+  const requestTeacherHelp = useCallback(
+    (
+      reason?: string,
+      moduleTitle?: string,
+      scienceDomain?: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian'
+    ) => {
+      const cleanReason =
+        (reason || '').trim().slice(0, 200) ||
+        'Membutuhkan arahan pengajar pada eksperimen.';
+      const nowLabel = new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setIsHelpRequested(true);
+      setActiveHelpReason(cleanReason);
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.name.toLowerCase() === studentName.toLowerCase()
+            ? {
+                ...s,
+                status: 'Butuh Bantuan',
+                helpReason: cleanReason,
+                helpRequestedAt: nowLabel,
+                lastActive: 'Baru saja',
+              }
+            : s
+        )
+      );
+      sendWs('student:help:request', {
+        studentId: `user-${studentName.replace(/\s+/g, '-').toLowerCase()}`,
+        studentName,
+        groupId,
+        domain: scienceDomain,
+        moduleTitle,
+        reason: cleanReason,
+        roomId: useCollabStore.getState().activeRoomId || undefined,
+      });
+    },
+    [sendWs, studentName, groupId]
+  );
+
+  const resolveTeacherHelp = useCallback(() => {
+    setIsHelpRequested(false);
+    setActiveHelpReason(null);
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.name.toLowerCase() === studentName.toLowerCase() && s.status === 'Butuh Bantuan'
+          ? {
+              ...s,
+              status: 'Nominal',
+              helpReason: undefined,
+              helpRequestedAt: undefined,
+            }
+          : s
+      )
+    );
+    sendWs('student:help:resolve', {
+      studentId: `user-${studentName.replace(/\s+/g, '-').toLowerCase()}`,
+      studentName,
+      roomId: useCollabStore.getState().activeRoomId || undefined,
+    });
+  }, [sendWs, studentName]);
+
+  const dismissTeacherGuidance = useCallback(() => {
+    setLatestTeacherGuidance(null);
+  }, []);
 
   const broadcastMysteryChallenge = useCallback(
     (challenge: MysterySampleChallenge, author: string) => {
@@ -1010,10 +1383,15 @@ export function useBackendSync(
     notes,
     students,
     notifications,
+    gradeOverrides,
     activeMysteryChallenge,
     mysterySubmissions,
     wsConnected,
     isHydrated,
+    pendingWsOutboxCount,
+    isHelpRequested,
+    activeHelpReason,
+    latestTeacherGuidance,
     ws: wsRef.current,
     addRecord,
     updateRecord,
@@ -1025,6 +1403,10 @@ export function useBackendSync(
     submitQuizScore,
     pushNotification,
     broadcastTeacherFeedback,
+    saveTeacherGradeOverride,
+    requestTeacherHelp,
+    resolveTeacherHelp,
+    dismissTeacherGuidance,
     broadcastMysteryChallenge,
     activateMysteryChallenge,
     submitMysteryExam,

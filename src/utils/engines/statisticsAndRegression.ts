@@ -1731,6 +1731,9 @@ const HUMAN_MODULE_LABELS: Record<string, string> = {
   'stellar-exoplanet': 'Spektrum Bintang & Transit Eksoplanet',
   'stellar-wien-spectrum': 'Hukum Pergeseran Wien & Spektroskopi',
   'hubble-expansion': 'Hukum Hubble & Ekspansi Kosmik',
+  'earth-seismology-waves': 'Seismologi & Rambat Gelombang Gempa P-S',
+  'earth-plate-tectonics': 'Dinamika Lempeng Tektonik & Subduksi',
+  'earth-atmosphere-greenhouse': 'Atmosfer, Albedo & Efek Rumah Kaca',
 };
 
 export function buildDrLabMuTelemetry(
@@ -1824,6 +1827,20 @@ export function buildDrLabMuTelemetry(
         lightIntensityLux: 5000,
         nahco3ConcPct: 0.5,
         waterTempC: 28,
+      }),
+    };
+  } else if (domain === 'Kebumian') {
+    const latestEarthRec = [...records].find((r) => r.domain === 'Kebumian');
+    topic =
+      biologyContext?.moduleId ||
+      latestEarthRec?.moduleId ||
+      'earth-seismology-waves';
+    currentParameters = {
+      mode: topic,
+      ...(biologyContext?.params || {
+        epicenterDistanceKm: 120,
+        focalDepthKm: 25,
+        crustDensityGcm3: 2.7,
       }),
     };
   } else {
@@ -1992,6 +2009,8 @@ export function generateSocraticDrLabMuResponse(
         ? `Coba perhatikan indikator visual perubahan warna larutan dan kurva pH: di sekitar volume berapakah perbandingan stoikiometri reaktan mencapai titik kesetimbangan atau titik ekuivalen?`
         : domain === 'Biologi'
         ? `Perhatikan laju pembentukan gelembung oksigen atau perubahan massa sel pada tabel pengamatan: variabel lingkungan manakah yang kini menjadi faktor pembatas utama dalam proses biologis tersebut?`
+        : domain === 'Kebumian'
+        ? `Perhatikan gradien garis pada grafik seismogram atau profil radiasi atmosfer Anda: bagaimana kemiringan kurva menghubungkan jarak episentrum dengan selisih waktu tiba gelombang P-S (Δt) atau konsentrasi CO₂ dengan suhu keseimbangan?`
         : `Bagaimana perbandingan antara kuadrat periode orbit (T²) terhadap pangkat tiga jarak rata-rata (a³) saat Anda menggeser massa bintang induk atau jari-jari edar sesuai Hukum III Kepler?`;
 
     return {
@@ -2049,6 +2068,9 @@ export function generateSocraticDrLabMuResponse(
     } else if (domain === 'Biologi') {
       analogyHighlight = `Bayangkan tanaman air Hydrilla yang berjemur di bawah sinar matahari hangat: klorofil di daun hijau bertindak seperti panel surya kecil yang menangkap cahaya untuk memproduksi energi dan melepaskan gelembung oksigen segar.`;
       socraticQuestion = `Coba geser slider intensitas cahaya atau kadar karbon dioksida di panel kiri: pada kondisi lingkungan seperti apa gelembung udara oksigen muncul paling melimpah?`;
+    } else if (domain === 'Kebumian') {
+      analogyHighlight = `Bayangkan saat hujan petir: kita selalu melihat kilat cahaya terlebih dahulu sebelum mendengar suara guruh karena cahaya merambat lebih cepat daripada bunyi. Begitu pula gelombang gempa Primer (P) yang tiba lebih dulu di alat pencatat gempa dibanding gelombang Sekunder (S)!`;
+      socraticQuestion = `Jika lokasi stasiun pemantau gempa semakin jauh dari pusat gempa (episentrum), apakah jeda waktu antara datangnya gelombang P dan gelombang S menjadi semakin singkat atau semakin panjang?`;
     } else {
       analogyHighlight = `Bayangkan pelari di lintasan lari stadion: pelari di lajur paling dalam dekat pusat harus berlari lebih cepat menyelesaikan putaran dibandingkan pelari di lajur paling luar. Planet di dekat Matahari pun berperilaku sama!`;
       socraticQuestion = `Coba pilih planet Merkurius lalu bandingkan dengan Jupiter di simulasi: mengapa planet yang lebih dekat dengan Matahari membutuhkan waktu orbit yang jauh lebih singkat?`;
@@ -2063,6 +2085,9 @@ export function generateSocraticDrLabMuResponse(
     } else if (domain === 'Biologi') {
       analogyHighlight = `Pada sistem biologis ${readableTopic}, struktur organel dan membran selulosa sangat menentukan permeabilitas osmosis, sementara aktivitas enzimatik sangat bergantung pada suhu dan pH optimum sebelum laju reaksi jenuh.`;
       socraticQuestion = `Jika suhu dinaikkan melampaui batas optimum 40°C pada slider, mengapa laju pembentukan gelembung oksigen atau aktivitas enzim justru merosot tajam meskipun konsentrasi substrat melimpah?`;
+    } else if (domain === 'Kebumian') {
+      analogyHighlight = `Pada sistem geofisika ${readableTopic}, selisih waktu tiba gelombang seismik Δt = d · (1/v_s - 1/v_p) memberikan jarak episentrum secara linier, sementara laju subduksi lempeng dan pemaksaan radiatif (radiative forcing) gas rumah kaca menentukan keseimbangan energi geosfer.`;
+      socraticQuestion = `Jika kecepatan rambat gelombang P dan S di kerak bumi konstan, bagaimana hubungan kemiringan grafik Δt terhadap jarak episentrum (d) dalam menentukan lokasi pusat gempa?`;
     } else {
       analogyHighlight = `Perhatikan pergerakan benda langit pada modul ${readableTopic}: gaya gravitasi universal Newton yang berbanding terbalik dengan kuadrat jarak menjadi penentu lintasan elips dan rasio konstan kuadrat periode terhadap pangkat tiga jarak rata-rata sesuai Hukum Kepler.`;
       socraticQuestion = `Bagaimana perubahan massa bintang induk atau penambahan fraksi materi gelap pada galaksi memengaruhi kecepatan rotasi bintang-bintang di tepi luar lintasan?`;
@@ -2078,6 +2103,9 @@ export function generateSocraticDrLabMuResponse(
     } else if (domain === 'Biologi') {
       analogyHighlight = `Dalam perspektif biofisika sel dan kinetika Michaelis-Menten (regresi ${analytics.equation}, R² = ${analytics.rSquared.toFixed(3)}), potensial kimia air (Ψw = Ψs + Ψp) mengendalikan fluks osmosis melintasi membran semipermeabel, sedangkan saturasi sisi aktif enzim menentukan laju reaksi maksimum V_max.`;
       socraticQuestion = `Bagaimana variasi konsentrasi solut hipertonik terhadap tekanan turgor sel atau penentuan nilai Km pada plot Lineweaver-Burk membuktikan afinitas enzim terhadap substratnya?`;
+    } else if (domain === 'Kebumian') {
+      analogyHighlight = `Dalam geofisika dan fisika atmosfer lanjut (regresi ${analytics.equation}, R² = ${analytics.rSquared.toFixed(3)}), tomografi kurva waktu tempuh Wadati-Benioff memetakan elastisitas modulus bulk-geser litosfer, sementara kesetimbangan radiatif Stefan-Boltzmann mengkuantifikasi umpan balik albedo-emisi inframerah.`;
+      socraticQuestion = `Bagaimana variasi densitas litosfer pada zona subduksi atau perubahan pemaksaan radiatif logaritmik ΔF = 5.35 · ln(C/C₀) memengaruhi gradien kurva keseimbangan sistem kebumian Anda?`;
     } else {
       analogyHighlight = `Dalam astrofisika sistemik (regresi ${analytics.equation}, R² = ${analytics.rSquared.toFixed(3)}), kurva rotasi datar galaksi mengonfirmasi keberadaan distribusi halo materi gelap isotermal, sementara kedalaman transit fotometrik eksoplanet memberikan rasio penampang geometris (Rp/R*)².`;
       socraticQuestion = `Bagaimana deviasi kecepatan observasi terhadap kurva Keplerian di radius galaktosentrik luar membuktikan keberadaan massa halo materi gelap yang tidak tampak?`;

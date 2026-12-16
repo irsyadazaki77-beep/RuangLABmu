@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { SimulationFrame, unpackSimulationFrame } from '../utils/simulationBuffer';
+import { shallowRecordEqual } from '../utils/simulationClockHelper';
 import {
   SimulationMode,
   SimulationEventType,
@@ -102,6 +103,9 @@ export function useSimulationWorker(
     };
   }, [mode]);
   useEffect(() => {
+    if (shallowRecordEqual(paramsRef.current, params)) {
+      return;
+    }
     paramsRef.current = params;
     if (workerRef.current) {
       const msg: WorkerInboundMessage = {

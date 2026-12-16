@@ -270,11 +270,59 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
     const ind = note.independentVar.trim() || defaultIndependentVar;
     const dep = note.dependentVar.trim() || defaultDependentVar;
     const draft = `Jika variabel bebas (${ind}) diperbesar secara bertahap sementara variabel kontrol dijaga tetap, maka variabel terikat (${dep}) akan ${relation}.`;
+    const mappedTrend: HypothesisNote['predictedTrend'] =
+      relation === 'meningkat linier'
+        ? 'naik-linier'
+        : relation === 'menurun terbalik'
+        ? 'turun'
+        : 'naik-kurva';
+    const sampleRec = records.find((r) => r.numericX !== undefined && r.numericY1 !== undefined);
+    const defaultPredX =
+      note.predictedX?.trim() || (sampleRec?.numericX !== undefined ? String(sampleRec.numericX) : '30');
+    const defaultPredY =
+      note.predictedY?.trim() ||
+      (sampleRec?.numericY1 !== undefined
+        ? String(Number(sampleRec.numericY1.toFixed(2)))
+        : relation === 'menurun terbalik'
+        ? '3.5'
+        : relation === 'berubah kuadratik'
+        ? '18.0'
+        : '7.5');
+
     onChangeNote({
       ...note,
       independentVar: ind,
       dependentVar: dep,
       hypothesisText: draft,
+      predictedTrend: mappedTrend,
+      predictedX: defaultPredX,
+      predictedY: defaultPredY,
+      updatedAt: new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    });
+    setSavedToast(true);
+    if (savedToastTimerRef.current) clearTimeout(savedToastTimerRef.current);
+    savedToastTimerRef.current = setTimeout(() => {
+      setSavedToast(false);
+      savedToastTimerRef.current = null;
+    }, 1500);
+  };
+
+  const handleAutofillSamplePoe = () => {
+    labSound.playClick(620);
+    const sampleRec = records.find((r) => r.numericX !== undefined && r.numericY1 !== undefined);
+    const nextX = sampleRec?.numericX !== undefined ? String(sampleRec.numericX) : '30';
+    const nextY =
+      sampleRec?.numericY1 !== undefined
+        ? String(Number((sampleRec.numericY1 * 1.04).toFixed(2)))
+        : '7.5';
+    onChangeNote({
+      ...note,
+      predictedTrend: note.predictedTrend || 'naik-linier',
+      predictedX: nextX,
+      predictedY: nextY,
       updatedAt: new Date().toLocaleTimeString('id-ID', {
         hour: '2-digit',
         minute: '2-digit',
@@ -371,14 +419,15 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
         <span className="text-2xs text-[var(--comfort-text-muted)] mr-1">Templat:</span>
         {(
           [
-            { label: '∝ Meningkat Linier', val: 'meningkat linier' },
-            { label: '1/x Menurun Terbalik', val: 'menurun terbalik' },
-            { label: 'x² Kuadratik', val: 'berubah kuadratik' },
+            { label: '∝ Meningkat Linier', val: 'meningkat linier', testId: 'hypothesis-template-linear' },
+            { label: '1/x Menurun Terbalik', val: 'menurun terbalik', testId: 'hypothesis-template-inverse' },
+            { label: 'x² Kuadratik', val: 'berubah kuadratik', testId: 'hypothesis-template-quadratic' },
           ] as const
         ).map((tpl) => (
           <button
             key={tpl.val}
             type="button"
+            data-testid={tpl.testId}
             onClick={() => handleInsertTemplate(tpl.val)}
             className="px-2 py-1 rounded-md bg-[var(--comfort-surface-subtle)] hover:bg-[var(--comfort-accent-soft)] text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] font-medium text-2xs transition-colors cursor-pointer"
           >
@@ -417,9 +466,19 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
             <Target className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
             <span>Prediksi Kuantitatif (POE)</span>
           </div>
-          <span className="text-2xs text-[var(--comfort-text-muted)]">
-            Ditampilkan di grafik analitik
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="poe-autofill-sample-btn"
+              onClick={handleAutofillSamplePoe}
+              className="px-2 py-0.5 rounded bg-[var(--comfort-surface)] hover:bg-[var(--comfort-accent-soft)] border border-[var(--comfort-border)] text-2xs font-semibold text-[var(--comfort-accent)] transition-colors cursor-pointer"
+            >
+              Isi Contoh POE
+            </button>
+            <span className="hidden sm:inline text-2xs text-[var(--comfort-text-muted)]">
+              Ditampilkan di grafik analitik
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">

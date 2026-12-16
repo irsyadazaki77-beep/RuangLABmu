@@ -33,7 +33,7 @@ import {
 } from '../utils/mysteryChallengeEngine';
 import { buildRadarLanes } from '../utils/telemetryRadar';
 import { TeacherRadarTab } from './teacher/TeacherRadarTab';
-import { TeacherRubricTab } from './teacher/TeacherRubricTab';
+import { TeacherRubricTab, type TeacherGradeOverride } from './teacher/TeacherRubricTab';
 import { TeacherMysteryExamTab } from './teacher/TeacherMysteryExamTab';
 
 export interface StudentProgressItem {
@@ -53,6 +53,8 @@ export interface StudentProgressItem {
   activeModuleTitle?: string;
   timeInStepMinutes?: number;
   rSquared?: number;
+  helpReason?: string;
+  helpRequestedAt?: string;
 }
 
 interface TeacherDashboardViewProps {
@@ -63,6 +65,8 @@ interface TeacherDashboardViewProps {
   activeMysteryChallenge?: MysterySampleChallenge | null;
   onBroadcastMysteryChallenge?: (challenge: MysterySampleChallenge) => void;
   mysterySubmissions?: MysterySubmissionResult[];
+  syncedGradeOverrides?: Record<string, TeacherGradeOverride>;
+  onSaveGradeOverride?: (studentId: string, override: TeacherGradeOverride) => void;
 }
 
 export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
@@ -73,6 +77,8 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   activeMysteryChallenge,
   onBroadcastMysteryChallenge,
   mysterySubmissions = [],
+  syncedGradeOverrides = {},
+  onSaveGradeOverride,
 }) => {
   const [groupFilter, setGroupFilter] = useState<string>('Semua');
   const [teacherTab, setTeacherTab] = useState<'radar' | 'rubrik' | 'ujian-misteri'>('radar');
@@ -84,6 +90,13 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   const [quickBroadcastText, setQuickBroadcastText] = useState<string>('');
   const [broadcastSentNotice, setBroadcastSentNotice] = useState<boolean>(false);
   const [classControlsOpen, setClassControlsOpen] = useState<boolean>(false);
+  const [localGradeOverrides, setLocalGradeOverrides] = useState<
+    Record<string, TeacherGradeOverride>
+  >({});
+  const gradeOverrides = useMemo(
+    () => ({ ...syncedGradeOverrides, ...localGradeOverrides }),
+    [syncedGradeOverrides, localGradeOverrides]
+  );
   const broadcastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -200,7 +213,28 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
 
   const handleExportClassGradesCSV = () => {
     labSound.playClick();
-    const allRubrics = students.map((stu) => calculateStudentRubric(stu));
+    const allRubrics = students.map((stu) => {
+      const base = calculateStudentRubric(stu);
+      const ov = gradeOverrides[stu.id];
+      if (!ov || ov.adjustment === 0) return base;
+      const finalTotalScore = Math.max(0, Math.min(100, Math.round(base.finalTotalScore + ov.adjustment)));
+      const letterGrade: 'A' | 'B' | 'C' | 'D' =
+        finalTotalScore >= 85 ? 'A' : finalTotalScore >= 75 ? 'B' : finalTotalScore >= 65 ? 'C' : 'D';
+      const predicate: 'Sangat Baik' | 'Baik' | 'Cukup' | 'Perlu Bimbingan' =
+        letterGrade === 'A'
+          ? 'Sangat Baik'
+          : letterGrade === 'B'
+            ? 'Baik'
+            : letterGrade === 'C'
+              ? 'Cukup'
+              : 'Perlu Bimbingan';
+      return {
+        ...base,
+        finalTotalScore,
+        letterGrade,
+        predicate,
+      };
+    });
     const csvContent = exportRubricGradesToCSV(allRubrics);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -225,7 +259,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
       );
       const rSq = stu.rSquared ?? 0.94;
       const simulatedDriftFactor = 1 - Math.max(0.008, (1 - rSq) * 0.35);
-      return evaluateTheoreticalSolverRubricGrade({
+      const baseEval = evaluateTheoreticalSolverRubricGrade({
         studentId: stu.id,
         studentName: stu.name,
         groupId: stu.groupId,
@@ -238,6 +272,16 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         trialsRecorded: stu.trialsRecorded,
         worksheetScore: stu.quizScore,
       });
+      const ov = gradeOverrides[stu.id];
+      if (!ov) return baseEval;
+      const adjustedScore = Math.max(0, Math.min(100, Math.round(baseEval.totalScore + ov.adjustment)));
+      return {
+        ...baseEval,
+        totalScore: adjustedScore,
+        diagnosticFeedback: ov.feedbackNote
+          ? `${baseEval.diagnosticFeedback} [Catatan Guru: ${ov.feedbackNote}]`
+          : baseEval.diagnosticFeedback,
+      };
     });
     const csvContent = exportLmsGradebookCsv(allEvaluations, lmsFormat);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -535,6 +579,12 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
             solverAutoGradeRows={solverAutoGradeRows}
             onExportLmsGradebookCSV={handleExportLmsGradebookCSV}
             onExportClassGradesCSV={handleExportClassGradesCSV}
+            onSendTeacherFeedback={onSendTeacherFeedback}
+            gradeOverrides={gradeOverrides}
+            onSaveGradeOverride={(studentId, override) => {
+              setLocalGradeOverrides((prev) => ({ ...prev, [studentId]: override }));
+              onSaveGradeOverride?.(studentId, override);
+            }}
           />
         )}
 

@@ -846,7 +846,7 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
       {/* Hypothesis Review & Conclusion Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-3.5 rounded-xl bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] space-y-2">
-          <span className="text-2xs font-bold uppercase tracking-wider text-[var(--comfort-accent)] block">
+          <span className="text-xs font-semibold text-[var(--comfort-text)] block">
             {t('lks.initialHypothesis')}
           </span>
           <textarea
@@ -878,7 +878,7 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-bold text-[var(--comfort-text)]">
                 <Lightbulb className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" />
-                <span>Pola Data</span>
+                <span>Pola Data Pengamatan</span>
               </span>
               <div className="flex items-center gap-2">
                 {patternTranslation.status === 'ready' && (
@@ -909,7 +909,7 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="block text-2xs font-bold uppercase tracking-wider text-[var(--comfort-accent)]">
+            <span className="block text-xs font-semibold text-[var(--comfort-text)]">
               {t('lks.finalConclusion')}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -920,8 +920,8 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
                 onClick={handleGenerateAutoConclusionDraft}
                 className="comfort-btn-secondary px-2.5 py-1 rounded-lg text-2xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
-                <Sparkles className="w-3 h-3 text-[var(--comfort-accent)]" />
-                <span>Susun Draf Otomatis</span>
+                <FileText className="w-3 h-3 text-[var(--comfort-accent)]" />
+                <span>Bantu Susun Draf</span>
               </button>
               {onAskDrLabMu && (
                 <button
@@ -944,11 +944,11 @@ export const StudentWorksheetForm: React.FC<StudentWorksheetFormProps> = ({
             onChange={(e) => {
               if (!isSubmissionLocked) updateConclusionText(e.target.value);
             }}
-            placeholder="Tuliskan kesimpulan ilmiah Anda berdasarkan tren grafik, nilai R², gradien kurva, dan kesesuaian terhadap hipotesis awal..."
+            placeholder="Tuliskan kesimpulan ilmiah Anda berdasarkan pola grafik, tingkat kesesuaian data, dan perbandingan terhadap dugaan awal..."
             className="w-full text-[0.8125rem] leading-relaxed p-2.5 rounded-lg bg-[var(--comfort-surface)] border border-[var(--comfort-border)] text-[var(--comfort-text)] focus:outline-none focus:border-[var(--comfort-accent)] disabled:opacity-60"
           />
           <p className="text-2xs text-[var(--comfort-text-muted)]">
-            Tersinkronisasi otomatis ke Tahap 4 (Laporan Praktikum &amp; Ekspor PDF).
+            Tersimpan otomatis untuk laporan praktikum di Tahap 4.
           </p>
         </div>
       </div>

@@ -75,8 +75,8 @@ export const StudentWorkflowStepper: React.FC<StudentWorkflowStepperProps> = ({
               aria-label={`Pindah ke Tahap ${item.label}`}
               title={
                 item.needsDataHint
-                  ? `Disarankan catat minimal 3 titik data pengamatan terlebih dahulu (${recordsCount}/3 tercatat)`
-                  : undefined
+                  ? `Disarankan catat minimal 3 titik data pengamatan terlebih dahulu (${recordsCount}/3 tercatat) · Pintasan: Alt+${item.step}`
+                  : `Pindah ke Tahap ${item.label} (Pintasan: Alt+${item.step})`
               }
               className={`relative px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
                 isActive

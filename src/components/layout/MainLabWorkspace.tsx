@@ -5,7 +5,6 @@ import { AcademicLevel } from '../../utils/scienceEngine';
 import { STAGE_VIEW_VARIANTS } from '../../styles/motionPresets';
 import { LabLobbyHub } from '../LabLobbyHub';
 import { getExperimentById } from '../../registry/experimentRegistry';
-import { MysteryChallengeModal } from '../exam/MysteryChallengeModal';
 import { useShallow } from 'zustand/react/shallow';
 import { useLabStore } from '../../stores/useLabStore';
 import { useUIStore } from '../../stores/useUIStore';
@@ -40,6 +39,9 @@ const TeacherDashboardView = React.lazy(() =>
 );
 const OpenSandboxWorkbench = React.lazy(() =>
   import('../sandbox/OpenSandboxWorkbench').then((m) => ({ default: m.OpenSandboxWorkbench }))
+);
+const MysteryChallengeModal = React.lazy(() =>
+  import('../exam/MysteryChallengeModal').then((m) => ({ default: m.MysteryChallengeModal }))
 );
 
 function LabLoadingSkeleton() {
@@ -201,6 +203,8 @@ export const MainLabWorkspace: React.FC = () => {
     handleRotateGroup,
     pushNotification,
     broadcastTeacherFeedback,
+    gradeOverrides,
+    saveTeacherGradeOverride,
     broadcastMysteryChallenge,
     activateMysteryChallenge,
     onCompleteChallenge,
@@ -341,6 +345,15 @@ export const MainLabWorkspace: React.FC = () => {
               students={students}
               records={records}
               mysterySubmissions={mysterySubmissions}
+              syncedGradeOverrides={gradeOverrides}
+              onSaveGradeOverride={(studentId, override) => {
+                saveTeacherGradeOverride(
+                  studentId,
+                  override.adjustment,
+                  override.feedbackNote,
+                  currentProfile.name
+                );
+              }}
               onSendTeacherFeedback={(targetStudentId, message) => {
                 broadcastTeacherFeedback(targetStudentId, message, currentProfile.name);
                 pushNotification({
@@ -515,43 +528,6 @@ export const MainLabWorkspace: React.FC = () => {
                       pip3DMode === 'split' ? 'lg:w-[55%]' : 'max-w-[1380px] w-full mx-auto'
                     }`}
                   >
-                    {activeModuleRecords.length < 3 && (
-                      <div
-                        data-testid="stage3-data-readiness-banner"
-                        className="mb-4 rounded-xl border border-[var(--comfort-warning-border)] bg-[var(--comfort-warning-soft)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--comfort-text)]"
-                      >
-                        <span>
-                          <strong className="text-[var(--comfort-warning)]">Tip Analisis:</strong> Saat ini baru{' '}
-                          <span className="font-mono font-bold tabular-nums">
-                            {activeModuleRecords.length}/3
-                          </span>{' '}
-                          titik data pengamatan modul ini tercatat. Tambahkan minimal 3 variasi data agar
-                          grafik regresi OLS &amp; uji LKS lebih akurat.
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              labSound.playClick();
-                              setPip3DMode('split');
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg comfort-btn-secondary font-semibold text-2xs cursor-pointer"
-                          >
-                            Buka Split 3D 45/55
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              labSound.playClick();
-                              setWorkflowStep(2);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg comfort-btn-primary font-bold text-2xs cursor-pointer"
-                          >
-                            Kembali ke Meja 3D
-                          </button>
-                        </div>
-                      </div>
-                    )}
                     <AnalyticsAndWorksheetPanel
                       records={records}
                       activeStudentName={currentProfile.name}
@@ -700,35 +676,37 @@ export const MainLabWorkspace: React.FC = () => {
             onSelectModule={handleSelectCatalogModule}
           />
         )}
-      </Suspense>
 
-      <MysteryChallengeModal
-        isOpen={isMysteryModalOpen}
-        onClose={() => setIsMysteryModalOpen(false)}
-        activeChallengeId={activeMysteryChallenge?.id ?? null}
-        onSelectChallenge={(challenge) => {
-          const targetModule = getExperimentById(challenge.moduleId);
-          if (targetModule) {
-            handleSelectCatalogModule(targetModule);
-          }
-          activateMysteryChallenge(challenge);
-          setIsMysteryModalOpen(false);
-          setIsLobbyMode(false);
-          setWorkflowStep(2);
-          pushNotification({
-            id: `notif-mystery-${Date.now()}`,
-            timestamp: new Date().toLocaleTimeString('id-ID', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            }),
-            severity: 'elevated',
-            domain: challenge.domain,
-            title: `Ujian Sampel Misteri Dimulai: ${challenge.codename}`,
-            message: `Tentukan nilai ${challenge.hiddenParamLabel} (${challenge.hiddenParamUnit}) melalui eksperimen kokpit 3D.`,
-          });
-        }}
-      />
+        {isMysteryModalOpen && (
+          <MysteryChallengeModal
+            isOpen={isMysteryModalOpen}
+            onClose={() => setIsMysteryModalOpen(false)}
+            activeChallengeId={activeMysteryChallenge?.id ?? null}
+            onSelectChallenge={(challenge) => {
+              const targetModule = getExperimentById(challenge.moduleId);
+              if (targetModule) {
+                handleSelectCatalogModule(targetModule);
+              }
+              activateMysteryChallenge(challenge);
+              setIsMysteryModalOpen(false);
+              setIsLobbyMode(false);
+              setWorkflowStep(2);
+              pushNotification({
+                id: `notif-mystery-${Date.now()}`,
+                timestamp: new Date().toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                }),
+                severity: 'elevated',
+                domain: challenge.domain,
+                title: `Ujian Sampel Misteri Dimulai: ${challenge.codename}`,
+                message: `Tentukan nilai ${challenge.hiddenParamLabel} (${challenge.hiddenParamUnit}) melalui eksperimen kokpit 3D.`,
+              });
+            }}
+          />
+        )}
+      </Suspense>
     </main>
   );
 };

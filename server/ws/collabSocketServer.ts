@@ -15,9 +15,13 @@ import {
   handleQuizSubmit,
   handleRecordCreate,
   handleRecordDelete,
+  handleRecordUpdate,
+  handleStudentHelpRequest,
+  handleStudentHelpResolve,
   handleTaskCreate,
   handleTaskToggle,
   handleTeacherFeedback,
+  handleTeacherGradeOverride,
 } from './labActivityHandlers';
 import {
   cleanupSocketRoomAndLocks,
@@ -27,6 +31,7 @@ import {
   handleRoomRejoin,
   handleSimulationSnapshotPush,
   handleStudentTelemetrySync,
+  pruneExpiredJoinPinAttempts,
 } from './wsRoomManager';
 import {
   handleCursor3DLeave,
@@ -185,6 +190,7 @@ export function runWsHeartbeatSweep(
   }
   services.state.pruneExpiredLocks();
   services.state.pruneIdleRooms();
+  pruneExpiredJoinPinAttempts();
   return terminatedCount;
 }
 
@@ -418,6 +424,7 @@ export function createCollabSocketServer(
           students: [],
           notifications: [],
           paramLocks: [],
+          gradeOverrides: {},
         },
       })
     );
@@ -543,6 +550,9 @@ export function createCollabSocketServer(
           case 'record:create':
             handleRecordCreate(msg.payload, services, ws);
             break;
+          case 'record:update':
+            handleRecordUpdate(msg.payload, services, ws);
+            break;
           case 'record:delete':
             handleRecordDelete(msg.payload.id, services, ws);
             break;
@@ -569,6 +579,15 @@ export function createCollabSocketServer(
             break;
           case 'mystery:submit':
             handleMysterySubmit(msg.payload, services, ws);
+            break;
+          case 'student:help:request':
+            handleStudentHelpRequest(ws, msg.payload, services);
+            break;
+          case 'student:help:resolve':
+            handleStudentHelpResolve(ws, msg.payload, services);
+            break;
+          case 'teacher:grade:override':
+            handleTeacherGradeOverride(ws, msg.payload, services);
             break;
           default:
             break;

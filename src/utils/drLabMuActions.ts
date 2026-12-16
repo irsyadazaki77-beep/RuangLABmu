@@ -237,6 +237,24 @@ export function deriveContextualDrLabMuActions(
       paramKey: astroParamKey,
       durationMs: 3000,
     });
+  } else if (domain.includes('kebumian') || domain.includes('earth')) {
+    const earthParamKey =
+      combined.includes('lempeng') ||
+      combined.includes('tektonik') ||
+      combined.includes('subduksi') ||
+      combined.includes('magma')
+        ? 'convergenceRateCmYr'
+        : combined.includes('atmosfer') ||
+          combined.includes('rumah kaca') ||
+          combined.includes('co2') ||
+          combined.includes('albedo')
+        ? 'co2Ppm'
+        : 'epicenterDistanceKm';
+    actions.push({
+      type: 'HIGHLIGHT_SLIDER',
+      paramKey: earthParamKey,
+      durationMs: 3000,
+    });
   } else {
     // Fisika
     if (combined.includes('bandul') || combined.includes('pendulum') || combined.includes('periode')) {

@@ -18,22 +18,50 @@ export interface UseTimelineRecorderOptions<TParams, TState> {
   onRestoreFrame: (frame: TimelineFrame<TParams, TState>) => void;
 }
 
+/**
+ * Samples up to `maxPoints` frames directly from `SimulationTimelineBuffer` by stride
+ * without allocating a 600-element intermediate array or per-frame wrapper objects on every 100ms tick.
+ */
+export function sampleDecimatedTimelineFrames<TParams, TState>(
+  buf: SimulationTimelineBuffer<TParams, TState>,
+  maxPoints = 96
+): ReturnType<typeof decimateTelemetryFrames> {
+  const count = buf.getCount();
+  if (count === 0 || maxPoints <= 0) return [];
+
+  if (count <= maxPoints) {
+    const frames: Array<TimelineFrame<TParams, TState>> = [];
+    for (let i = 0; i < count; i += 1) {
+      const frame = buf.getAt(i);
+      if (frame) frames.push(frame);
+    }
+    return decimateTelemetryFrames(frames, maxPoints);
+  }
+
+  const sampled: Array<TimelineFrame<TParams, TState>> = [];
+  const step = (count - 1) / Math.max(1, maxPoints - 1);
+  let prevIdx = -1;
+  for (let i = 0; i < maxPoints; i += 1) {
+    const idx = i === maxPoints - 1 ? count - 1 : Math.min(count - 1, Math.round(i * step));
+    if (idx !== prevIdx) {
+      const frame = buf.getAt(idx);
+      if (frame) {
+        sampled.push(frame);
+        prevIdx = idx;
+      }
+    }
+  }
+  return decimateTelemetryFrames(sampled, maxPoints);
+}
+
 function syncDecimatedTelemetry<TParams, TState>(
   buf: SimulationTimelineBuffer<TParams, TState>
 ): void {
-  const count = buf.getCount();
-  if (count === 0) {
+  if (buf.getCount() === 0) {
     useLabStore.getState().setLiveTelemetrySeries([]);
     return;
   }
-  const frames: Array<{ simTime: number; stateSnapshot: TState }> = [];
-  for (let i = 0; i < count; i += 1) {
-    const frame = buf.getAt(i);
-    if (frame) {
-      frames.push({ simTime: frame.simTime, stateSnapshot: frame.stateSnapshot });
-    }
-  }
-  useLabStore.getState().setLiveTelemetrySeries(decimateTelemetryFrames(frames, 96));
+  useLabStore.getState().setLiveTelemetrySeries(sampleDecimatedTimelineFrames(buf, 96));
 }
 
 /**
@@ -72,7 +100,9 @@ export function useTimelineRecorder<TParams, TState>({
     };
   }, [domain]);
 
-  // Capture frames at ~30Hz (33ms) while simulation is running forward
+  // Capture frames at ~30Hz (33ms) while simulation is running forward.
+  // Reads `params` and `stateSnapshot` from `latestRef.current` so inline `stateSnapshot`
+  // literals in parent LabViews do not re-trigger this effect when `simTime` has not advanced.
   useEffect(() => {
     const storeState = useLabStore.getState();
     if (!isPlaying || storeState.isTimeTraveling) return;
@@ -83,9 +113,9 @@ export function useTimelineRecorder<TParams, TState>({
 
     const buf = getDomainTimelineBuffer<TParams, TState>(domain);
     const safeSimTime = Math.max(0, Number.isFinite(simTime) ? simTime : 0);
-    buf.push(safeSimTime, params, stateSnapshot);
+    buf.push(safeSimTime, latestRef.current.params, latestRef.current.stateSnapshot);
 
-    if (nowMs - lastUiSyncMsRef.current >= 100 || buf.getCount() <= 2) {
+    if (nowMs - lastUiSyncMsRef.current >= 140 || buf.getCount() <= 2) {
       lastUiSyncMsRef.current = nowMs;
       const range = buf.getRange();
       storeState.setTimelineStatus({
@@ -97,7 +127,7 @@ export function useTimelineRecorder<TParams, TState>({
       });
       syncDecimatedTelemetry(buf);
     }
-  }, [domain, simTime, isPlaying, params, stateSnapshot]);
+  }, [domain, simTime, isPlaying]);
 
   // Subscribe to Time-Travel Seek, Branching Resume, and Reset
   useEffect(() => {

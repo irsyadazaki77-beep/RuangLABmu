@@ -5,7 +5,7 @@ import {
 import { deriveContextualDrLabMuActions } from './drLabMuActions';
 
 export type DrLabMuTelemetryContext = DrLabMuTelemetryPayload | {
-  domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi';
+  domain: 'Fisika' | 'Kimia' | 'Biologi' | 'Astronomi' | 'Kebumian';
   topic: string;
   educationLevel?: string;
   currentParameters?: Record<string, any>;
@@ -194,6 +194,9 @@ export function generateOfflineSocraticMentorResponse(
     } else if (domain === 'Biologi') {
       dataHighlight = `Dalam pengamatan sel atau enzim, ibarat memotong singkong/kentang untuk direndam air garam dapur: bila ketebalan irisan tidak seragam atau suhu air mendadak naik, laju difusi air akan tampak timpang antar wadah.`;
       socraticQuestion = `Apakah variabel kontrol (seperti volume pelarut dan suhu awal) sudah Anda jaga tetap seragam di setiap tabung percobaan?`;
+    } else if (domain === 'Kebumian') {
+      dataHighlight = `Layaknya seismograf BMKG di kepulauan cincin api Nusantara: bila getaran lokal kendaraan atau perubahan rapat batuan sedimen tidak diperhitungkan secara seragam, pembacaan selisih waktu tiba gelombang P dan S (Δt_S-P) dapat tampak bergeser dari garis lurus.`;
+      socraticQuestion = `Apakah variabel kontrol (seperti kedalaman hiposenter atau kerapatan lapisan kerak) sudah Anda jaga tetap konstan saat memvariasikan jarak stasiun seismik?`;
     } else {
       // Astronomi
       dataHighlight = `Seperti pelaut tradisional yang mengamati bintang Pari di langit malam pesisir: bila sesekali awan tipis melintas, posisi tampak bintang bisa sedikit bergeser dalam catatan pandangan mata.`;
@@ -260,6 +263,30 @@ export function generateOfflineSocraticMentorResponse(
       observation = `Pengamatan fenomena biologi dan seluler tercatat dengan baik (${recCount} data).`;
       dataHighlight = `Sel hidup senantiasa menjaga keseimbangan dinamis (homeostasis) terhadap lingkungannya, layaknya vakuola sel tumbuhan yang mengembang saat turgid di air tawar (hipotonik) namun mengerut (plasmolisis) saat direndam larutan garam/gula pekat (hipertonik).`;
       socraticQuestion = `Apa yang terjadi pada ukuran vakuola sel bila konsentrasi larutan di luar sel dibuat lebih pekat (hipertonik) dibandingkan cairan di dalam sel?`;
+    }
+  } else if (domain === 'Kebumian') {
+    if (
+      qLower.includes('seism') ||
+      qLower.includes('gempa') ||
+      qLower.includes('gelombang') ||
+      qLower.includes('episentrum')
+    ) {
+      observation = `Analisis seismologi gelombang gempa P dan S yang sangat relevan dengan mitigasi bencana di Nusantara (${educationLevel})!`;
+      dataHighlight = `Gelombang Primer (P) merambat secara kompresi longitudinal seperti kilat, sedangkan Gelombang Sekunder (S) merambat secara geser transversal lebih lambat—ibarat melihat kilat petir lebih dulu sebelum mendengar guruhnya. Semakin jauh stasiun seismograf dari episentrum, semakin lebar selisih waktu tiba Δt(S-P).`;
+      socraticQuestion = `Jika selisih waktu tiba gelombang S dan P (Δt) menjadi dua kali lebih lama di stasiun kedua, bagaimana perbandingan jarak episentrum stasiun kedua tersebut terhadap stasiun pertama?`;
+    } else if (
+      qLower.includes('lempeng') ||
+      qLower.includes('tektonik') ||
+      qLower.includes('subduksi') ||
+      qLower.includes('magma')
+    ) {
+      observation = `Pemodelan geodinamika batas lempeng tektonik dan zona subduksi berjalan sangat terukur (${educationLevel})!`;
+      dataHighlight = `Kepulauan Indonesia terbentuk di pertemuan Lempeng Indo-Australia, Eurasia, dan Pasifik. Saat lempeng samudra yang rapat menunjam (subduksi) ke bawah lempeng benua, gesekan dan fluks panas mantel memicu pelelehan parsial magma pembentuk busur gunung api.`;
+      socraticQuestion = `Bagaimana pengaruh kenaikan laju konvergensi lempeng (cm/tahun) terhadap akumulasi tegangan geser megathrust dan kedalaman zona leleh magma?`;
+    } else {
+      observation = `Eksplorasi sains kebumian dan keseimbangan radiasi atmosfer tercatat sangat rapi (R² = ${r2Str}).`;
+      dataHighlight = `Atmosfer bumi bekerja seperti selimut kaca rumah tanaman: radiasi gelombang pendek matahari masuk memanaskan permukaan bumi, sementara gas rumah kaca (CO₂ dan CH₄) menyerap pancaran inframerah termal dan menjaga suhu permukaan layak huni.`;
+      socraticQuestion = `Bila konsentrasi CO₂ atmosfer meningkat sementara albedo es kutub menurun, bagaimana dampaknya terhadap keseimbangan energi radiatif (radiative forcing) dan suhu rata-rata permukaan?`;
     }
   } else {
     // Astronomi

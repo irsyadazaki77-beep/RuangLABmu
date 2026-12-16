@@ -10,6 +10,7 @@ import { PreLabSafetyModal } from '../PreLabSafetyModal';
 import { TeacherRubricTab } from '../teacher/TeacherRubricTab';
 import { GradebookSubmissionReview } from '../teacher/GradebookSubmissionReview';
 import { GradebookClassAnalyticsPanel } from '../teacher/GradebookClassAnalyticsPanel';
+import { LiveTeacherGuidanceCard } from '../layout/spatial/LiveTeacherGuidanceCard';
 import { EXPERIMENT_CATALOG } from '../../registry/experimentRegistry';
 import { calculateStudentRubric } from '../../utils/scienceEngine';
 import { evaluateSubmissionRubric } from '../../shared/grading/rubricEngine';
@@ -215,6 +216,8 @@ test('Teacher Dashboard RubricTab, GradebookSubmissionReview, and ClassAnalytics
       lastActive: '2m lalu',
       status: 'Butuh Bantuan',
       rSquared: 0.72,
+      helpReason: 'Bingung kalibrasi sudut awal bandul',
+      helpRequestedAt: '10:12',
     },
     {
       id: 's3',
@@ -283,9 +286,43 @@ test('Teacher Dashboard RubricTab, GradebookSubmissionReview, and ClassAnalytics
       solverAutoGradeRows: solverRows,
       onExportLmsGradebookCSV: () => {},
       onExportClassGradesCSV: () => {},
+      gradeOverrides: {
+        s1: {
+          adjustment: 4,
+          feedbackNote: 'Pertahankan ketelitian regresi OLS dan variasi panjang tali.',
+          updatedAt: '10:15',
+        },
+      },
     })
   );
 
+  assert.match(rubricTabHtml, /data-testid="teacher-rubric-filter-bar"/);
+  assert.match(rubricTabHtml, /data-testid="teacher-rubric-search-input"/);
+  assert.match(rubricTabHtml, /data-testid="teacher-lms-format-select"/);
+  assert.match(rubricTabHtml, /data-testid="teacher-review-student-btn-s2"/);
+  assert.match(rubricTabHtml, /data-testid="teacher-student-help-reason-s2"/);
+  assert.match(rubricTabHtml, /Bingung kalibrasi sudut awal bandul/);
+  assert.match(rubricTabHtml, /data-testid="teacher-rubric-adjust-btn-s1"/);
+  assert.match(rubricTabHtml, /\(\+4\)/);
+
+  const guidanceCardHtml = renderToStaticMarkup(
+    React.createElement(LiveTeacherGuidanceCard, {
+      guidance: {
+        id: 'guide-1',
+        author: 'Ibu Sari',
+        title: 'Koreksi Rubrik',
+        message: 'Pertahankan ketelitian pengukuran periode bandul.',
+        timestamp: '10:18',
+        adjustment: 5,
+      },
+      onDismiss: () => {},
+      onOpenCollabNotes: () => {},
+    })
+  );
+  assert.match(guidanceCardHtml, /data-testid="live-teacher-guidance-card"/);
+  assert.match(guidanceCardHtml, /data-testid="live-teacher-guidance-adjustment"/);
+  assert.match(guidanceCardHtml, /\+5 poin/);
+  assert.match(guidanceCardHtml, /data-testid="dismiss-teacher-guidance-btn"/);
   assert.match(rubricTabHtml, /data-testid="teacher-activity-accordion"/);
   assert.match(rubricTabHtml, /data-testid="teacher-rubric-matrix-accordion"/);
   assert.match(rubricTabHtml, /data-testid="teacher-solver-diagnostic-accordion"/);

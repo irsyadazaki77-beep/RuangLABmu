@@ -73,6 +73,15 @@ export interface CollabNote {
   timestamp: string;
 }
 
+export interface TeacherGradeOverrideRecord {
+  studentId: string;
+  studentName?: string;
+  adjustment: number;
+  feedbackNote: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
 export interface StudentProgress {
   id: string;
   name: string;
@@ -85,6 +94,9 @@ export interface StudentProgress {
   completionPct: number;
   lastActive: string;
   status: 'Nominal' | 'Butuh Bantuan' | 'Selesai';
+  helpReason?: string;
+  helpRequestedAt?: string;
+  gradeOverride?: TeacherGradeOverrideRecord;
 }
 
 export interface ServerExperimentRecord {
@@ -161,6 +173,7 @@ export interface RoomActivityState {
   collabNotes: CollabNote[];
   studentRoster: StudentProgress[];
   notifications: ServerNotification[];
+  gradeOverrides: Record<string, TeacherGradeOverrideRecord>;
 }
 
 export interface LabServerState {
@@ -327,6 +340,18 @@ export function createLabServerState(options?: {
     studentRoster,
     notifications,
   } = createInitialSeedData();
+  const gradeOverrides: Record<string, TeacherGradeOverrideRecord> = {};
+
+  const syncOverridesFromRoster = (
+    roster: StudentProgress[],
+    targetMap: Record<string, TeacherGradeOverrideRecord>
+  ) => {
+    for (const stu of roster) {
+      if (stu.gradeOverride && typeof stu.gradeOverride.adjustment === 'number') {
+        targetMap[stu.id] = stu.gradeOverride;
+      }
+    }
+  };
 
   const parameterLocks = new SqliteBackedMap<string, ParameterLockPayload>({
     onSet: (key, lock) =>
@@ -713,25 +738,39 @@ export function createLabServerState(options?: {
     }
   };
 
-  const enforceCollectionBounds = () => {
-    pruneExpiredNotifications();
+  let lastPersistPruneAt = 0;
+  const PERSIST_PRUNE_THROTTLE_MS = 2_500;
+
+  const enforceInMemoryCollectionBounds = () => {
     enforceBoundsForCollection({
       experimentRecords,
       groupTasks,
       collabNotes,
       studentRoster,
       notifications,
+      gradeOverrides,
     });
     for (const scoped of roomActivityMap.values()) {
       enforceBoundsForCollection(scoped);
     }
+  };
+
+  const enforceCollectionBounds = () => {
+    pruneExpiredNotifications();
+    enforceInMemoryCollectionBounds();
     pruneExpiredLocks();
     pruneIdleRooms();
     pruneSessionSnapshots();
+    lastPersistPruneAt = Date.now();
   };
 
   const persistServerState = () => {
-    enforceCollectionBounds();
+    const now = Date.now();
+    if (now - lastPersistPruneAt >= PERSIST_PRUNE_THROTTLE_MS) {
+      enforceCollectionBounds();
+    } else {
+      enforceInMemoryCollectionBounds();
+    }
     // Single source of truth: persist strictly to consolidated SQLite tables (no flat JSON dual-writes)
     repository.syncLabCollections({
       schoolId: DEFAULT_SCHOOL_ID,
@@ -743,40 +782,78 @@ export function createLabServerState(options?: {
       notificationTtlMs: limits.NOTIFICATION_TTL_MS,
     });
 
-    // Persist non-default school tenant activity scopes to SQLite
-    const tenantAggregates = new Map<string, RoomActivityState>();
+    if (roomActivityMap.size === 0) {
+      return;
+    }
+
+    // Persist non-default school tenant activity scopes to SQLite using O(1) Set deduplication
+    const tenantAggregates = new Map<
+      string,
+      {
+        state: RoomActivityState;
+        recordIds: Set<string>;
+        taskIds: Set<string>;
+        noteIds: Set<string>;
+        studentIds: Set<string>;
+        notifIds: Set<string>;
+      }
+    >();
     for (const [scopeKey, scopedState] of roomActivityMap.entries()) {
-      const [schoolId] = scopeKey.split('::');
+      const sepIdx = scopeKey.indexOf('::');
+      const schoolId = sepIdx >= 0 ? scopeKey.slice(0, sepIdx) : scopeKey;
       if (!schoolId || schoolId === DEFAULT_SCHOOL_ID) continue;
-      let agg = tenantAggregates.get(schoolId);
-      if (!agg) {
-        agg = {
-          experimentRecords: [],
-          groupTasks: [],
-          collabNotes: [],
-          studentRoster: [],
-          notifications: [],
+      let bucket = tenantAggregates.get(schoolId);
+      if (!bucket) {
+        bucket = {
+          state: {
+            experimentRecords: [],
+            groupTasks: [],
+            collabNotes: [],
+            studentRoster: [],
+            notifications: [],
+            gradeOverrides: {},
+          },
+          recordIds: new Set<string>(),
+          taskIds: new Set<string>(),
+          noteIds: new Set<string>(),
+          studentIds: new Set<string>(),
+          notifIds: new Set<string>(),
         };
-        tenantAggregates.set(schoolId, agg);
+        tenantAggregates.set(schoolId, bucket);
       }
       for (const r of scopedState.experimentRecords) {
-        if (!agg.experimentRecords.some((x) => x.id === r.id)) agg.experimentRecords.push(r);
+        if (!bucket.recordIds.has(r.id)) {
+          bucket.recordIds.add(r.id);
+          bucket.state.experimentRecords.push(r);
+        }
       }
       for (const t of scopedState.groupTasks) {
-        if (!agg.groupTasks.some((x) => x.id === t.id)) agg.groupTasks.push(t);
+        if (!bucket.taskIds.has(t.id)) {
+          bucket.taskIds.add(t.id);
+          bucket.state.groupTasks.push(t);
+        }
       }
       for (const n of scopedState.collabNotes) {
-        if (!agg.collabNotes.some((x) => x.id === n.id)) agg.collabNotes.push(n);
+        if (!bucket.noteIds.has(n.id)) {
+          bucket.noteIds.add(n.id);
+          bucket.state.collabNotes.push(n);
+        }
       }
       for (const s of scopedState.studentRoster) {
-        if (!agg.studentRoster.some((x) => x.id === s.id)) agg.studentRoster.push(s);
+        if (!bucket.studentIds.has(s.id)) {
+          bucket.studentIds.add(s.id);
+          bucket.state.studentRoster.push(s);
+        }
       }
       for (const notif of scopedState.notifications) {
-        if (!agg.notifications.some((x) => x.id === notif.id)) agg.notifications.push(notif);
+        if (!bucket.notifIds.has(notif.id)) {
+          bucket.notifIds.add(notif.id);
+          bucket.state.notifications.push(notif);
+        }
       }
     }
 
-    for (const [schoolId, agg] of tenantAggregates.entries()) {
+    for (const [schoolId, { state: agg }] of tenantAggregates.entries()) {
       repository.syncLabCollections({
         schoolId,
         records: agg.experimentRecords as unknown as Array<Record<string, unknown>>,
@@ -828,6 +905,7 @@ export function createLabServerState(options?: {
           studentRoster.length,
           ...(sqliteCollections.students as unknown as StudentProgress[])
         );
+        syncOverridesFromRoster(studentRoster, gradeOverrides);
       }
       if (sqliteCollections.notifications.length > 0) {
         notifications.splice(
@@ -917,6 +995,7 @@ export function createLabServerState(options?: {
         collabNotes,
         studentRoster,
         notifications,
+        gradeOverrides,
       };
     }
     const scopeKey = `${cleanSchool}::${cleanRoom || '__lobby__'}`;
@@ -924,12 +1003,16 @@ export function createLabServerState(options?: {
     if (!existing) {
       if (!cleanRoom && cleanSchool !== DEFAULT_SCHOOL_ID) {
         const persisted = repository.loadLabCollections(cleanSchool);
+        const roster = persisted.students as unknown as StudentProgress[];
+        const scopedOverrides: Record<string, TeacherGradeOverrideRecord> = {};
+        syncOverridesFromRoster(roster, scopedOverrides);
         existing = {
           experimentRecords: persisted.records as unknown as ServerExperimentRecord[],
           groupTasks: persisted.tasks as unknown as GroupTask[],
           collabNotes: persisted.notes as unknown as CollabNote[],
-          studentRoster: persisted.students as unknown as StudentProgress[],
+          studentRoster: roster,
           notifications: persisted.notifications as unknown as ServerNotification[],
+          gradeOverrides: scopedOverrides,
         };
       } else {
         existing = {
@@ -938,6 +1021,7 @@ export function createLabServerState(options?: {
           collabNotes: [],
           studentRoster: [],
           notifications: [],
+          gradeOverrides: {},
         };
       }
       roomActivityMap.set(scopeKey, existing);

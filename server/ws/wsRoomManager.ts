@@ -21,6 +21,7 @@ import type { ExtWebSocket, WsHandlerServices } from './wsTypes';
 
 export const MAX_JOIN_PIN_ATTEMPTS = 5;
 export const JOIN_PIN_WINDOW_MS = 60_000;
+export const MAX_JOIN_PIN_TRACKED_KEYS = 2_000;
 
 interface JoinPinAttemptState {
   failedCount: number;
@@ -32,6 +33,32 @@ const joinPinAttempts = new Map<string, JoinPinAttemptState>();
 
 export function resetJoinPinAttemptsForTest(): void {
   joinPinAttempts.clear();
+}
+
+export function getJoinPinAttemptsCountForTest(): number {
+  return joinPinAttempts.size;
+}
+
+export function pruneExpiredJoinPinAttempts(
+  now = Date.now(),
+  maxKeys = MAX_JOIN_PIN_TRACKED_KEYS
+): number {
+  let pruned = 0;
+  for (const [key, entry] of joinPinAttempts.entries()) {
+    const windowExpired = now - entry.windowStartMs > JOIN_PIN_WINDOW_MS;
+    const blockExpired = entry.blockedUntilMs <= now;
+    if (windowExpired && blockExpired) {
+      joinPinAttempts.delete(key);
+      pruned += 1;
+    }
+  }
+  while (joinPinAttempts.size > maxKeys) {
+    const oldestKey = joinPinAttempts.keys().next().value;
+    if (!oldestKey) break;
+    joinPinAttempts.delete(oldestKey);
+    pruned += 1;
+  }
+  return pruned;
 }
 
 function getJoinAttemptKey(ws: ExtWebSocket): string {
@@ -53,6 +80,9 @@ function isJoinAttemptRateLimited(key: string, now = Date.now()): boolean {
 }
 
 function recordFailedJoinPinAttempt(key: string, now = Date.now()): boolean {
+  if (joinPinAttempts.size >= MAX_JOIN_PIN_TRACKED_KEYS) {
+    pruneExpiredJoinPinAttempts(now, MAX_JOIN_PIN_TRACKED_KEYS - 1);
+  }
   const existing = joinPinAttempts.get(key);
   if (!existing || now - existing.windowStartMs > JOIN_PIN_WINDOW_MS) {
     joinPinAttempts.set(key, {

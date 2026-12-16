@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { areScene3DPropsEqual } from '../../utils/simulationClockHelper';
 import {
   createBiologicalMembraneTexture,
   createContactShadowPlane,
@@ -71,7 +72,7 @@ export interface AnatomySubScene3DProps {
   onCameraSyncChange?: (pose: Omit<CameraSyncPose, 'seq'>) => void;
 }
 
-export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
+const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
   mode,
   params,
   isPlaying = true,
@@ -1538,5 +1539,10 @@ export const AnatomySubScene3D: React.FC<AnatomySubScene3DProps> = ({
     </div>
   );
 };
+
+export const AnatomySubScene3D = React.memo(AnatomySubScene3DInner, (prev, next) =>
+  areScene3DPropsEqual(prev, next)
+);
+AnatomySubScene3D.displayName = 'AnatomySubScene3D';
 
 export default AnatomySubScene3D;
