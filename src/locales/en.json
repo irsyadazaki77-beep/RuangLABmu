@@ -99,5 +99,40 @@
     "title": "Teacher Gradebook & Lab Evaluation",
     "exportClassroom": "Export Grade Roster (CSV / LMS)",
     "watchReplay": "Watch Lab Session Replay"
+  },
+  "lobby": {
+    "helpGuide": "Guide",
+    "continueLab": "Continue Lab",
+    "featuredLab": "Featured Lab",
+    "startLab": "Start Lab",
+    "freeExperiment": "Free Sandbox",
+    "beginnerGuide": "Beginner Guide",
+    "dailyChallenge": "Daily Challenge",
+    "openChallenge": "Open Challenge",
+    "practicalExam": "Practical Exam",
+    "teacherMission": "Teacher Mission",
+    "achievements": "Achievements",
+    "observations": "trials",
+    "curriculum": "Curriculum",
+    "roadmapTitle": "4-Step Lab Workflow",
+    "roadmapSummary": "01. Pick Topic · 02. Pre-Lab Prep · 03. Run & Record · 04. Chart & Report",
+    "collapse": "Collapse",
+    "viewDetail": "Details",
+    "pickSubjectTitle": "Choose a Subject & Lab Topic",
+    "pickSubjectSubtitle": "Select a science domain below, or search for the topic you want to explore.",
+    "searchPlaceholder": "Search modules or chapters...",
+    "chaptersTab": "Chapters",
+    "allModulesTab": "All Modules",
+    "university": "University",
+    "resetFilter": "Reset Filters"
+  },
+  "settings": {
+    "account": "Account",
+    "portfolio": "Portfolio",
+    "teacherMode": "Teacher Mode",
+    "exitTeacherMode": "Exit Teacher Mode",
+    "language": "Language",
+    "role": "Role",
+    "createAiMission": "Create AI Lab Mission (Teacher)"
   }
 }

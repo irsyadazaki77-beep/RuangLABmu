@@ -43,8 +43,8 @@ export const CollabRoomPopover: React.FC<CollabRoomPopoverProps> = ({
           labSound.playClick();
           onToggle();
         }}
-        aria-expanded={isOpen}
-        className={`h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+        aria-label={activeRoomId ? `Room ${activeRoomId} (${memberCount} peserta)` : 'Meja Bersama'}
+        className={`h-8 min-w-[32px] px-1.5 sm:px-2.5 flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
           activeRoomId
             ? 'bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] font-semibold'
             : isOpen
@@ -57,11 +57,11 @@ export const CollabRoomPopover: React.FC<CollabRoomPopoverProps> = ({
           {activeRoomId ? `Room: ${activeRoomId}` : 'Meja Bersama'}
         </span>
         {activeRoomId && (
-          <span className="font-mono text-2xs font-bold tabular-nums opacity-85">
+          <span className="hidden sm:inline font-mono text-2xs font-bold tabular-nums opacity-85">
             · {memberCount}
           </span>
         )}
-        <ChevronDown className="w-3 h-3 opacity-60" />
+        <ChevronDown className="hidden sm:inline w-3 h-3 opacity-60" />
       </button>
 
       <AnimatePresence>

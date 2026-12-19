@@ -52,9 +52,70 @@ export function useLabSession() {
     setShowConceptLabels(shouldShowConceptLabelsByDefault(academicLevel));
   }, [academicLevel, setShowConceptLabels]);
 
-  const [selectedProfileIdx, setSelectedProfileIdx] = useState<number>(0);
+  const [selectedProfileIdx, setSelectedProfileIdxState] = useState<number>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? window.localStorage.getItem('ruanglab:selected_profile_idx') : null;
+      const idx = saved ? Number(saved) : 0;
+      return Number.isInteger(idx) && idx >= 0 && idx < STUDENT_PROFILES.length ? idx : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const setSelectedProfileIdx = useCallback((idx: number) => {
+    setSelectedProfileIdxState(idx);
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('ruanglab:selected_profile_idx', String(idx));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const currentProfile = STUDENT_PROFILES[selectedProfileIdx] ?? STUDENT_PROFILES[0];
-  const [lksAnswers, setLksAnswers] = useState<Record<string, string>>({});
+
+  const [clientDeviceId] = useState<string>(() => {
+    try {
+      const key = 'ruanglab:client_device_id';
+      const existing = typeof window !== 'undefined' ? window.sessionStorage.getItem(key) : null;
+      if (existing) return existing;
+      const generated = `u-${Math.random().toString(36).slice(2, 10)}`;
+      if (typeof window !== 'undefined') window.sessionStorage.setItem(key, generated);
+      return generated;
+    } catch {
+      return `u-${Math.random().toString(36).slice(2, 10)}`;
+    }
+  });
+
+  const [lksAnswersByModule, setLksAnswersByModule] = useState<
+    Record<string, Record<string, string>>
+  >(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('ruanglab:lks_answers_by_module') : null;
+      return raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const lksAnswers = lksAnswersByModule[activeModuleId] ?? {};
+  const setLksAnswers = useCallback(
+    (next: Record<string, string> | ((prev: Record<string, string>) => Record<string, string>)) => {
+      setLksAnswersByModule((prevMap) => {
+        const prev = prevMap[activeModuleId] ?? {};
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        const updated = { ...prevMap, [activeModuleId]: resolved };
+        try {
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem('ruanglab:lks_answers_by_module', JSON.stringify(updated));
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return updated;
+      });
+    },
+    [activeModuleId]
+  );
 
   const paramsSync = useLabParamsSync({
     activeDomain,
@@ -117,7 +178,7 @@ export function useLabSession() {
 
   const roomSocket = useRoomSocket({
     activeRoom,
-    currentUserId: currentProfile.name,
+    currentUserId: `${currentProfile.name.toLowerCase().replace(/\s+/g, '-')}-${clientDeviceId}`,
     currentUserName: currentProfile.name,
     currentUserRole: userRole,
     activeGroupId: currentProfile.group,
@@ -208,7 +269,7 @@ export function useLabSession() {
         setSelectedProfileIdx(foundIdx);
       }
     },
-    [collabBridge, telemetry]
+    [collabBridge, setSelectedProfileIdx, telemetry]
   );
 
   return {

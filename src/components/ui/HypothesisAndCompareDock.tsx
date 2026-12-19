@@ -394,6 +394,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
           </label>
           <input
             type="text"
+            aria-label="Variabel Bebas (X)"
             value={note.independentVar}
             onChange={(e) => onChangeNote({ ...note, independentVar: e.target.value })}
             placeholder={defaultIndependentVar}
@@ -406,6 +407,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
           </label>
           <input
             type="text"
+            aria-label="Variabel Terikat (Y)"
             value={note.dependentVar}
             onChange={(e) => onChangeNote({ ...note, dependentVar: e.target.value })}
             placeholder={defaultDependentVar}
@@ -442,6 +444,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
           Hipotesis Awal
         </label>
         <textarea
+          aria-label="Hipotesis Awal Praktikum"
           rows={compact ? 2 : 3}
           value={note.hypothesisText}
           onChange={(e) =>
@@ -490,6 +493,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
               Tren Kurva
             </label>
             <select
+              aria-label="Tren Kurva Prediksi POE"
               value={note.predictedTrend || 'naik-linier'}
               onChange={(e) =>
                 onChangeNote({
@@ -515,6 +519,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
             <input
               type="number"
               step="any"
+              aria-label={`Titik Uji X (${note.independentVar || defaultIndependentVar})`}
               value={note.predictedX ?? ''}
               onChange={(e) =>
                 onChangeNote({
@@ -536,6 +541,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
             <input
               type="number"
               step="any"
+              aria-label={`Prediksi Output Y (${note.dependentVar || defaultDependentVar})`}
               value={note.predictedY ?? ''}
               onChange={(e) =>
                 onChangeNote({
@@ -556,6 +562,7 @@ export const HypothesisScratchpadCard: React.FC<HypothesisScratchpadCardProps> =
           Refleksi Hasil Pengamatan vs Hipotesis:
         </label>
         <textarea
+          aria-label="Refleksi Hasil Pengamatan vs Hipotesis"
           rows={2}
           value={note.reflectionText}
           onChange={(e) =>

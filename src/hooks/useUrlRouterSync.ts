@@ -9,6 +9,7 @@ import {
 } from '../stores/useLabStore';
 import { ActiveModal, useUIStore } from '../stores/useUIStore';
 import { useCollabStore } from '../stores/useCollabStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { getExperimentById } from '../registry/experimentRegistry';
 
 export interface ParsedDeepLinkState {
@@ -236,16 +237,34 @@ export function useUrlRouterSync(): void {
       isApplyingFromUrlRef.current = true;
       const parsed = parseLabDeepLink(searchStr);
 
-      if (parsed.domain) {
-        setActiveDomain(parsed.domain);
-      }
       if (parsed.moduleId) {
-        setActiveModule(parsed.moduleId);
+        const resolved = getExperimentById(parsed.moduleId);
+        if (resolved) {
+          if (parsed.domain) {
+            setActiveDomain(parsed.domain);
+          }
+          setActiveModule(resolved.id);
+          if (parsed.workflowStep) {
+            setWorkflowStep(parsed.workflowStep);
+          }
+          setIsLobbyMode(parsed.isLobbyMode);
+        } else {
+          setIsLobbyMode(true);
+          useUIStore
+            .getState()
+            .setSystemNotice(
+              `Modul "${parsed.moduleId}" tidak ditemukan di katalog. Menampilkan beranda RuangLABmu.`
+            );
+        }
+      } else {
+        if (parsed.domain) {
+          setActiveDomain(parsed.domain);
+        }
+        if (parsed.workflowStep) {
+          setWorkflowStep(parsed.workflowStep);
+        }
+        setIsLobbyMode(parsed.isLobbyMode);
       }
-      if (parsed.workflowStep) {
-        setWorkflowStep(parsed.workflowStep);
-      }
-      setIsLobbyMode(parsed.isLobbyMode);
 
       if (parsed.roomCode) {
         setPrefilledRoomCode(parsed.roomCode);
@@ -254,8 +273,15 @@ export function useUrlRouterSync(): void {
       if (parsed.viewModal === 'portfolio') {
         openModal('portfolio');
       } else if (parsed.viewModal === 'gradebook') {
-        setUserRole('pengajar');
-        openModal('gradebook');
+        if (useAuthStore.getState().isTeacherAuthenticated()) {
+          setUserRole('pengajar');
+          openModal('gradebook');
+        } else {
+          openModal('auth');
+          useUIStore
+            .getState()
+            .setSystemNotice('Silakan masuk sebagai Guru untuk membuka Buku Nilai.');
+        }
       } else {
         const curModal = useUIStore.getState().activeModal;
         if (curModal === 'portfolio' || curModal === 'gradebook') {

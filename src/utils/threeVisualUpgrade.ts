@@ -322,18 +322,26 @@ export function createArchitecturalLabWallTexture(): THREE.CanvasTexture | null 
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  // Clean vertical studio wall lighting gradient (slightly brighter upper light wash, grounded lower dado)
+  // Refined photography-studio wall lighting gradient (soft warm overhead wash, grounded architectural dado)
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0.0, '#d8e0ea');
-  bg.addColorStop(0.28, '#eef3f8');
-  bg.addColorStop(0.68, '#e3eaf2');
-  bg.addColorStop(1.0, '#c8d2de');
+  bg.addColorStop(0.0, '#dce2ea');
+  bg.addColorStop(0.24, '#f3f5f8');
+  bg.addColorStop(0.62, '#e8ecf2');
+  bg.addColorStop(1.0, '#c6cedb');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
+  // Soft warm key-light wall bounce pool behind central apparatus
+  const keyPool = ctx.createRadialGradient(w * 0.52, h * 0.44, 18, w * 0.52, h * 0.44, w * 0.42);
+  keyPool.addColorStop(0, 'rgba(255, 251, 245, 0.42)');
+  keyPool.addColorStop(0.65, 'rgba(248, 250, 252, 0.12)');
+  keyPool.addColorStop(1, 'rgba(226, 232, 240, 0)');
+  ctx.fillStyle = keyPool;
+  ctx.fillRect(0, 0, w, h);
+
   // Subtle architectural acoustic wall panel vertical seams
-  ctx.strokeStyle = 'rgba(100, 116, 139, 0.14)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(100, 116, 139, 0.08)';
+  ctx.lineWidth = 1.5;
   for (let x = 64; x < w; x += 128) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -341,57 +349,54 @@ export function createArchitecturalLabWallTexture(): THREE.CanvasTexture | null 
     ctx.stroke();
   }
 
-  // Three recessed frosted laboratory observation glass bays in the upper-middle wall (subtle depth, zero clutter)
+  // Three recessed frosted laboratory observation glass bays in the upper-middle wall (softened for low visual distraction)
   const bayWidths = 204;
   const bayTop = 62;
   const bayHeight = 224;
   const bayXs = [132, 410, 688];
   bayXs.forEach((bx) => {
     const bayGrad = ctx.createLinearGradient(bx, bayTop, bx, bayTop + bayHeight);
-    bayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.56)');
-    bayGrad.addColorStop(0.55, 'rgba(241, 247, 255, 0.34)');
-    bayGrad.addColorStop(1, 'rgba(215, 227, 240, 0.18)');
+    bayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+    bayGrad.addColorStop(0.55, 'rgba(248, 250, 252, 0.22)');
+    bayGrad.addColorStop(1, 'rgba(215, 224, 236, 0.1)');
     ctx.fillStyle = bayGrad;
     ctx.fillRect(bx, bayTop, bayWidths, bayHeight);
 
-    // Subtle diagonal glass specular reflection streak
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx, bayTop, bayWidths, bayHeight);
     ctx.clip();
     const sheen = ctx.createLinearGradient(bx, bayTop, bx + bayWidths, bayTop + bayHeight);
     sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.22)');
-    sheen.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(0.46, 'rgba(255, 255, 255, 0.16)');
+    sheen.addColorStop(0.54, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = sheen;
     ctx.fillRect(bx, bayTop, bayWidths, bayHeight);
     ctx.restore();
 
-    // Brushed satin aluminum window bay frame
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    ctx.lineWidth = 2.5;
     ctx.strokeRect(bx, bayTop, bayWidths, bayHeight);
 
-    // Subtle horizontal transom bar
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.26)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(bx, bayTop + bayHeight * 0.66);
     ctx.lineTo(bx + bayWidths, bayTop + bayHeight * 0.66);
     ctx.stroke();
   });
 
-  // Subtle architectural horizontal dado reveal line separating upper acoustic panels from lower lab wainscot
-  ctx.fillStyle = 'rgba(100, 116, 139, 0.16)';
-  ctx.fillRect(0, 326, w, 4);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-  ctx.fillRect(0, 330, w, 2);
+  // Architectural horizontal dado reveal line
+  ctx.fillStyle = 'rgba(100, 116, 139, 0.14)';
+  ctx.fillRect(0, 326, w, 3);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.fillRect(0, 329, w, 1.5);
 
-  // Gentle studio edge vignette so the eye stays anchored on the hero apparatus at center bench
-  const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.18, w * 0.5, h * 0.5, w * 0.62);
-  vig.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-  vig.addColorStop(0.7, 'rgba(15, 23, 42, 0)');
-  vig.addColorStop(1, 'rgba(15, 23, 42, 0.18)');
+  // Balanced studio vignette anchoring focus on central apparatus
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.46, w * 0.16, w * 0.5, h * 0.5, w * 0.6);
+  vig.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+  vig.addColorStop(0.62, 'rgba(15, 23, 42, 0)');
+  vig.addColorStop(1, 'rgba(15, 23, 42, 0.24)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
 

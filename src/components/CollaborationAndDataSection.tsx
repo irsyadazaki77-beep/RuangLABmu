@@ -663,6 +663,7 @@ export const CollaborationAndDataSection: React.FC<
           <textarea
             id="stage4-conclusion-textarea"
             data-testid="stage4-conclusion-textarea"
+            aria-label="Kesimpulan Praktikum"
             rows={3}
             value={studentConclusion}
             onChange={(e) => handleConclusionChange(e.target.value)}
@@ -773,6 +774,7 @@ export const CollaborationAndDataSection: React.FC<
                 </select>
                 <input
                   type="text"
+                  aria-label="Tambah tugas eksperimen baru"
                   value={newTaskTitle}
                   onChange={(e) => {
                     setNewTaskTitle(e.target.value);
@@ -825,6 +827,7 @@ export const CollaborationAndDataSection: React.FC<
             <form onSubmit={handleAddNote} className="flex gap-1.5 pt-1">
               <input
                 type="text"
+                aria-label="Tulis kesimpulan atau catatan diskusi"
                 value={newNoteText}
                 onChange={(e) => setNewNoteText(e.target.value)}
                 placeholder="Tulis kesimpulan atau diskusi..."

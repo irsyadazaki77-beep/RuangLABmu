@@ -62,7 +62,9 @@ describe('Next-Level Features: Gamification, Telemetry Replay, & Google Classroo
       'Precision Analyst',
       'Master Titrator',
       'Kepler Navigator',
+      'Newton Master',
       'Bio Explorer',
+      'Earth Explorer',
     ];
     const catalogIds = SCIENTIFIC_BADGES_CATALOG.map((b) => b.id);
     assert.deepStrictEqual(catalogIds, expectedBadges);

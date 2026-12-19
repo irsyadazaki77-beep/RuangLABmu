@@ -683,6 +683,7 @@ export const AstronomyLabView: React.FC<AstronomyLabViewProps> = ({
               Mode Modul Astronomi:
             </label>
             <select
+              aria-label="Mode Modul Astronomi"
               value={params.mode}
               onChange={(e) => {
                 const nextMode = e.target.value as AstronomyParams['mode'];

@@ -289,7 +289,7 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
   const baseFov = options.camera.fov ?? 45;
   const computePortraitSafeFov = (aspect: number) => {
     if (!Number.isFinite(aspect) || aspect >= 0.85) return baseFov;
-    return Math.min(72, baseFov / Math.pow(Math.max(0.45, aspect), 0.55));
+    return Math.min(80, baseFov / Math.pow(Math.max(0.45, aspect), 0.62));
   };
 
   const initialAspect = width / Math.max(1, height);
@@ -302,6 +302,10 @@ export function initThreeStudioHost(options: ThreeStudioHostOptions): ThreeStudi
   camera.position.set(...options.camera.position);
   if (options.camera.lookAt) {
     camera.lookAt(...options.camera.lookAt);
+    camera.updateMatrixWorld(true);
+  } else if (options.controls?.target) {
+    camera.lookAt(...options.controls.target);
+    camera.updateMatrixWorld(true);
   }
 
   const initialPostProcessing = useUIStore.getState().postProcessing;

@@ -105,6 +105,7 @@ const PhysicsScene3DInner: React.FC<PhysicsScene3DProps> = ({
     isFullscreen,
     handleToggleFullscreen,
     activePreset,
+    setActivePreset,
     handleSelectCameraPreset,
     dragToast,
     setDragToast,
@@ -190,9 +191,10 @@ const PhysicsScene3DInner: React.FC<PhysicsScene3DProps> = ({
     if (prevPhysicsModeRef.current !== params.mode) {
       prevPhysicsModeRef.current = params.mode;
       setInspectedPart(null);
+      setActivePreset('isometric');
       cameraCtrlRef.current?.setPreset('isometric');
     }
-  }, [params.mode, cameraCtrlRef]);
+  }, [params.mode, cameraCtrlRef, setActivePreset]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -583,10 +585,10 @@ const PhysicsScene3DInner: React.FC<PhysicsScene3DProps> = ({
 
       {showMeasureTools && (
         <div
-          className={`pointer-events-none absolute flex flex-wrap items-center gap-3 rounded-xl studio-hud-surface border px-3 py-1.5 shadow-xl z-20 text-xs font-mono ${
+          className={`pointer-events-none absolute flex flex-wrap items-center gap-2.5 rounded-xl studio-hud-surface border px-2.5 py-1 shadow-lg z-20 text-2xs sm:text-xs font-mono ${
             isFullscreen
               ? 'bottom-16 left-4'
-              : `bottom-[96px] lg:bottom-[100px] ${!zenMode && leftDrawerOpen ? 'left-3 lg:left-[320px] xl:left-[340px]' : 'left-3'}`
+              : `top-[154px] left-3 lg:top-auto lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] ${!zenMode && leftDrawerOpen ? 'lg:left-[264px] xl:left-[316px] 2xl:left-[332px]' : 'lg:left-3'}`
           }`}
         >
           <span className="flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
@@ -602,7 +604,7 @@ const PhysicsScene3DInner: React.FC<PhysicsScene3DProps> = ({
       )}
 
       {dragToast && (
-        <div className="pointer-events-none absolute bottom-[96px] lg:bottom-[100px] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-sky-500/45 px-4 py-1.5 shadow-2xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
+        <div className="pointer-events-none absolute bottom-[calc(var(--lab-dock-clearance,118px)+44px)] lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-sky-500/45 px-4 py-1.5 shadow-2xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
           <span>
             Menyetel 3D: {dragToast.label} ={' '}
             <b className="text-sky-700 dark:text-sky-300">{dragToast.value}</b>

@@ -243,6 +243,10 @@ export default function App() {
       Parameter: r.parametersSummary,
     }));
 
+    const savedQuizAnswers = Object.entries(session.lksAnswers || {})
+      .filter(([, value]) => String(value || '').trim().length > 0)
+      .map(([questionId, answer]) => ({ questionId, answer }));
+
     const examPayload: Record<string, unknown> = {
       studentName: currentProfile.name,
       studentId: currentProfile.group,
@@ -259,9 +263,11 @@ export default function App() {
         slope: recordsRegression.slope,
         equation: recordsRegression.equation,
       },
-      quizAnswers: [],
+      quizAnswers: savedQuizAnswers,
       quizScore: latestLksScore,
-      conclusionText: 'Dikumpulkan otomatis oleh ExamSessionController.',
+      conclusionText:
+        currentModuleHypothesis.reflectionText?.trim() ||
+        'Dikumpulkan otomatis oleh sistem saat batas waktu ujian berakhir.',
       telemetryLog: buildSubmissionTelemetryTimeline(activeScienceDomain, obsPayload),
     };
 
@@ -310,6 +316,7 @@ export default function App() {
     recordsRegression.equation,
     recordsRegression.rSquared,
     recordsRegression.slope,
+    session.lksAnswers,
     setLksGraded,
     setSubmissionLocked,
   ]);

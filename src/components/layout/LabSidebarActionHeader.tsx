@@ -88,7 +88,7 @@ export const LabSidebarActionHeader: React.FC<LabSidebarActionHeaderProps> = ({
               ? 'Data sudah cukup — lanjutkan ke Grafik Regresi & LKS'
               : `Disarankan kumpulkan ${minRequired} variasi data dulu sebelum ke Grafik & LKS`
           }
-          className={`px-2.5 py-1 rounded-md text-2xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+          className={`min-h-[32px] px-2.5 py-1.5 inline-flex items-center rounded-md text-2xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
             isReady
               ? 'bg-[var(--comfort-success)] text-white'
               : 'text-[var(--comfort-accent)] hover:bg-[var(--comfort-accent-soft)]'

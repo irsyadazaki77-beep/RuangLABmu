@@ -82,7 +82,7 @@ export const ConnectivityPopover: React.FC<ConnectivityPopoverProps> = ({
         aria-expanded={isOpen}
         aria-label={`Status Konektivitas: ${statusLabel}`}
         title={`${statusLabel} · ${outboxStatus.label}`}
-        className={`h-8 px-2 flex items-center gap-1.5 rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${statusToneClass}`}
+        className={`h-8 min-w-[32px] px-1.5 sm:px-2 flex items-center justify-center gap-1.5 rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${statusToneClass}`}
       >
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
         <span className="hidden sm:inline font-medium text-[var(--comfort-text-muted)]">{statusLabel}</span>

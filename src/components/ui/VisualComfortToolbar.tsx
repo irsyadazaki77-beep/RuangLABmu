@@ -150,17 +150,17 @@ export function getSceneThemeColors(
   if (comfortTheme === 'light') {
     return {
       theme: 'light',
-      backgroundHex: 0xe6edf6,
-      fogHex: 0xe6edf6,
-      floorHex: 0xd2dce8,
-      tableHex: 0x45566c,
+      backgroundHex: 0xebeff5,
+      fogHex: 0xebeff5,
+      floorHex: 0xd6dde7,
+      tableHex: 0x3b4a5e,
       trimHex: 0xcbd5e1,
       gridPrimaryHex: 0x94a3b8,
       gridSecondaryHex: 0xc4d0de,
-      ambientSkyHex: 0xf8fafc,
+      ambientSkyHex: 0xfffcf5,
       ambientGroundHex: 0x475569,
-      ambientIntensity: 0.52,
-      containerBgClass: 'bg-[#E6EDF6]',
+      ambientIntensity: 0.56,
+      containerBgClass: 'bg-[#EBEFF5]',
     };
   }
 

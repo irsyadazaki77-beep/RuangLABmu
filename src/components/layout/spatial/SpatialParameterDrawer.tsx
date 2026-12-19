@@ -53,7 +53,7 @@ export const SpatialParameterDrawer: React.FC<SpatialParameterDrawerProps> = ({
           animate="open"
           exit="closed"
           aria-label="Panel Parameter & Kontrol Eksperimen"
-          className="hidden lg:flex flex-col absolute top-[64px] bottom-[58px] left-3 w-[296px] xl:w-[312px] z-20 rounded-xl studio-hud-surface text-[var(--comfort-text)] overflow-hidden"
+          className="hidden lg:flex flex-col absolute top-[64px] bottom-[var(--lab-dock-clearance,92px)] left-3 w-[248px] xl:w-[296px] 2xl:w-[312px] z-20 rounded-xl studio-hud-surface text-[var(--comfort-text)] overflow-hidden transition-[bottom] duration-200"
         >
           <div className="px-3.5 py-2.5 border-b border-[var(--comfort-border)]/80 space-y-1 shrink-0">
             <div className="flex items-center justify-between gap-2">
@@ -86,7 +86,7 @@ export const SpatialParameterDrawer: React.FC<SpatialParameterDrawerProps> = ({
                   ) : (
                     <Minimize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                   )}
-                  <span>Ringkas</span>
+                  <span className="hidden xl:inline">Ringkas</span>
                 </button>
                 <button
                   type="button"

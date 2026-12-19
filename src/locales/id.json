@@ -99,5 +99,40 @@
     "title": "Buku Nilai & Evaluasi Praktikum",
     "exportClassroom": "Ekspor Rekap Nilai (CSV / LMS)",
     "watchReplay": "Lihat Replay Praktikum"
+  },
+  "lobby": {
+    "helpGuide": "Cara Pakai",
+    "continueLab": "Lanjutkan Praktikum",
+    "featuredLab": "Praktikum Unggulan",
+    "startLab": "Mulai Praktikum",
+    "freeExperiment": "Eksperimen Bebas",
+    "beginnerGuide": "Panduan Pemula",
+    "dailyChallenge": "Tantangan Harian",
+    "openChallenge": "Buka Tantangan",
+    "practicalExam": "Ujian Praktikum",
+    "teacherMission": "Misi Guru",
+    "achievements": "Catatan Prestasi",
+    "observations": "observasi",
+    "curriculum": "Kurikulum",
+    "roadmapTitle": "Alur Praktikum 4 Langkah",
+    "roadmapSummary": "01. Pilih Topik · 02. Baca Persiapan · 03. Coba & Catat Data · 04. Grafik & Laporan",
+    "collapse": "Ringkas",
+    "viewDetail": "Lihat Detail",
+    "pickSubjectTitle": "Pilih Mata Pelajaran & Topik Praktikum",
+    "pickSubjectSubtitle": "Klik salah satu bidang ilmu di bawah, atau ketik nama topik yang ingin dipelajari.",
+    "searchPlaceholder": "Cari modul atau bab...",
+    "chaptersTab": "Bab",
+    "allModulesTab": "Semua Modul",
+    "university": "Mahasiswa",
+    "resetFilter": "Reset Filter"
+  },
+  "settings": {
+    "account": "Akun",
+    "portfolio": "Portofolio",
+    "teacherMode": "Mode Guru",
+    "exitTeacherMode": "Keluar Mode Guru",
+    "language": "Bahasa",
+    "role": "Peran",
+    "createAiMission": "Buat Misi Praktikum AI (Guru)"
   }
 }

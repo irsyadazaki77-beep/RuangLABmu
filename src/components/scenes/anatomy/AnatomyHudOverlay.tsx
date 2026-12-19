@@ -37,7 +37,7 @@ export const AnatomyHudOverlay: React.FC<AnatomyHudOverlayProps> = ({
   return (
     <>
       {dragToast && (
-        <div className="pointer-events-none absolute bottom-[96px] lg:bottom-[100px] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-cyan-500/45 px-3.5 py-1.5 shadow-xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
+        <div className="pointer-events-none absolute bottom-[calc(var(--lab-dock-clearance,118px)+44px)] lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-cyan-500/45 px-3.5 py-1.5 shadow-xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
           <span className="text-[var(--comfort-hud-muted)]">{dragToast.label}:</span>
           <span className="font-bold text-cyan-700 dark:text-cyan-300">{dragToast.value}</span>
         </div>
@@ -45,9 +45,9 @@ export const AnatomyHudOverlay: React.FC<AnatomyHudOverlayProps> = ({
 
       {/* Unified Bottom Control Dock: X-Ray / Cross-Section + Anatomical Pins + Reset */}
       <div
-        className={`pointer-events-none absolute bottom-[54px] lg:bottom-[58px] z-20 flex items-center justify-center left-2.5 right-2.5 sm:left-3 sm:right-3 ${
-          !zenMode && leftDrawerOpen ? 'lg:left-[320px] xl:left-[340px]' : 'lg:left-3'
-        } ${!zenMode && rightTelemetryOpen ? 'lg:right-[328px] xl:right-[348px]' : 'lg:right-3'}`}
+        className={`pointer-events-none absolute bottom-[var(--lab-dock-clearance,118px)] lg:bottom-[var(--lab-dock-clearance,92px)] z-20 flex items-center justify-center left-2.5 right-2.5 sm:left-3 sm:right-3 transition-[left,right,bottom] duration-200 ${
+          !zenMode && leftDrawerOpen ? 'lg:left-[264px] xl:left-[316px] 2xl:left-[332px]' : 'lg:left-3'
+        } ${!zenMode && rightTelemetryOpen ? 'lg:right-[264px] xl:right-[320px] 2xl:right-[336px]' : 'lg:right-3'}`}
       >
         <div className="pointer-events-auto flex flex-nowrap items-center gap-1 studio-hud-surface border border-[var(--comfort-border)] rounded-xl px-1.5 py-1 shadow-md max-w-full overflow-x-auto no-scrollbar">
           {(
@@ -110,8 +110,8 @@ export const AnatomyHudOverlay: React.FC<AnatomyHudOverlayProps> = ({
       {/* Floating Anatomical Pin Info Card */}
       {selectedPin && (
         <div
-          className={`absolute bottom-[96px] lg:bottom-[100px] z-20 w-80 max-w-[calc(100%-1.5rem)] studio-hud-surface border border-cyan-500/45 rounded-xl p-3.5 shadow-2xl ${
-            !zenMode && rightTelemetryOpen ? 'right-3 lg:right-[328px] xl:right-[348px]' : 'right-3'
+          className={`absolute bottom-[calc(var(--lab-dock-clearance,118px)+44px)] lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] z-20 w-80 max-w-[calc(100%-1.5rem)] studio-hud-surface border border-cyan-500/45 rounded-xl p-3.5 shadow-2xl ${
+            !zenMode && rightTelemetryOpen ? 'right-3 lg:right-[264px] xl:right-[320px] 2xl:right-[336px]' : 'right-3'
           }`}
         >
           <div className="flex items-start justify-between gap-2 mb-1.5">

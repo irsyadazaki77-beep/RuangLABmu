@@ -403,25 +403,25 @@ async function startServer() {
   // Global /api/* rate limit + stricter /api/ai/* rate limit
   const globalApiLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 120,
+    max: 600,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: rateLimitKeyGenerator,
     message: {
       error:
-        'Terlalu banyak permintaan API dari perangkat Anda. Silakan tunggu sebentar sebelum mencoba lagi.',
+        'Terlalu banyak permintaan API dari jaringan sekolah Anda. Silakan tunggu sebentar sebelum mencoba lagi.',
     },
   });
 
   const aiRoutesLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 20,
+    max: 30,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: rateLimitKeyGenerator,
     message: {
       error:
-        'Batas kuota permintaan AI Dr. LabMu tercapai (maksimal 20 permintaan/menit). Silakan tunggu sebentar.',
+        'Batas kuota permintaan AI Dr. LabMu tercapai (maksimal 30 permintaan/menit). Silakan tunggu sebentar.',
     },
   });
 

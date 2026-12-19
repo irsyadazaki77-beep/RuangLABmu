@@ -1732,42 +1732,87 @@ export function buildWienSpectrumRig(initialLite: boolean): AstronomyRigHandle {
   prismMesh.name = 'Prisma Dispersi Borosilikat';
   wienGroup.add(prismMesh);
 
-  // Grounded Anodized Pedestal under Optical Prism
+  // Grounded Anodized Optical-Bench Pedestal under Prism with Micrometer Vernier Collar
   const prismPedestalGroup = new THREE.Group();
   prismPedestalGroup.position.set(-0.5, -1.35, 0);
-  const prismTable = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.94, 0.14, 24), opticalBenchMat);
+  const prismTable = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, 0.14, 32), opticalBenchMat);
   prismTable.position.y = 0.82;
-  const prismCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.16, 18), brassCollarMat);
-  prismCollar.position.y = 0.66;
-  const prismStem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.35, 16), opticalBenchMat);
+  const prismTrimRing = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.025, 10, 32), brassCollarMat);
+  prismTrimRing.rotation.x = Math.PI / 2;
+  prismTrimRing.position.y = 0.88;
+  const prismCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.18, 24), brassCollarMat);
+  prismCollar.position.y = 0.65;
+  const prismStem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 1.32, 20), opticalBenchMat);
   prismStem.position.y = -0.04;
-  const prismFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.16, 24), opticalBenchMat);
+  const prismFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 0.18, 28), opticalBenchMat);
   prismFoot.position.y = -0.74;
-  prismPedestalGroup.add(prismTable, prismCollar, prismStem, prismFoot);
+  const prismFootRing = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.02, 8, 28), brassCollarMat);
+  prismFootRing.rotation.x = Math.PI / 2;
+  prismFootRing.position.y = -0.66;
+  prismPedestalGroup.add(prismTable, prismTrimRing, prismCollar, prismStem, prismFoot, prismFootRing);
   wienGroup.add(prismPedestalGroup);
 
-  // Incoming starlight beam + dispersed fan rays
+  // Incoming collimated starlight beam (bright core + soft additive halo)
   const starlightBeamMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
   });
-  const starlightBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.8, 12), starlightBeamMat);
+  const starlightBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 3.85, 14), starlightBeamMat);
   starlightBeam.rotation.z = Math.PI / 2;
   starlightBeam.position.set(-2.5, 0, 0);
-  wienGroup.add(starlightBeam);
+  const starlightHalo = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.17, 0.17, 3.85, 14),
+    new THREE.MeshBasicMaterial({
+      color: 0xfef3c7,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  starlightHalo.rotation.z = Math.PI / 2;
+  starlightHalo.position.set(-2.5, 0, 0);
+  wienGroup.add(starlightBeam, starlightHalo);
 
-  // Dispersed fan beam bands (Violet, Cyan, Yellow, Red) from prism to screen
-  const fanColors = [0x8b5cf6, 0x06b6d4, 0xfacc15, 0xef4444];
+  // 7-band luminous additive rainbow dispersion fan (Violet -> Red) from prism exit face to spectrum OLED
+  const fanColors = [0x8b5cf6, 0x3b82f6, 0x06b6d4, 0x10b981, 0xfacc15, 0xf97316, 0xef4444];
   fanColors.forEach((hex, idx) => {
-    const offset = (idx - 1.5) * 0.26;
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.03, 0.04, 4.1, 8),
-      new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.42 })
+    const frac = idx / (fanColors.length - 1) - 0.5; // -0.5 .. +0.5
+    const endY = frac * 1.12;
+    const dx = 4.25;
+    const dy = endY;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+
+    const coreRay = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.048, len, 10),
+      new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
     );
-    beam.rotation.z = Math.PI / 2 - offset * 0.22;
-    beam.position.set(1.65, offset * 0.45, 0);
-    wienGroup.add(beam);
+    coreRay.rotation.z = angle - Math.PI / 2;
+    coreRay.position.set(-0.35 + dx * 0.5, dy * 0.5, 0);
+
+    const glowRay = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.135, len, 10),
+      new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    glowRay.rotation.z = angle - Math.PI / 2;
+    glowRay.position.set(-0.35 + dx * 0.5, dy * 0.5, 0);
+    wienGroup.add(coreRay, glowRay);
   });
 
   // Combined Planck Curve + Rainbow Absorption Spectrum Screen inside Grounded Metallic Frame

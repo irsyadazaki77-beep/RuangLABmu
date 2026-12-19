@@ -7,15 +7,17 @@
 export type BadgeName =
   | 'K3 Guardian'
   | 'Precision Analyst'
+  | 'Newton Master'
   | 'Master Titrator'
   | 'Kepler Navigator'
-  | 'Bio Explorer';
+  | 'Bio Explorer'
+  | 'Earth Explorer';
 
 export interface ScientificBadge {
   id: BadgeName;
   title: BadgeName;
   description: string;
-  category: 'K3' | 'Analitik' | 'Kimia' | 'Astronomi' | 'Biologi';
+  category: 'K3' | 'Analitik' | 'Fisika' | 'Kimia' | 'Astronomi' | 'Biologi' | 'Kebumian';
   xpBonus: number;
   unlockedAt?: string;
 }
@@ -86,13 +88,33 @@ export const SCIENTIFIC_BADGES_CATALOG: ScientificBadge[] = [
     xpBonus: 150,
   },
   {
+    id: 'Newton Master',
+    title: 'Newton Master',
+    description: 'Menuntaskan eksperimen Fisika dengan ketelitian analisis hukum gerak, energi, atau listrik.',
+    category: 'Fisika',
+    xpBonus: 150,
+  },
+  {
     id: 'Bio Explorer',
     title: 'Bio Explorer',
     description: 'Menuntaskan observasi proses fisiologi & sistem biologis secara sistematis.',
     category: 'Biologi',
     xpBonus: 150,
   },
+  {
+    id: 'Earth Explorer',
+    title: 'Earth Explorer',
+    description: 'Menuntaskan penyelidikan geosains, gelombang seismik, hidrologi, atau iklim Bumi.',
+    category: 'Kebumian',
+    xpBonus: 150,
+  },
 ];
+
+export function getIndonesiaDateKey(date: Date = new Date()): string {
+  // WIB (UTC+7) so daily challenge resets at local Indonesian midnight instead of 07:00 WIB
+  const wibTime = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  return wibTime.toISOString().slice(0, 10);
+}
 
 export function calculateLevelFromXP(xp: number): number {
   const safeXp = Math.max(0, Math.floor(xp));
@@ -118,8 +140,13 @@ export function getLevelProgress(xp: number): {
     'Peneliti Sains',
     'Ilmuwan Eksperimental',
     'Master Laboratorium',
+    'Fellow Riset',
+    'Profesor Sains',
   ];
-  const rankTitle = rankTitles[Math.min(rankTitles.length - 1, level - 1)];
+  const rankTitle =
+    level <= rankTitles.length
+      ? rankTitles[level - 1]
+      : `Grandmaster Sains · Tingkat ${level - rankTitles.length + 1}`;
 
   return {
     level,
@@ -327,23 +354,42 @@ export function evaluateDataPrecisionXP(
     };
   }
 
+  const current = loadGamificationProfile();
+  const key95 = `r2_95:${moduleId}`;
+  const key99 = `r2_99:${moduleId}`;
+  const has95 = current.completedActionKeys.includes(key95);
+  const has99 = current.completedActionKeys.includes(key99);
+
   const isUltraPrecision = rSquared >= 0.99;
-  const xpAmount = isUltraPrecision ? XP_REWARDS.PRECISION_R2_99 : XP_REWARDS.PRECISION_R2_95;
-  const tierKey = isUltraPrecision ? `r2_99:${moduleId}` : `r2_95:${moduleId}`;
+  const tierKey = isUltraPrecision ? key99 : key95;
+
+  // Prevent double-dipping both R²>=0.95 and R²>=0.99 full rewards on the same module
+  let xpAmount: number = isUltraPrecision ? XP_REWARDS.PRECISION_R2_99 : XP_REWARDS.PRECISION_R2_95;
+  if (has99) {
+    xpAmount = 0;
+  } else if (isUltraPrecision && has95) {
+    xpAmount = XP_REWARDS.PRECISION_R2_99 - XP_REWARDS.PRECISION_R2_95;
+  } else if (!isUltraPrecision && has95) {
+    xpAmount = 0;
+  }
 
   const badges: BadgeName[] = ['Precision Analyst'];
   const normDomain = (domain || '').toLowerCase();
-  if (normDomain.includes('kimia') || normDomain.includes('chem') || moduleId.includes('titration')) {
+  if (normDomain.includes('fis') || normDomain.includes('phys')) {
+    badges.push('Newton Master');
+  } else if (normDomain.includes('kimia') || normDomain.includes('chem') || moduleId.includes('titration')) {
     badges.push('Master Titrator');
   } else if (normDomain.includes('astro') || moduleId.includes('kepler')) {
     badges.push('Kepler Navigator');
   } else if (normDomain.includes('bio')) {
     badges.push('Bio Explorer');
+  } else if (normDomain.includes('bumi') || normDomain.includes('earth')) {
+    badges.push('Earth Explorer');
   }
 
   return awardStudentXP(
     xpAmount,
-    `Presisi Regresi Data R² = ${rSquared.toFixed(3)} (${isUltraPrecision ? '+300 XP' : '+150 XP'})`,
+    `Presisi Regresi Data R² = ${rSquared.toFixed(3)} (${xpAmount > 0 ? `+${xpAmount} XP` : 'lencana/tier sudah diraih'})`,
     tierKey,
     badges
   );
@@ -359,12 +405,16 @@ export function recordPerfectLksQuiz(
 ): GamificationUpdateResult {
   const badges: BadgeName[] = [];
   const normDomain = (domain || '').toLowerCase();
-  if (normDomain.includes('kimia') || normDomain.includes('chem')) {
+  if (normDomain.includes('fis') || normDomain.includes('phys')) {
+    badges.push('Newton Master');
+  } else if (normDomain.includes('kimia') || normDomain.includes('chem')) {
     badges.push('Master Titrator');
   } else if (normDomain.includes('astro')) {
     badges.push('Kepler Navigator');
   } else if (normDomain.includes('bio')) {
     badges.push('Bio Explorer');
+  } else if (normDomain.includes('bumi') || normDomain.includes('earth')) {
+    badges.push('Earth Explorer');
   }
 
   if (score >= 100) {
@@ -429,13 +479,11 @@ export function loadLastOpenedModuleId(): string | null {
  * 4. Tantangan Sains Hari Ini (Daily Lab Challenge): Bonus +250 XP
  */
 export function claimDailyLabChallengeXP(
-  moduleId: string,
+  _moduleId: string,
   moduleTitle: string,
   customActionSeed?: string
 ): GamificationUpdateResult {
-  const dayKey =
-    customActionSeed ||
-    new Date().toISOString().slice(0, 10) + ':' + (moduleId || 'daily');
+  const dayKey = customActionSeed || getIndonesiaDateKey();
   return awardStudentXP(
     XP_REWARDS.DAILY_CHALLENGE_BONUS,
     `Tantangan Sains Hari Ini: ${moduleTitle} (+250 XP)`,

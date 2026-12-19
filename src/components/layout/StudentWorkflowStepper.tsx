@@ -43,7 +43,7 @@ export const StudentWorkflowStepper: React.FC<StudentWorkflowStepperProps> = ({
       step: 3 as WorkflowStep,
       label: t('nav.step3'),
       done: lksGraded || workflowStep > 3,
-      needsDataHint: !isAnalysisReady && workflowStep < 3,
+      needsDataHint: recordsCount > 0 && !isAnalysisReady && workflowStep < 3,
     },
     {
       step: 4 as WorkflowStep,
@@ -78,7 +78,7 @@ export const StudentWorkflowStepper: React.FC<StudentWorkflowStepperProps> = ({
                   ? `Disarankan catat minimal 3 titik data pengamatan terlebih dahulu (${recordsCount}/3 tercatat) · Pintasan: Alt+${item.step}`
                   : `Pindah ke Tahap ${item.label} (Pintasan: Alt+${item.step})`
               }
-              className={`relative px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+              className={`relative min-h-[32px] px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
                 isActive
                   ? 'text-[var(--comfort-accent)] font-semibold'
                   : item.done

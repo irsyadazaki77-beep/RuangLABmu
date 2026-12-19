@@ -277,6 +277,17 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
       anatomyHemiLight.color.setHex(colors.ambientSkyHex);
       anatomyHemiLight.groundColor.setHex(colors.ambientGroundHex);
       anatomyHemiLight.intensity = Math.min(0.48, colors.ambientIntensity * 0.88);
+      const isDark = colors.theme === 'dark';
+      const isSepia = colors.theme === 'sepia';
+      keyLight.color.setHex(isSepia ? 0xffe8c2 : isDark ? 0xf1f5f9 : 0xfff7ed);
+      keyLight.intensity = isDark ? 1.25 : isSepia ? 1.05 : 1.1;
+      rimLight.color.setHex(isSepia ? 0xf59e0b : isDark ? 0x60a5fa : 0x38bdf8);
+      rimLight.intensity = isDark ? 0.52 : isSepia ? 0.34 : 0.4;
+      scene.environmentIntensity = isDark
+        ? isSoftwareGl ? 0.72 : 0.48
+        : isSepia
+        ? isSoftwareGl ? 0.85 : 0.56
+        : isSoftwareGl ? 0.94 : 0.62;
     };
     const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
     pedestal.position.y = -2.28;
@@ -425,11 +436,11 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
       );
       lungDiaphArrow = new THREE.ArrowHelper(
         new THREE.Vector3(0, -1, 0),
-        new THREE.Vector3(0, -1.15, 0.42),
-        0.55,
+        new THREE.Vector3(-0.55, -0.58, 0.94),
+        0.34,
         0xfb7185,
-        0.18,
-        0.1
+        0.12,
+        0.08
       );
       rootGroup.add(lungAirArrow, lungDiaphArrow);
     } else {
@@ -818,46 +829,59 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
       leftLung.castShadow = true;
       rootGroup.add(rightLung, leftLung);
 
-      // Translucent Anatomical Thoracic Ribcage & Sternum Frame around Lungs
+      // Sleek Translucent Anatomical Thoracic Ribcage & Tapered Sternum
       const ribBoneMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf1f5f9,
-        roughness: 0.42,
+        color: 0xf8fafc,
+        roughness: 0.38,
         transparent: true,
-        opacity: 0.34,
-        clearcoat: 0.3,
+        opacity: 0.24,
+        clearcoat: 0.35,
+        depthWrite: false,
       });
       const sternumPlate = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.11, 1.15, 8, 16),
+        new THREE.CapsuleGeometry(0.08, 1.02, 8, 16),
         ribBoneMat
       );
-      sternumPlate.scale.set(1.1, 1.0, 0.35);
-      sternumPlate.position.set(0, 0.28, 0.82);
+      sternumPlate.scale.set(1.0, 1.0, 0.3);
+      sternumPlate.position.set(0, 0.3, 0.84);
       rootGroup.add(sternumPlate);
       for (let r = 0; r < 5; r += 1) {
-        const ribY = 0.88 - r * 0.36;
-        const ribWidth = 1.65 + Math.sin((r / 4) * Math.PI) * 0.38;
+        const ribY = 0.86 - r * 0.34;
+        const ribWidth = 1.62 + Math.sin((r / 4) * Math.PI) * 0.34;
         [-1, 1].forEach((side) => {
           const ribCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(side * 0.12, ribY, 0.8),
+            new THREE.Vector3(side * 0.1, ribY, 0.82),
             new THREE.Vector3(side * (ribWidth * 0.65), ribY - 0.04, 0.62),
             new THREE.Vector3(side * ribWidth, ribY - 0.08, 0.0),
-            new THREE.Vector3(side * (ribWidth * 0.55), ribY - 0.04, -0.68),
+            new THREE.Vector3(side * (ribWidth * 0.55), ribY - 0.04, -0.66),
           ]);
           const ribMesh = new THREE.Mesh(
-            new THREE.TubeGeometry(ribCurve, 18, 0.036, 8, false),
+            new THREE.TubeGeometry(ribCurve, 20, 0.024, 8, false),
             ribBoneMat
           );
           rootGroup.add(ribMesh);
         });
       }
 
-      // Grounded 3D Digital Spirometer Monitor on Pedestal
-      const spiroStandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.34 });
-      const spiroPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.85, 14), spiroStandMat);
-      spiroPole.position.set(1.85, -1.78, 0.65);
-      const spiroBox = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.64, 0.16), spiroStandMat);
-      spiroBox.position.set(1.85, -1.32, 0.65);
-      spiroBox.rotation.y = -0.35;
+      // Integrated Low-Profile Medical Bedside Spirometer Console on Pedestal Rim
+      const spiroConsoleGroup = new THREE.Group();
+      spiroConsoleGroup.position.set(2.05, -2.18, 0.92);
+      spiroConsoleGroup.rotation.y = -0.34;
+      const spiroBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.36 });
+      const spiroTrimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.28 });
+      const spiroBaseFoot = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.42), spiroTrimMat);
+      spiroBaseFoot.position.set(0, 0.04, 0);
+      const spiroNeck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.24), spiroBodyMat);
+      spiroNeck.position.set(0, 0.17, -0.02);
+      const spiroHousing = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.66, 0.14), spiroBodyMat);
+      spiroHousing.position.set(0, 0.52, 0.02);
+      spiroHousing.rotation.x = -0.18;
+      const spiroAccentBar = new THREE.Mesh(
+        new THREE.BoxGeometry(1.12, 0.022, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      spiroAccentBar.position.set(0, 0.31, 0.072);
+      spiroHousing.add(spiroAccentBar);
       const spiroScreenTex = createInstrumentPanelTexture({
         title: 'DIGITAL SPIROMETER',
         primaryText: '500 mL',
@@ -866,14 +890,15 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
       });
       if (spiroScreenTex) disposableBioTextures.push(spiroScreenTex);
       const spiroScreenMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.02, 0.48),
+        new THREE.PlaneGeometry(1.06, 0.52),
         new THREE.MeshBasicMaterial({ map: spiroScreenTex })
       );
-      spiroScreenMesh.position.set(0, 0, 0.086);
-      spiroBox.add(spiroScreenMesh);
-      rootGroup.add(spiroPole, spiroBox);
+      spiroScreenMesh.position.set(0, -0.02, 0.076);
+      spiroHousing.add(spiroScreenMesh);
+      spiroConsoleGroup.add(spiroBaseFoot, spiroNeck, spiroHousing);
+      rootGroup.add(spiroConsoleGroup);
 
-      const airwayMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.34, clearcoat: 0.25 } as any);
+      const airwayMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, roughness: 0.34, clearcoat: 0.25 });
       const trachea = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.45, 20), airwayMat);
       trachea.position.set(0, 1.35, 0);
       innerGroup.add(trachea);
@@ -904,8 +929,8 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
         new THREE.SphereGeometry(1.65, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.38),
         new THREE.MeshPhysicalMaterial({ color: 0xbe123c, roughness: 0.45, side: THREE.DoubleSide })
       );
-      diaphragm.scale.set(1.15, 0.42, 0.82);
-      diaphragm.position.set(0, -1.35, 0);
+      diaphragm.scale.set(0.96, 0.36, 0.72);
+      diaphragm.position.set(0, -1.18, 0);
       diaphragm.name = 'Diafragma (Seret untuk ubah usaha kontraksi)';
       diaphragm.userData = {
         draggableParam: 'diaphragmEffort',
@@ -954,10 +979,18 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
         innerGroup.add(cluster);
       });
 
-      const gasCount = 110;
-      const gasGeo = new THREE.SphereGeometry(0.045, 8, 8);
-      const o2Mesh = new THREE.InstancedMesh(gasGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), gasCount);
-      const co2Mesh = new THREE.InstancedMesh(gasGeo, new THREE.MeshBasicMaterial({ color: 0xfb923c }), gasCount);
+      const gasCount = 72;
+      const gasGeo = new THREE.SphereGeometry(0.026, 8, 8);
+      const o2Mesh = new THREE.InstancedMesh(
+        gasGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 }),
+        gasCount
+      );
+      const co2Mesh = new THREE.InstancedMesh(
+        gasGeo,
+        new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.78 }),
+        gasCount
+      );
       innerGroup.add(o2Mesh, co2Mesh);
       const alvHealthyColor = new THREE.Color(0xfda4af);
       const alvHypoxicColor = new THREE.Color(0x6366f1);
@@ -987,30 +1020,37 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
         leftBronchus.scale.set(1, bronchusCaliber, bronchusCaliber);
         rightBronchus.scale.set(1, bronchusCaliber, bronchusCaliber);
 
-        // Exact Boyle volume-driven thoracic expansion & diaphragm excursion
-        const exp = lk.deltaVolFrac * 0.24;
-        rightLung.scale.set(0.88 * (1 + exp), 1.42 * (1 + exp * 0.72), 0.78 * (1 + exp));
-        leftLung.scale.set(0.82 * (1 + exp), 1.38 * (1 + exp * 0.72), 0.76 * (1 + exp));
-        diaphragm.position.y = -1.28 - lk.deltaVolFrac * 0.34;
+        // Exact Boyle volume-driven thoracic expansion & diaphragm excursion (fitted inside ribcage)
+        const exp = lk.deltaVolFrac * 0.2;
+        rightLung.scale.set(0.88 * (1 + exp), 0.94 * (1 + exp * 0.72), 0.78 * (1 + exp));
+        leftLung.scale.set(0.82 * (1 + exp), 0.9 * (1 + exp * 0.72), 0.76 * (1 + exp));
+        diaphragm.position.y = -1.16 - lk.deltaVolFrac * 0.26;
         alveoliClusters.forEach((cluster) => cluster.scale.setScalar(0.88 + lk.deltaVolFrac * 0.38));
 
         // Altitude/hypoxia capillary color shift (healthy rose -> cyanotic violet as SpO2 drops)
         alvMat.color.copy(alvHealthyColor).lerp(alvHypoxicColor, lk.hypoxiaRatio);
         alvMat.emissive.copy(alvHealthyEmissive).lerp(alvHypoxicEmissive, lk.hypoxiaRatio);
 
-        const activeGas = Math.max(30, Math.round(gasCount * particleScale));
+        const activeGas = Math.max(24, Math.round(gasCount * particleScale));
         o2Mesh.count = activeGas;
         co2Mesh.count = activeGas;
         const gasFlowSpeed = Math.max(0.18, (rr / 60) * (0.45 / Math.sqrt(Math.max(0.5, resistance))));
         for (let i = 0; i < activeGas; i++) {
           const side = i % 2 === 0 ? 1 : -1;
           const u = ((i / activeGas) + t * gasFlowSpeed) % 1;
-          dummy.position.set(side * (0.35 + u * 0.95), 1.15 - u * 1.35 + Math.sin(t * 2 + i) * 0.08, Math.cos(i * 1.7 + t) * 0.35);
+          // Follow bronchus trajectory cleanly inside trachea -> main bronchus -> alveoli
+          const bx = side * (u < 0.25 ? u * 0.22 : 0.055 + (u - 0.25) * 1.24);
+          const by = u < 0.25 ? 1.55 - u * 3.5 : 0.67 - (u - 0.25) * 0.94;
+          const bz = Math.cos(i * 1.9 + t * 1.4) * 0.065;
+          dummy.position.set(bx, by, bz);
           dummy.updateMatrix();
           o2Mesh.setMatrixAt(i, dummy.matrix);
 
           const u2 = (1 - u + 0.5) % 1;
-          dummy.position.set(side * (0.35 + u2 * 0.92), 1.1 - u2 * 1.3 + Math.cos(t * 2 + i) * 0.08, Math.sin(i * 1.5 + t) * 0.35);
+          const cx = side * (u2 < 0.25 ? u2 * 0.22 : 0.055 + (u2 - 0.25) * 1.2);
+          const cy = u2 < 0.25 ? 1.52 - u2 * 3.45 : 0.65 - (u2 - 0.25) * 0.9;
+          const cz = Math.sin(i * 1.7 + t * 1.4) * 0.065;
+          dummy.position.set(cx, cy, cz);
           dummy.updateMatrix();
           co2Mesh.setMatrixAt(i, dummy.matrix);
         }
@@ -1322,6 +1362,8 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
       { dom: conceptDomRef.current.c3, worldPos: cPos3, text: '', active: false },
     ];
     let simAccumTime = 0;
+    let lastAppliedLayerMode: string | null = null;
+    let lastAppliedCanTransmit: boolean | null = null;
 
     const loopHandle = startStudioRenderLoop({
       renderer,
@@ -1340,22 +1382,27 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
 
         const lm = layerModeRef.current;
         const canTransmit = !isSoftwareGl && !isLite;
-        outerMaterials.forEach((mat) => {
-          if (lm === 'xray') {
-            mat.opacity = 0.26;
-            mat.transmission = canTransmit ? 0.85 : 0;
-            mat.depthWrite = false;
-          } else if (lm === 'cross-section') {
-            mat.opacity = 0.55;
-            mat.transmission = canTransmit ? 0.45 : 0;
-            mat.depthWrite = true;
-          } else {
-            mat.opacity = mode === 'anatomy-respiratory-lungs' ? (canTransmit ? 0.78 : 0.68) : 1.0;
-            mat.transmission = canTransmit ? (mode === 'anatomy-respiratory-lungs' ? 0.75 : 0.12) : 0;
-            mat.depthWrite = true;
-          }
-        });
-        rootGroup.scale.z = lm === 'cross-section' ? 0.55 : 1.0;
+        if (lm !== lastAppliedLayerMode || canTransmit !== lastAppliedCanTransmit) {
+          lastAppliedLayerMode = lm;
+          lastAppliedCanTransmit = canTransmit;
+          outerMaterials.forEach((mat) => {
+            if (lm === 'xray') {
+              mat.opacity = 0.26;
+              mat.transmission = canTransmit ? 0.85 : 0;
+              mat.depthWrite = false;
+            } else if (lm === 'cross-section') {
+              mat.opacity = 0.55;
+              mat.transmission = canTransmit ? 0.45 : 0;
+              mat.depthWrite = true;
+            } else {
+              mat.opacity = mode === 'anatomy-respiratory-lungs' ? (canTransmit ? 0.78 : 0.68) : 1.0;
+              mat.transmission = canTransmit ? (mode === 'anatomy-respiratory-lungs' ? 0.75 : 0.12) : 0;
+              mat.depthWrite = true;
+            }
+            mat.needsUpdate = true;
+          });
+          rootGroup.scale.z = lm === 'cross-section' ? 0.55 : 1.0;
+        }
 
         pinMeshes.forEach(({ halo }, idx) => {
           halo.lookAt(camera.position);
@@ -1427,15 +1474,15 @@ const AnatomySubScene3DInner: React.FC<AnatomySubScene3DProps> = ({
               altitudeMeters: pCur.altitudeMeters ?? 0,
               timeSec: effectiveT,
             });
-            cPos1.set(0, -1.25, 0.35);
+            cPos1.set(-1.35, -1.48, 0.35);
             cEntries[0].text = 'Diafragma (Hukum Boyle)';
             cEntries[0].active = true;
 
-            cPos2.set(0.15, 1.85, 0.1);
+            cPos2.set(0.05, 2.02, 0.1);
             cEntries[1].text = inhaling ? 'Inspirasi: O₂ Masuk ↓' : 'Ekspirasi: CO₂ Keluar ↑';
             cEntries[1].active = true;
 
-            cPos3.set(1.1, 0.35, 0.35);
+            cPos3.set(1.65, 1.05, 0.25);
             cEntries[2].text = `Alveolus · SpO₂ ${lmStats.spo2Percent}%`;
             cEntries[2].active = true;
           }

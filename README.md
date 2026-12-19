@@ -11,7 +11,7 @@
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Three.js r187](https://img.shields.io/badge/3D_Engine-Three.js_0.187_WebGL-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
 [![SQLite](https://img.shields.io/badge/Database-SQLite_(bun%3Asqlite)-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Playwright E2E](https://img.shields.io/badge/E2E-Playwright_1.59-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/)
+[![Playwright E2E](https://img.shields.io/badge/E2E-Playwright_1.65-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/)
 
 Platform laboratorium sains virtual interaktif untuk jenjang **SMP, SMA, dan Perguruan Tinggi** — menggabungkan simulasi numerik deterministik (**RK4 & Velocity Verlet**), visualisasi **3D WebGL (Three.js r187)** dengan *Adaptive 3T Quality Tier*, mentor **Dr. LabMu AI Sokratik + Vision**, kolaborasi **PIN Room WebSocket multi-pengguna**, persistensi **SQLite (`bun:sqlite` / `node:sqlite`)**, serta **Auto-Grading Rubrik LMS** (Google Classroom / Moodle / Excel).
 
@@ -27,13 +27,13 @@ Platform laboratorium sains virtual interaktif untuk jenjang **SMP, SMA, dan Per
 | :--- | :--- | :--- |
 | **Runtime & Package Manager** | **Bun `1.3+`** & **Node.js `>= 22.0.0`** (`bun.lock`) | Eksekusi server cepat, bundler, test runner, dan native SQLite driver |
 | **Bahasa Pemrograman** | **TypeScript `7.0`** (`@typescript/native-preview`) | Type-checking ketat (*strict mode*) di seluruh frontend, worker, dan backend |
-| **Frontend UI & State** | **React `19.2`** (`<StrictMode>`, `React.lazy` + `Suspense`) & **Zustand `5.0`** | Antarmuka modular terpisah per domain dengan *code-splitting* dan *theme-aware skeleton* |
+| **Frontend UI & State** | **React `19.0`** (`<StrictMode>`, `React.lazy` + `Suspense`) & **Zustand `5.1`** | Antarmuka modular terpisah per domain dengan *code-splitting* dan *theme-aware skeleton* |
 | **Engine 3D & WebGL** | **Three.js `0.187`** + Custom WebGL Host | Simulasi 3D interaktif, *WebGL Context-Loss Recovery*, dan *Rolling FPS Adaptive 3T Tier* |
 | **Simulasi Numerik** | **60Hz Web Worker** (RK4 & Velocity Verlet) | Integrasi ODE *drift-compensated* dengan `Float32Array` *transferable zero-copy buffer* |
-| **Backend & Real-Time** | **Express `5.2`** + **ws `8.20`** (`/ws-lab`) | REST API (1MB default / 20MB Vision limit), *Helmet CSP*, dan Room PIN kriptografis (`timingSafeEqual`) |
+| **Backend & Real-Time** | **Express `4.21`** + **ws `8.22`** (`/ws-lab`) | REST API (1MB default / 20MB Vision limit), *Helmet CSP*, dan Room PIN kriptografis (`timingSafeEqual`) |
 | **Persistensi Database** | **SQLite** (`bun:sqlite` / `node:sqlite`) | Penyimpanan persisten di `./data/ruanglabmu.db` dengan indeks `room_id`, `created_at` & *TTL auto-pruning* |
-| **AI Mentor & Vision** | **`@google/genai` `1.49`** + Local Socratic Engine | Evaluasi telemetri Sokratik Dr. LabMu & diagnosis gambar 3D/grafik (dengan fallback 100% offline) |
-| **Testing & CI/CD** | **Playwright `1.59`** + `node:test` + GitHub Actions | Unit test numerik/backend & E2E smoke test otomatis dengan unggahan artefak trace/report |
+| **AI Mentor & Vision** | **`@google/genai` `2.32`** + Local Socratic Engine | Evaluasi telemetri Sokratik Dr. LabMu & diagnosis gambar 3D/grafik (dengan fallback 100% offline) |
+| **Testing & CI/CD** | **Playwright `1.65`** + `node:test` + GitHub Actions | Unit test numerik/backend & E2E smoke test otomatis dengan unggahan artefak trace/report |
 
 ---
 
@@ -82,15 +82,16 @@ Bagi sekolah yang komputernya **sama sekali belum terpasang Node.js, Bun, NPM, m
 
 ## Fitur Utama
 
-### 1. 28 Modul Eksperimen Terkurasi Across 4 Domain Sains
+### 1. 46 Modul Eksperimen Terkurasi Across 5 Domain Sains
 Seluruh modul dikelola terpusat di [`experimentRegistry.ts`](src/registry/experimentRegistry.ts) dengan dukungan jenjang adaptif (**SMP**, **SMA**, **Mahasiswa**):
 
 | Domain | Modul Tersedia | Model & Engine Numerik |
 | :--- | :---: | :--- |
-| **Fisika** ([`physicsModules.ts`](src/registry/modules/physicsModules.ts)) | **10 Modul** | Hukum II Newton & Bidang Miring, Gerak Parabola, Bandul Matematis, Osilasi Pegas Hooke, Tumbukan 1D, Viskositas Stokes, Ohm–Kirchhoff & Wheatstone, Interferensi Celah Ganda Young, Efek Fotolistrik Planck, Gravitasi Universal |
-| **Kimia** ([`chemistryModules.ts`](src/registry/modules/chemistryModules.ts)) | **6 Modul** | Kalorimetri & Termokimia Netralisasi, Titrasi Asam-Basa & Kurva Sigmoidal, Sel Volta & Nernst, Hukum Gas Ideal, Kinetika Arrhenius, Spektrofotometri UV-Vis Lambert-Beer |
-| **Biologi & Anatomi 3D** ([`biologyModules.ts`](src/registry/modules/biologyModules.ts)) | **7 Modul** | Fotosintesis Ingenhousz, Kinetika Enzim Michaelis-Menten, Populasi Lotka-Volterra, Osmosis Sel Tumbuhan, **Kardiovaskular & EKG 3D**, **Spirometri Paru-Paru 3D**, **Neurofisiologi & Potensial Aksi 3D** |
-| **Astronomi** ([`astronomyModules.ts`](src/registry/modules/astronomyModules.ts)) | **5 Modul** | Orbit Tata Surya & Hukum III Kepler, Kurva Rotasi Galaksi & Dark Matter, Fotometri Transit Eksoplanet, Spektroskopi Bintang & Hukum Wien, Ekspansi Kosmik & Hukum Hubble |
+| **Fisika** ([`physicsModules.ts`](src/registry/modules/physicsModules.ts)) | **13 Modul** | Hukum II Newton & Bidang Miring, Gerak Parabola, Bandul Matematis, Osilasi Pegas Hooke, Tumbukan 1D, Viskositas Stokes, Ohm–Kirchhoff & Wheatstone, Interferensi Celah Ganda Young, Efek Fotolistrik Planck, Gravitasi Universal, Gelombang Melde, Induksi Faraday–Lenz, Gaya Apung Archimedes |
+| **Kimia** ([`chemistryModules.ts`](src/registry/modules/chemistryModules.ts)) | **9 Modul** | Kalorimetri & Termokimia Netralisasi, Titrasi Asam-Basa & Kurva Sigmoidal, Sel Volta & Nernst, Hukum Gas Ideal, Kinetika Arrhenius, Spektrofotometri UV-Vis Lambert-Beer, Kesetimbangan Le Chatelier, Elektrolisis Faraday, Larutan Penyangga Henderson–Hasselbalch |
+| **Biologi & Anatomi 3D** ([`biologyModules.ts`](src/registry/modules/biologyModules.ts)) | **10 Modul** | Fotosintesis Ingenhousz, Kinetika Enzim Michaelis-Menten, Populasi Lotka-Volterra, Osmosis Sel Tumbuhan, Genetika Mendel Dihibrid, PCR & Elektroforesis DNA, Uji Antibiotik Mikrobiologi, **Kardiovaskular & EKG 3D**, **Spirometri Paru-Paru 3D**, **Neurofisiologi & Potensial Aksi 3D** |
+| **Astronomi** ([`astronomyModules.ts`](src/registry/modules/astronomyModules.ts)) | **8 Modul** | Orbit Tata Surya & Hukum III Kepler, Kurva Rotasi Galaksi & Dark Matter, Fotometri Transit Eksoplanet, Spektroskopi Bintang & Hukum Wien, Ekspansi Kosmik & Hukum Hubble, Atmosfer Planet & Efek Rumah Kaca, Bintang Biner Doppler, Lensa Gravitasi Einstein |
+| **Kebumian** ([`earthScienceModules.ts`](src/registry/modules/earthScienceModules.ts)) | **6 Modul** | Gelombang Seismik P & S, Radiasi Atmosfer & Efek Rumah Kaca, Hidrologi & Hukum Darcy, Peluruhan Radioaktif Geokronologi, Tektonik Lempeng & Vulkanisme, Shoaling Tsunami |
 
 ### 2. Auto-Grading Rubrik LMS & Ekspor Laporan Akademik
 - **Evaluasi Otomatis terhadap Solver RK4 / Velocity Verlet** ([`academicReportExporter.ts`](src/utils/academicReportExporter.ts)): Membandingkan kemiringan regresi dan propagasi ketidakpastian siswa terhadap solusi teoretis solver numerik untuk menghasilkan skor `0–100`, persentase deviasi (`%`), dan umpan balik diagnostik.

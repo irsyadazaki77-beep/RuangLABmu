@@ -15,6 +15,7 @@ import {
   Wand2,
   Zap,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { MODAL_POPOVER_VARIANTS, SPRING_TACTILE } from '../../../styles/motionPresets';
 import {
@@ -85,11 +86,20 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
   openModal,
   setOnboardingTourOpen,
 }) => {
+  const { t } = useTranslation();
   const authSession = useAuthStore((s) => s.session);
   const authToken = useAuthStore((s) => s.token);
   const isVerifiedSession = Boolean(
     authToken && authSession && authSession.exp > Math.floor(Date.now() / 1000)
   );
+  const handleRequireTeacherMode = (onAuthorized: () => void) => {
+    if (useAuthStore.getState().isTeacherAuthenticated()) {
+      onAuthorized();
+      return;
+    }
+    onClose();
+    openModal('auth');
+  };
   return (
     <div ref={containerRef} className="relative">
       <motion.button
@@ -166,7 +176,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                     title="Masuk / Ganti Akun Siswa atau Guru"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-[var(--comfort-accent)]" />
-                    <span>Akun</span>
+                    <span>{t('settings.account')}</span>
                   </button>
                   <button
                     type="button"
@@ -183,7 +193,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                     className="px-2.5 py-1.5 rounded-lg comfort-btn-secondary font-semibold text-2xs inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <Trophy className="w-3.5 h-3.5 text-[var(--comfort-accent)]" />
-                    <span>{userRole === 'pengajar' ? 'Buku Nilai' : 'Portofolio'}</span>
+                    <span>{userRole === 'pengajar' ? t('nav.gradebook') : t('settings.portfolio')}</span>
                   </button>
                 </div>
               </div>
@@ -212,12 +222,15 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                   data-testid="lobby-teacher-gradebook-toggle-btn"
                   onClick={() => {
                     labSound.playClick();
-                    const nextRole = userRole === 'pengajar' ? 'siswa' : 'pengajar';
-                    setUserRole(nextRole);
-                    if (nextRole === 'pengajar') {
+                    if (userRole === 'pengajar') {
+                      setUserRole('siswa');
+                      return;
+                    }
+                    handleRequireTeacherMode(() => {
+                      setUserRole('pengajar');
                       onOpenGradebook();
                       onClose();
-                    }
+                    });
                   }}
                   className={`px-2.5 py-1.5 rounded-lg border font-semibold text-2xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                     userRole === 'pengajar'
@@ -226,7 +239,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                   }`}
                 >
                   <GraduationCap className={`w-3.5 h-3.5 ${userRole === 'pengajar' ? '' : 'text-[var(--comfort-accent)]'}`} />
-                  <span>{userRole === 'pengajar' ? 'Buku Nilai Aktif' : 'Mode Guru'}</span>
+                  <span>{userRole === 'pengajar' ? t('settings.exitTeacherMode') : t('settings.teacherMode')}</span>
                 </button>
               </div>
             </div>
@@ -243,7 +256,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <span className="text-2xs font-semibold text-[var(--comfort-text-muted)]">
-                  Bahasa
+                  {t('settings.language')}
                 </span>
                 <div className="flex items-center p-0.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono font-bold">
                   <button
@@ -273,7 +286,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
 
               <div className="space-y-1">
                 <span className="text-2xs font-semibold text-[var(--comfort-text-muted)]">
-                  Peran
+                  {t('settings.role')}
                 </span>
                 <div className="flex items-center p-0.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-semibold text-2xs">
                   <button
@@ -288,13 +301,15 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                         : 'text-[var(--comfort-text-muted)]'
                     }`}
                   >
-                    Siswa
+                    {t('nav.roleStudent')}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       labSound.playClick();
-                      setUserRole('pengajar');
+                      handleRequireTeacherMode(() => {
+                        setUserRole('pengajar');
+                      });
                     }}
                     className={`flex-1 py-1 rounded-md text-center cursor-pointer transition-colors ${
                       userRole === 'pengajar'
@@ -302,7 +317,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                         : 'text-[var(--comfort-text-muted)]'
                     }`}
                   >
-                    Guru
+                    {t('nav.roleTeacher')}
                   </button>
                 </div>
               </div>
@@ -428,16 +443,18 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                 data-testid="header-open-ai-mission-builder-btn"
                 onClick={() => {
                   labSound.playClick(620);
-                  onClose();
-                  if (userRole !== 'pengajar') {
-                    setUserRole('pengajar');
-                  }
-                  openModal('ai-mission-builder');
+                  handleRequireTeacherMode(() => {
+                    onClose();
+                    if (userRole !== 'pengajar') {
+                      setUserRole('pengajar');
+                    }
+                    openModal('ai-mission-builder');
+                  });
                 }}
                 className="w-full px-2.5 py-1.5 flex items-center gap-2 rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] text-xs font-medium cursor-pointer transition-colors"
               >
                 <Wand2 className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" />
-                <span>Buat Misi Praktikum AI (Guru)</span>
+                <span>{t('settings.createAiMission')}</span>
               </button>
             </div>
           </motion.div>

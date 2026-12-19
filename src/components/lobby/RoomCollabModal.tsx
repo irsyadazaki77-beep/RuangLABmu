@@ -7,13 +7,14 @@ import { generateRandomRoomId, generateRandomRoomPin } from '../../utils/collabP
 import { UserRole } from '../../stores/useLabStore';
 
 const DEFAULT_MODULE_BY_DOMAIN: Record<
-  'physics' | 'chemistry' | 'biology' | 'astronomy',
+  'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth',
   string
 > = {
   physics: 'newton-incline',
   chemistry: 'acid-base-titration',
   biology: 'photosynthesis-ingenhousz',
   astronomy: 'solar-kepler',
+  earth: 'earth-seismic-waves',
 };
 
 export interface RoomCollabModalProps {
@@ -33,7 +34,7 @@ export interface RoomCollabModalProps {
   onSetUserRole: (role: UserRole) => void;
   onCreateRoom?: (
     pin: string,
-    domain: 'physics' | 'chemistry' | 'biology' | 'astronomy',
+    domain: 'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth',
     moduleId: string,
     customRoomId?: string
   ) => void;
@@ -56,7 +57,7 @@ export const RoomCollabModal: React.FC<RoomCollabModalProps> = ({
   const [formRoomId, setFormRoomId] = useState<string>('');
   const [formPin, setFormPin] = useState<string>('');
   const [formDomain, setFormDomain] = useState<
-    'physics' | 'chemistry' | 'biology' | 'astronomy'
+    'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth'
   >('physics');
   const [formRole, setFormRole] = useState<'teacher' | 'student'>(
     userRole === 'pengajar' ? 'teacher' : 'student'
@@ -249,10 +250,11 @@ export const RoomCollabModal: React.FC<RoomCollabModalProps> = ({
                     Domain Sains Praktikum
                   </label>
                   <select
+                    aria-label="Domain Sains Praktikum"
                     value={formDomain}
                     onChange={(e) =>
                       setFormDomain(
-                        e.target.value as 'physics' | 'chemistry' | 'biology' | 'astronomy'
+                        e.target.value as 'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth'
                       )
                     }
                     className="w-full px-3.5 py-2 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] text-xs font-semibold text-[var(--comfort-text)]"
@@ -261,6 +263,7 @@ export const RoomCollabModal: React.FC<RoomCollabModalProps> = ({
                     <option value="chemistry">Kimia (Termokimia, Titrasi, Elektrokimia)</option>
                     <option value="biology">Biologi (Fotosintesis, Enzim, Osmosis)</option>
                     <option value="astronomy">Astronomi (Hukum Kepler &amp; Astrofisika)</option>
+                    <option value="earth">Kebumian (Gelombang Seismik, Hidrologi &amp; Iklim)</option>
                   </select>
                 </div>
               ) : (

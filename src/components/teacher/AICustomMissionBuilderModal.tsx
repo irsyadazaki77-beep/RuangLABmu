@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Wand2,
   X,
@@ -6,12 +6,14 @@ import {
   FileQuestion,
   Rocket,
   CheckCircle2,
+  AlertTriangle,
   Loader2,
   BookOpen,
   FlaskConical,
   Atom,
   Dna,
   Orbit,
+  Mountain,
 } from 'lucide-react';
 import {
   EXPERIMENT_CATALOG,
@@ -61,7 +63,7 @@ const QUICK_MODULE_PRESETS: QuickModulePreset[] = [
     icon: <Atom className="w-4 h-4 text-sky-500" />,
   },
   {
-    id: 'photosynthesis-ingenhousz',
+    id: 'anatomy-cardiovascular-heart',
     label: 'Jantung & Fisiologi O₂',
     domainLabel: 'Biologi & Anatomi',
     defaultPrompt: 'Analisis kapasitas suplai oksigen & respons fisiologis kardiovaskular di dataran tinggi',
@@ -73,6 +75,13 @@ const QUICK_MODULE_PRESETS: QuickModulePreset[] = [
     domainLabel: 'Astronomi',
     defaultPrompt: 'Sinkronisasi orbit satelit pemantau cuaca ekstrem mengelilingi planet',
     icon: <Orbit className="w-4 h-4 text-amber-500" />,
+  },
+  {
+    id: 'earth-seismic-waves',
+    label: 'Gelombang Seismik P & S',
+    domainLabel: 'Kebumian',
+    defaultPrompt: 'Tentukan jarak episentrum gempa tektonik berdasarkan selisih waktu tiba gelombang P dan S',
+    icon: <Mountain className="w-4 h-4 text-teal-500" />,
   },
 ];
 
@@ -92,6 +101,10 @@ const CASE_STUDY_EXAMPLES: Array<{ moduleId: string; text: string }> = [
   {
     moduleId: 'solar-kepler',
     text: 'Rancang lintasan orbit wahana antariksa menuju Mars menggunakan Hukum III Kepler',
+  },
+  {
+    moduleId: 'earth-seismic-waves',
+    text: 'Hitung lokasi episentrum gempa dari tiga stasiun seismograf di Pulau Jawa',
   },
 ];
 
@@ -123,10 +136,22 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
     activeCustomMission
   );
   const [publishSuccessMsg, setPublishSuccessMsg] = useState<string | null>(null);
+  const [isFallbackNotice, setIsFallbackNotice] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const authPromptOpen = useAuthStore((s) => s.authPromptOpen);
   const authPromptReason = useAuthStore((s) => s.authPromptReason);
   const closeAuthPrompt = useAuthStore((s) => s.closeAuthPrompt);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !authPromptOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, authPromptOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -144,6 +169,7 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
     setIsGenerating(true);
     setErrorMsg(null);
     setPublishSuccessMsg(null);
+    setIsFallbackNotice(false);
 
     try {
       const response = await apiFetch('/api/generate-mission', {
@@ -167,6 +193,7 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
 
       if (response.ok) {
         const data = await response.json();
+        const missionSource = data.mission?.source || 'gemini-api';
         const normalized = normalizeCustomMissionPayload(
           data.mission,
           {
@@ -175,7 +202,7 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
             teacherName,
             roomId: effectiveRoomId,
           },
-          data.mission?.source || 'gemini-api'
+          missionSource
         );
         setGeneratedMission(normalized);
         setActiveCustomMission(normalized);
@@ -183,8 +210,12 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
           setActiveRoom(data.room);
         }
         labSound.playSuccessChime();
+        const usedOfflineTemplate = missionSource !== 'gemini-api';
+        setIsFallbackNotice(usedOfflineTemplate);
         setPublishSuccessMsg(
-          `Misi "${normalized.title}" berhasil dibuat & disiarkan otomatis ke Room PIN [${effectiveRoomId}]!`
+          usedOfflineTemplate
+            ? `Layanan AI tidak aktif — menggunakan template lokal untuk misi "${normalized.title}" dan telah disiarkan ke Room [${effectiveRoomId}].`
+            : `Misi "${normalized.title}" berhasil dibuat & disiarkan otomatis ke Room [${effectiveRoomId}]!`
         );
         return;
       }
@@ -202,9 +233,10 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
     });
     setGeneratedMission(fallback);
     setActiveCustomMission(fallback);
+    setIsFallbackNotice(true);
     labSound.playSuccessChime();
     setPublishSuccessMsg(
-      `Misi "${fallback.title}" berhasil diaktifkan di Room PIN [${effectiveRoomId}]!`
+      `Server AI tidak terjangkau — menggunakan template lokal offline untuk "${fallback.title}" (hanya aktif di perangkat ini, belum tersinkron ke server).`
     );
   };
 
@@ -213,6 +245,7 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
     labSound.playClick(680);
     setIsPublishing(true);
     setErrorMsg(null);
+    let syncedToServer = false;
 
     try {
       const res = await apiFetch(`/api/rooms/${encodeURIComponent(effectiveRoomId)}/mission`, {
@@ -233,13 +266,14 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
         return;
       }
       if (res.ok) {
+        syncedToServer = true;
         const data = await res.json();
         if (data.room) {
           setActiveRoom(data.room);
         }
       }
     } catch {
-      // ignore network error; local store is still updated
+      syncedToServer = false;
     } finally {
       setIsPublishing(false);
     }
@@ -248,8 +282,11 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
     setGeneratedMission(updated);
     setActiveCustomMission(updated);
     labSound.playSuccessChime();
+    setIsFallbackNotice(!syncedToServer);
     setPublishSuccessMsg(
-      `Misi kustom telah disinkronkan ke Room [${effectiveRoomId}]${roomPin ? ` (PIN: ${roomPin})` : ''}. Seluruh siswa di ruangan ini langsung menerima skenario studi kasus!`
+      syncedToServer
+        ? `Misi kustom telah disinkronkan ke server untuk Room [${effectiveRoomId}]${roomPin ? ` (PIN: ${roomPin})` : ''}.`
+        : `Gagal menyinkronkan ke server — misi "${updated.title}" sementara hanya tersimpan lokal di perangkat ini.`
     );
   };
 
@@ -268,7 +305,13 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Buat Misi Praktikum AI dan Studi Kasus"
       data-testid="ai-custom-mission-builder-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="w-full max-w-4xl rounded-3xl bg-[var(--comfort-elevated)] border border-[var(--comfort-border)] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
@@ -352,7 +395,7 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
                     htmlFor="ai-mission-catalog-select"
                     className="block text-2xs text-[var(--comfort-text-muted)] mb-1"
                   >
-                    Atau pilih dari seluruh katalog 25 modul eksperimen:
+                    Atau pilih dari seluruh katalog {EXPERIMENT_CATALOG.length} modul eksperimen:
                   </label>
                   <select
                     id="ai-mission-catalog-select"
@@ -463,14 +506,28 @@ export const AICustomMissionBuilderModal: React.FC<AICustomMissionBuilderModalPr
           {publishSuccessMsg && (
             <div
               data-testid="ai-mission-published-banner"
-              className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-3 text-xs text-[var(--comfort-text)]"
+              className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs text-[var(--comfort-text)] ${
+                isFallbackNotice
+                  ? 'bg-amber-500/15 border-amber-500/40'
+                  : 'bg-emerald-500/15 border-emerald-500/40'
+              }`}
             >
               <div className="flex items-center gap-2.5 font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                {isFallbackNotice ? (
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                )}
                 <span>{publishSuccessMsg}</span>
               </div>
-              <span className="font-mono font-bold text-2xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 shrink-0">
-                LIVE DI ROOM {effectiveRoomId}
+              <span
+                className={`font-mono font-bold text-2xs px-2 py-0.5 rounded shrink-0 ${
+                  isFallbackNotice
+                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                    : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
+                {isFallbackNotice ? 'MODE LOKAL / TEMPLATE' : `LIVE DI ROOM ${effectiveRoomId}`}
               </span>
             </div>
           )}

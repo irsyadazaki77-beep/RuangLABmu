@@ -660,7 +660,7 @@ const AstronomyScene3DInner: React.FC<AstronomyScene3DProps> = ({
         const effectiveStarScale = isLite || isSoftwareGl ? Math.min(0.65, particleScale) : particleScale;
         nearStarLayer.geometry.setDrawRange(0, Math.max(180, Math.round(460 * effectiveStarScale)));
         deepStarLayer.geometry.setDrawRange(0, Math.max(360, Math.round(920 * effectiveStarScale)));
-        heroStarLayer.geometry.setDrawRange(0, Math.max(48, Math.round(90 * effectiveStarScale)));
+        heroStarLayer.geometry.setDrawRange(0, Math.max(48, Math.round(96 * effectiveStarScale)));
 
         // Parallax Starfield & Sky Dome depth shift
         skyDome.rotation.y = t * 0.0006;
@@ -788,7 +788,7 @@ const AstronomyScene3DInner: React.FC<AstronomyScene3DProps> = ({
 
       {/* Interactive Raycaster Drag Toast */}
       {dragToast && (
-        <div className="pointer-events-none absolute bottom-[96px] lg:bottom-[100px] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-sky-500/45 px-4 py-1.5 shadow-2xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
+        <div className="pointer-events-none absolute bottom-[calc(var(--lab-dock-clearance,118px)+44px)] lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-sky-500/45 px-4 py-1.5 shadow-2xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
           <span>
             Menyetel Astronomi 3D: {dragToast.label} ={' '}
             <b className="text-sky-700 dark:text-sky-300">{dragToast.value}</b>
@@ -796,23 +796,23 @@ const AstronomyScene3DInner: React.FC<AstronomyScene3DProps> = ({
         </div>
       )}
 
-      {/* Visual Scale Comparison Caption for Orbital Readability */}
+      {/* Quiet unboxed scale note at upper edge to avoid stacking a 3rd bottom bar */}
       <div
         data-testid="astronomy-scale-badge"
-        className={`pointer-events-none absolute z-20 hidden sm:flex items-center gap-1.5 rounded-lg bg-slate-950/75 border border-slate-700/60 px-2.5 py-1 text-2xs font-mono text-slate-300 shadow-md max-w-[calc(100vw-24px)] ${
+        className={`pointer-events-none absolute z-10 hidden md:flex items-center justify-center text-2xs font-mono text-slate-400/75 select-none ${
           isFullscreen
-            ? 'bottom-16 left-3'
-            : `bottom-[96px] lg:bottom-[100px] ${
+            ? 'top-4 inset-x-4'
+            : `top-[110px] ${
                 !zenMode && leftDrawerOpen && rightTelemetryOpen
-                  ? 'left-3 lg:left-[320px] xl:left-[340px] lg:max-w-[calc(100%-660px)] xl:max-w-[calc(100%-700px)]'
+                  ? 'left-[264px] right-[264px] xl:left-[316px] xl:right-[320px] 2xl:left-[332px] 2xl:right-[336px]'
                   : !zenMode && leftDrawerOpen
-                  ? 'left-3 lg:left-[320px] xl:left-[340px] lg:max-w-[calc(100%-340px)]'
-                  : 'left-3'
+                  ? 'left-[264px] right-4 xl:left-[316px]'
+                  : 'inset-x-4'
               }`
         }`}
       >
         <span className="truncate">
-          Skala Visual: Diameter benda langit diperbesar untuk keterbacaan orbit · Klik/Drag objek 3D
+          Skala visual diperbesar untuk keterbacaan orbit · Seret objek 3D untuk mengatur parameter
         </span>
       </div>
 

@@ -131,8 +131,8 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
 
   const corridorClass = [
     'left-2.5 right-2.5 sm:left-3 sm:right-3',
-    isLeftOpen ? 'lg:left-[320px] xl:left-[340px]' : 'lg:left-3',
-    isRightOpen ? 'lg:right-[328px] xl:right-[348px]' : 'lg:right-3',
+    isLeftOpen ? 'lg:left-[264px] xl:left-[316px] 2xl:left-[332px]' : 'lg:left-3',
+    isRightOpen ? 'lg:right-[264px] xl:right-[320px] 2xl:right-[336px]' : 'lg:right-3',
   ].join(' ');
 
   const activeBtnClass = ACCENT_ACTIVE[accentTone];
@@ -152,7 +152,7 @@ export const Scene3DControlDock: React.FC<Scene3DControlDockProps> = ({
   return (
     <div
       data-testid="scene-3d-control-dock"
-      className={`pointer-events-none absolute bottom-[54px] lg:bottom-[56px] z-20 justify-center transition-[left,right,bottom] duration-200 ${
+      className={`pointer-events-none absolute bottom-[var(--lab-dock-clearance,118px)] lg:bottom-[var(--lab-dock-clearance,92px)] z-20 justify-center transition-[left,right,bottom] duration-200 ${
         isMobileSheetOpen ? 'hidden lg:flex' : 'flex'
       } ${corridorClass}`}
     >

@@ -110,33 +110,33 @@ const ConceptLabelSlotItem: React.FC<ConceptLabelSlotItemProps> = React.memo(
         data-concept-label-id={slot.id}
         className="absolute top-0 left-0 will-change-transform"
       >
-        <div className="relative -translate-x-1/2 -translate-y-[calc(100%+10px)] flex flex-col items-center">
+        <div className="relative -translate-x-1/2 -translate-y-[calc(100%+8px)] flex flex-col items-center">
           {onSelectSlot ? (
             <button
               type="button"
               onClick={handleClick}
               title="Klik untuk inspeksi konsep & rumus terkait"
-              className="pointer-events-auto cursor-pointer pl-1.5 pr-2 py-0.5 rounded-md bg-[var(--comfort-hud-surface)]/95 border border-[var(--comfort-border)]/85 hover:border-sky-500/80 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-sm flex items-center gap-1.5 transition-colors"
+              className="pointer-events-auto cursor-pointer pl-1.5 pr-2 py-[2px] max-w-[215px] sm:max-w-[275px] rounded-md bg-[var(--comfort-hud-surface)]/85 hover:bg-[var(--comfort-hud-surface)] border border-[var(--comfort-border)]/75 hover:border-sky-500/80 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-xs flex items-center gap-1.5 transition-colors"
             >
               <span
                 aria-hidden="true"
                 className="w-[2px] h-2.5 rounded-xs shrink-0"
                 style={{ backgroundColor: slot.accentHex || '#38bdf8' }}
               />
-              <span data-concept-text />
+              <span data-concept-text className="truncate" />
             </button>
           ) : (
-            <div className="pl-1.5 pr-2 py-0.5 rounded-md bg-[var(--comfort-hud-surface)]/95 border border-[var(--comfort-border)]/85 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-sm flex items-center gap-1.5">
+            <div className="pl-1.5 pr-2 py-[2px] max-w-[215px] sm:max-w-[275px] rounded-md bg-[var(--comfort-hud-surface)]/85 border border-[var(--comfort-border)]/75 text-2xs font-mono font-medium tabular-nums text-[var(--comfort-hud-text)] whitespace-nowrap shadow-xs flex items-center gap-1.5">
               <span
                 aria-hidden="true"
                 className="w-[2px] h-2.5 rounded-xs shrink-0"
                 style={{ backgroundColor: slot.accentHex || '#38bdf8' }}
               />
-              <span data-concept-text />
+              <span data-concept-text className="truncate" />
             </div>
           )}
           <div
-            className="w-px h-2 opacity-50"
+            className="w-px h-1.5 opacity-45"
             style={{ backgroundColor: slot.accentHex || '#38bdf8' }}
           />
           <span
@@ -193,16 +193,18 @@ export function updateProjectedConceptLabels(
   const isSpatialDesktop = width >= 1024;
   const leftInset =
     isSpatialDesktop && !uiState.zenMode && uiState.leftDrawerOpen
-      ? (width >= 1280 ? 440 : 426)
+      ? (width >= 1536 ? 336 : width >= 1280 ? 320 : 272)
       : 86;
   const rightInset =
     isSpatialDesktop && !uiState.zenMode && uiState.rightTelemetryOpen
-      ? (width >= 1280 ? 446 : 430)
+      ? (width >= 1536 ? 340 : width >= 1280 ? 324 : 272)
       : 86;
   // ConceptLabelSlotItem renders ~42px above its projected (x, y) anchor dot;
-  // reserve clearance below SpatialHudTopBar + GuidedLabStepsOverlay + CompactTelemetryRibbon.
+  // reserve clearance below SpatialHudTopBar + GuidedLabStepsOverlay + CompactTelemetryRibbon
+  // and above stacked LabControlDock + Scene3DControlDock.
   const topInset = width >= 1280 ? 176 : isSpatialDesktop ? 184 : 168;
-  const bottomInset = isSpatialDesktop ? 124 : 134;
+  const bottomInset = isSpatialDesktop ? 142 : 168;
+  camera.updateMatrixWorld();
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
@@ -234,6 +236,14 @@ export function updateProjectedConceptLabels(
     );
 
     if (!proj.visible) {
+      if (dom.root.style.display !== 'none') {
+        dom.root.style.display = 'none';
+      }
+      continue;
+    }
+
+    // On compact mobile viewports (<520px), cap simultaneous 3D callouts to 2 primary labels so the apparatus stays visible
+    if (width < 520 && projectedVisible.length >= 2) {
       if (dom.root.style.display !== 'none') {
         dom.root.style.display = 'none';
       }

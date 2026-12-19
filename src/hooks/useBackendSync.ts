@@ -81,7 +81,7 @@ export interface UseBackendSyncReturn extends BackendSyncState {
   activateMysteryChallenge: (challenge: MysterySampleChallenge) => void;
   submitMysteryExam: (studentName: string, result: MysterySubmissionResult, challengeTitle: string) => void;
   dismissMysteryChallenge: () => void;
-  createRoom: (pin: string, domain: 'physics' | 'chemistry' | 'biology' | 'astronomy', moduleId: string, customRoomId?: string) => void;
+  createRoom: (pin: string, domain: 'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth', moduleId: string, customRoomId?: string) => void;
   joinRoom: (roomId: string, pin: string, joinAsRole?: 'teacher' | 'student') => void;
   leaveRoom: () => void;
   toggleTeacherFreeze: (isFrozen: boolean) => void;
@@ -1203,7 +1203,7 @@ export function useBackendSync(
   const createRoom = useCallback(
     (
       pin: string,
-      roomDomain: 'physics' | 'chemistry' | 'biology' | 'astronomy',
+      roomDomain: 'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth',
       moduleId: string,
       customRoomId?: string
     ) => {

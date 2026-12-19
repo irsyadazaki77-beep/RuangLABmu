@@ -815,6 +815,7 @@ export const PhysicsLabView: React.FC<PhysicsLabViewProps> = ({
               Mode Modul Fisika:
             </label>
             <select
+              aria-label="Mode Modul Fisika"
               value={params.mode}
               onChange={(e) => {
                 const nextMode = e.target.value as PhysicsParams['mode'];

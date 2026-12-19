@@ -54,8 +54,8 @@ export const Scene3DInspectorCard: React.FC<Scene3DInspectorCardProps> = ({
 
   const corridorClass = [
     'left-2.5 right-2.5 sm:left-3 sm:right-3',
-    isLeftOpen ? 'lg:left-[320px] xl:left-[340px]' : 'lg:left-3',
-    isRightOpen ? 'lg:right-[328px] xl:right-[348px]' : 'lg:right-3',
+    isLeftOpen ? 'lg:left-[264px] xl:left-[316px] 2xl:left-[332px]' : 'lg:left-3',
+    isRightOpen ? 'lg:right-[264px] xl:right-[320px] 2xl:right-[336px]' : 'lg:right-3',
   ].join(' ');
 
   const handleOpenParameters = () => {
@@ -79,7 +79,7 @@ export const Scene3DInspectorCard: React.FC<Scene3DInspectorCardProps> = ({
       data-testid="scene-3d-inspector-card"
       role="dialog"
       aria-label={`Inspeksi alat ${info.title}`}
-      className={`pointer-events-none absolute bottom-[96px] lg:bottom-[100px] z-30 flex justify-center ${corridorClass}`}
+      className={`pointer-events-none absolute bottom-[calc(var(--lab-dock-clearance,118px)+44px)] lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] z-30 flex justify-center ${corridorClass}`}
     >
       <div className="pointer-events-auto w-full max-w-[420px] rounded-xl studio-hud-surface shadow-xl p-3.5 space-y-2.5 text-[var(--comfort-hud-text)]">
         <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--comfort-border)]">

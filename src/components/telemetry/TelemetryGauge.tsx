@@ -53,6 +53,26 @@ const SEVERITY_META: Record<
   },
 };
 
+function formatCompactBound(val: number): string {
+  const abs = Math.abs(val);
+  if (abs >= 10000) {
+    const k = val / 1000;
+    return `${Number.isInteger(k) ? k : Number(k.toFixed(1))}k`;
+  }
+  if (abs >= 1000) {
+    const k = val / 1000;
+    return `${Number.isInteger(k) ? k : Number(k.toFixed(1))}k`;
+  }
+  return String(Number.isInteger(val) ? val : Number(val.toFixed(1)));
+}
+
+function formatCompactUnit(unit: string): string {
+  const trimmed = unit.trim();
+  if (/^gelembung\/menit$/i.test(trimmed)) return 'gel/mnt';
+  if (/^liter\/menit$/i.test(trimmed)) return 'L/mnt';
+  return trimmed;
+}
+
 export const TelemetryGauge: React.FC<TelemetryGaugeProps> = ({
   label,
   value,
@@ -76,7 +96,13 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = ({
   const span = Math.max(1e-9, max - min);
   const normalized = Math.min(1, Math.max(0, (safeVal - min) / span));
 
-  const severity = resolveGaugeSeverity(safeVal, max, warningThreshold, criticalThreshold);
+  const isPositiveEfficiencyMetric =
+    warningThreshold === undefined &&
+    criticalThreshold === undefined &&
+    /efisiensi|absorpsi|rendemen|yield/i.test(label);
+  const severity: TelemetryStatusSeverity = isPositiveEfficiencyMetric
+    ? 'nominal'
+    : resolveGaugeSeverity(safeVal, max, warningThreshold, criticalThreshold);
   const meta = SEVERITY_META[severity];
   const strokeColor =
     severity === 'critical'
@@ -120,7 +146,7 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = ({
       <div className="min-w-0">
         <span
           title={label}
-          className="block text-2xs font-semibold text-[var(--comfort-text)] leading-snug truncate"
+          className="block text-2xs font-semibold text-[var(--comfort-text)] leading-tight line-clamp-2 min-h-[2.2em]"
         >
           {label}
         </span>
@@ -189,12 +215,15 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = ({
       {/* Prominent Tabular Readout + Explicit Status & Range */}
       <div className="pt-1.5 border-t border-[var(--comfort-border)]/65 space-y-1">
         <div className="flex items-baseline justify-between gap-1 min-w-0">
-          <span className="font-mono text-base font-bold text-[var(--comfort-text)] tabular-nums tracking-tight truncate">
+          <span className="font-mono text-base font-bold text-[var(--comfort-text)] tabular-nums tracking-tight shrink-0">
             {safeVal.toFixed(decimals)}
           </span>
           {unit ? (
-            <span className="text-2xs font-mono font-medium text-[var(--comfort-text-muted)] shrink-0">
-              {unit}
+            <span
+              title={unit}
+              className="text-2xs font-mono font-medium text-[var(--comfort-text-muted)] truncate min-w-0"
+            >
+              {formatCompactUnit(unit)}
             </span>
           ) : null}
         </div>
@@ -207,8 +236,11 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = ({
             <span aria-hidden="true">{meta.symbol}</span>
             <span>{meta.statusText}</span>
           </span>
-          <span className="text-[var(--comfort-text-muted)]/80 truncate">
-            {Number.isInteger(min) ? min : Number(min.toFixed(1))}–{Number.isInteger(max) ? max : Math.ceil(max)}
+          <span
+            title={`${min}–${max}`}
+            className="text-[var(--comfort-text-muted)]/80 whitespace-nowrap shrink-0"
+          >
+            {formatCompactBound(min)}–{formatCompactBound(max)}
           </span>
         </div>
       </div>

@@ -56,7 +56,7 @@ export const SpatialTelemetryDrawer: React.FC<SpatialTelemetryDrawerProps> = ({
           animate="open"
           exit="closed"
           aria-label="Panel Telemetri, Rumus Hidup & Grafik"
-          className="hidden lg:flex flex-col absolute top-[64px] bottom-[58px] right-3 w-[300px] xl:w-[316px] z-20 rounded-xl studio-hud-surface text-[var(--comfort-text)] overflow-hidden"
+          className="hidden lg:flex flex-col absolute top-[64px] bottom-[var(--lab-dock-clearance,92px)] right-3 w-[248px] xl:w-[300px] 2xl:w-[316px] z-20 rounded-xl studio-hud-surface text-[var(--comfort-text)] overflow-hidden transition-[bottom] duration-200"
         >
           <div className="px-3.5 py-2.5 border-b border-[var(--comfort-border)]/80 space-y-1 shrink-0">
             <div className="flex items-center justify-between gap-2">

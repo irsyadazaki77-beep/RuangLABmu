@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import {
   Award,
   BarChart3,
@@ -44,6 +45,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCollabStore } from '../stores/useCollabStore';
 import { useLabStore } from '../stores/useLabStore';
 import { useUIStore } from '../stores/useUIStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import {
   loadLastOpenedModuleId,
   saveLastOpenedModuleId,
@@ -52,6 +54,7 @@ import {
   subscribeGamification,
   getLevelProgress,
   GamificationProfile,
+  SCIENTIFIC_BADGES_CATALOG,
 } from '../services/gamificationEngine';
 import {
   filterCurriculumChapters,
@@ -89,7 +92,7 @@ interface LabLobbyHubProps {
   badges?: ScientificBadge[];
   onCreateRoom?: (
     pin: string,
-    domain: 'physics' | 'chemistry' | 'biology' | 'astronomy',
+    domain: 'physics' | 'chemistry' | 'biology' | 'astronomy' | 'earth',
     moduleId: string,
     customRoomId?: string
   ) => void;
@@ -111,6 +114,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   onCreateRoom,
   onJoinRoom,
 }) => {
+  const { t } = useTranslation();
   const [jenjangFilter, setJenjangFilter] = useState<'all' | EducationTier>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'todo' | 'completed' | 'bookmarked'>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 1 | 2 | 3>('all');
@@ -199,6 +203,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
     loadLastOpenedModuleId()
   );
   const [dailyChallengeToast, setDailyChallengeToast] = useState<string | null>(null);
+  const [pendingDailyModule, setPendingDailyModule] = useState<ExperimentModule | null>(null);
   const [lanInfo, setLanInfo] = useState<{
     ip: string;
     port: number;
@@ -276,7 +281,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
   };
 
   const handleStartDailyLabChallenge = () => {
-    labSound.playSuccessChime();
+    labSound.playClick(640);
     const candidates = EXPERIMENT_CATALOG.filter((m) =>
       m.supportedTiers.includes(activeTier)
     );
@@ -284,18 +289,19 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
     const randomIdx = Math.floor(Math.random() * pool.length);
     const chosenModule = pool[randomIdx] || EXPERIMENT_CATALOG[0];
 
-    const res = claimDailyLabChallengeXP(
-      chosenModule.id,
-      chosenModule.title,
-      `${new Date().toISOString().slice(0, 10)}:${chosenModule.id}`
-    );
+    setPendingDailyModule(chosenModule);
+    const res = claimDailyLabChallengeXP(chosenModule.id, chosenModule.title);
     setGamificationProfile(res.profile);
-    saveLastOpenedModuleId(chosenModule.id);
-    setLastModuleId(chosenModule.id);
-    setDailyChallengeToast(
-      `Bonus +250 XP diklaim! Membuka: ${chosenModule.title}`
-    );
-    onSelectExperiment(chosenModule);
+    if (res.xpDelta > 0) {
+      labSound.playSuccessChime();
+      setDailyChallengeToast(
+        `Bonus +${res.xpDelta} XP diklaim! Tantangan hari ini: ${chosenModule.title}`
+      );
+    } else {
+      setDailyChallengeToast(
+        `Bonus harian sudah diklaim hari ini. Rekomendasi acak: ${chosenModule.title}`
+      );
+    }
   };
 
   const filteredChapters = useMemo(() => {
@@ -482,7 +488,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 aria-hidden="true"
               />
               <span className="font-sans font-semibold text-[var(--comfort-accent)]">
-                {lastOpenedModule ? 'Lanjutkan Praktikum' : 'Praktikum Unggulan'}
+                {lastOpenedModule ? t('lobby.continueLab') : t('lobby.featuredLab')}
               </span>
               <span aria-hidden="true" className="opacity-35">·</span>
               <span className="capitalize font-sans">{continueTargetModule.domain}</span>
@@ -521,9 +527,19 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   initial="hidden"
                   animate="visible"
                   exit="exit"
-                  className="px-3 py-1.5 rounded-lg bg-[var(--comfort-success-soft)] border border-[var(--comfort-success-border)] text-2xs font-semibold text-[var(--comfort-success)]"
+                  className="px-3 py-2 rounded-lg bg-[var(--comfort-success-soft)] border border-[var(--comfort-success-border)] text-2xs font-semibold text-[var(--comfort-success)] flex flex-wrap items-center justify-between gap-2"
                 >
-                  {dailyChallengeToast}
+                  <span>{dailyChallengeToast}</span>
+                  {pendingDailyModule && (
+                    <button
+                      type="button"
+                      data-testid="launch-daily-challenge-btn"
+                      onClick={() => handleSelectAndTrackExperiment(pendingDailyModule)}
+                      className="px-2.5 py-1 rounded-md comfort-btn-primary text-2xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {t('lobby.openChallenge')} →
+                    </button>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -544,7 +560,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 className="min-h-[42px] px-5 py-2.5 rounded-xl comfort-btn-primary font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shadow-xs"
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
-                <span>{lastOpenedModule ? 'Lanjutkan Praktikum' : 'Mulai Praktikum'}</span>
+                <span>{lastOpenedModule ? t('lobby.continueLab') : t('lobby.startLab')}</span>
               </motion.button>
 
               <button
@@ -558,12 +574,12 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 title="Rakit rangkaian listrik, optik, dan percobaan bebas tanpa batas"
               >
                 <Layers className="w-3.5 h-3.5 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
-                <span>Eksperimen Bebas</span>
+                <span>{t('lobby.freeExperiment')}</span>
               </button>
             </div>
 
             {/* Quiet Secondary Utility Links */}
-            <div className="pt-3.5 border-t border-[var(--comfort-border)]/75 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--comfort-text-muted)]">
+            <div className="pt-3.5 border-t border-[var(--comfort-border)]/75 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--comfort-text-muted)]">
               <button
                 type="button"
                 data-testid="lobby-open-beginner-tour-btn"
@@ -571,21 +587,21 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   labSound.playClick(620);
                   setOnboardingTourOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 font-semibold text-[var(--comfort-accent)] hover:underline transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] py-1 px-1 inline-flex items-center gap-1.5 font-semibold text-[var(--comfort-accent)] hover:underline transition-colors cursor-pointer whitespace-nowrap"
               >
                 <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Panduan Pemula</span>
+                <span>{t('lobby.beginnerGuide')}</span>
               </button>
 
               <button
                 type="button"
                 data-testid="daily-lab-challenge-btn"
                 onClick={handleStartDailyLabChallenge}
-                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] py-1 px-1 inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
                 title="Kerjakan tantangan eksperimen acak hari ini dan raih +250 XP"
               >
                 <Flame className="w-3.5 h-3.5 text-[var(--comfort-warning)] shrink-0" aria-hidden="true" />
-                <span>Tantangan Harian</span>
+                <span>{t('lobby.dailyChallenge')}</span>
               </button>
 
               {onOpenMysteryExam && (
@@ -595,9 +611,9 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                     labSound.playClick();
                     onOpenMysteryExam();
                   }}
-                  className="inline-flex items-center gap-1 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[32px] py-1 px-1 inline-flex items-center gap-1 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <span>Ujian Praktikum</span>
+                  <span>{t('lobby.practicalExam')}</span>
                 </button>
               )}
 
@@ -606,15 +622,19 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 data-testid="lobby-open-ai-mission-builder-btn"
                 onClick={() => {
                   labSound.playClick(620);
+                  if (!useAuthStore.getState().isTeacherAuthenticated()) {
+                    openModal('auth');
+                    return;
+                  }
                   if (userRole !== 'pengajar') {
                     setUserRole('pengajar');
                   }
                   openModal('ai-mission-builder');
                 }}
-                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] py-1 px-1 inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Compass className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                <span>Misi Guru</span>
+                <span>{t('lobby.teacherMission')}</span>
               </button>
 
               <button
@@ -624,10 +644,10 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                   labSound.playClick();
                   openModal('portfolio');
                 }}
-                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] py-1 px-1 inline-flex items-center gap-1.5 font-medium hover:text-[var(--comfort-text)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <BarChart3 className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                <span>Catatan Prestasi</span>
+                <span>{t('lobby.achievements')}</span>
               </button>
             </div>
           </div>
@@ -697,9 +717,11 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
             <div className="flex items-center justify-between text-2xs font-mono text-slate-300 tabular-nums">
               <span className="inline-flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5 text-teal-300 shrink-0" aria-hidden="true" />
-                <span>{recordsCount} observasi · {gamificationProfile.unlockedBadges.length}/5 lencana</span>
+                <span>
+                  {recordsCount} {t('lobby.observations')} · {gamificationProfile.unlockedBadges.length}/{SCIENTIFIC_BADGES_CATALOG.length} {t('nav.badges').toLowerCase()}
+                </span>
               </span>
-              <span className="font-semibold text-white">Kurikulum {domainCurriculumProgress.overallPct}%</span>
+              <span className="font-semibold text-white">{t('lobby.curriculum')} {domainCurriculumProgress.overallPct}%</span>
             </div>
           </div>
         </div>
@@ -715,11 +737,11 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <Compass className="w-4 h-4 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
             <h2 className="text-xs font-semibold text-[var(--comfort-text)] truncate">
-              Alur Praktikum 4 Langkah
+              {t('lobby.roadmapTitle')}
             </h2>
             {!roadmapExpanded && (
               <span className="hidden md:inline text-2xs text-[var(--comfort-text-muted)] truncate">
-                01. Pilih Topik · 02. Baca Persiapan · 03. Coba &amp; Catat Data · 04. Grafik &amp; Laporan
+                {t('lobby.roadmapSummary')}
               </span>
             )}
           </div>
@@ -739,9 +761,9 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 return next;
               });
             }}
-            className="text-2xs font-semibold text-[var(--comfort-accent)] hover:underline transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[32px] px-2 text-2xs font-semibold text-[var(--comfort-accent)] hover:underline transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            {roadmapExpanded ? 'Ringkas' : 'Lihat Detail'}
+            {roadmapExpanded ? t('lobby.collapse') : t('lobby.viewDetail')}
           </button>
         </div>
 
@@ -781,10 +803,10 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1 pt-1">
         <div>
           <h2 className="text-sm sm:text-base font-bold text-[var(--comfort-text)] tracking-tight">
-            Pilih Mata Pelajaran &amp; Topik Praktikum
+            {t('lobby.pickSubjectTitle')}
           </h2>
           <p className="text-xs text-[var(--comfort-text-muted)]">
-            Klik salah satu bidang ilmu di bawah, atau ketik nama topik yang ingin dipelajari.
+            {t('lobby.pickSubjectSubtitle')}
           </p>
         </div>
       </div>
@@ -825,7 +847,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                     inlineSearchRef.current?.blur();
                   }
                 }}
-                placeholder="Cari modul atau bab..."
+                placeholder={t('lobby.searchPlaceholder')}
                 aria-label="Cari modul praktikum di lobi"
                 className="w-full h-9 pl-8 pr-8 rounded-lg bg-[var(--comfort-surface-subtle)]/70 border border-transparent focus:border-[var(--comfort-accent)] focus:bg-[var(--comfort-surface)] focus:outline-none text-xs text-[var(--comfort-text)] placeholder-[var(--comfort-text-muted)] transition-colors"
               />
@@ -873,8 +895,8 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
             <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--comfort-surface-subtle)] shrink-0">
               {(
                 [
-                  { id: 'chapters', label: 'Bab', Icon: BookOpen },
-                  { id: 'all', label: 'Semua Modul', Icon: Layers },
+                  { id: 'chapters', label: t('lobby.chaptersTab'), Icon: BookOpen },
+                  { id: 'all', label: t('lobby.allModulesTab'), Icon: Layers },
                 ] as const
               ).map(({ id, label, Icon }) => {
                 const active = lobbyViewMode === id;
@@ -886,7 +908,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                       labSound.playClick();
                       setLobbyViewMode(id);
                     }}
-                    className={`relative px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    className={`relative min-h-[32px] px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       active
                         ? 'text-[var(--comfort-text)]'
                         : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
@@ -929,7 +951,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                         onTierChange(targetValue);
                       }
                     }}
-                    className={`relative px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`relative min-h-[32px] px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       active
                         ? 'text-[var(--comfort-accent)] font-semibold'
                         : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
@@ -942,7 +964,9 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                         className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--comfort-accent-soft)]"
                       />
                     )}
-                    <span className="relative z-10">{tierLabel}</span>
+                    <span className="relative z-10">
+                      {tierLabel === 'Semua' ? t('domains.all') : tierLabel === 'Mahasiswa' ? t('lobby.university') : tierLabel}
+                    </span>
                   </button>
                 );
               })}
@@ -1167,14 +1191,10 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setLobbySelectedDomain('all');
-                  setJenjangFilter('all');
-                  setLobbySearchQuery('');
-                }}
-                className="px-4 py-2 text-xs font-semibold rounded-lg comfort-btn-primary cursor-pointer"
+                onClick={handleResetAllFilters}
+                className="min-h-[36px] px-4 py-2 text-xs font-semibold rounded-lg comfort-btn-primary cursor-pointer"
               >
-                Reset Filter
+                {t('lobby.resetFilter')}
               </button>
             </div>
           ) : (

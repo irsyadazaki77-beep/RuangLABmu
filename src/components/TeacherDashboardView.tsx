@@ -172,12 +172,13 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
       if (low.includes('kim') || low.includes('chem')) return 'Kimia';
       if (low.includes('bio')) return 'Biologi';
       if (low.includes('astro')) return 'Astronomi';
+      if (low.includes('bumi') || low.includes('earth') || low.includes('geo')) return 'Kebumian';
       return d;
     };
     students.forEach((s) => domainSet.add(mapLabel(s.activeDomain)));
     records.forEach((r) => domainSet.add(mapLabel(r.domain)));
     const arr = Array.from(domainSet);
-    return arr.length > 0 ? arr.join(', ') : '4 Domain STEM';
+    return arr.length > 0 ? arr.join(', ') : '5 Domain STEM';
   }, [students, records]);
 
   const visibleStudents = students.filter((s) =>
@@ -192,9 +193,20 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         stu.activeDomain,
         stu.activeModuleTitle || stu.currentActivity
       );
-      const rSq = stu.rSquared ?? 0.94;
-      const simulatedDriftFactor = 1 - Math.max(0.008, (1 - rSq) * 0.35);
-      const observedVal = Number((targetSpec.targetValue * simulatedDriftFactor).toFixed(4));
+      const stuRecords = records.filter(
+        (r) =>
+          (r.studentName && r.studentName.toLowerCase() === stu.name.toLowerCase()) ||
+          (r.groupId && r.groupId === stu.groupId)
+      );
+      const numericY = stuRecords
+        .map((r) => r.numericY1)
+        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      const observedVal =
+        numericY.length > 0
+          ? Number((numericY.reduce((acc, v) => acc + v, 0) / numericY.length).toFixed(4))
+          : 0;
+      const rSq = stu.rSquared ?? 0;
+      const actualTrials = Math.max(stu.trialsRecorded, stuRecords.length);
       return evaluateTheoreticalSolverRubricGrade({
         studentId: stu.id,
         studentName: stu.name,
@@ -204,12 +216,24 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         observedValue: observedVal,
         theoreticalSolverValue: targetSpec.targetValue,
         rSquared: rSq,
-        relativeUncertaintyPct: Number(Math.max(1.1, (1 - rSq) * 28).toFixed(2)),
-        trialsRecorded: stu.trialsRecorded,
+        relativeUncertaintyPct:
+          numericY.length > 1
+            ? Number(
+                (
+                  (Math.sqrt(
+                    numericY.reduce((acc, v) => acc + Math.pow(v - observedVal, 2), 0) /
+                      (numericY.length - 1)
+                  ) /
+                    Math.max(0.0001, Math.abs(observedVal))) *
+                  100
+                ).toFixed(2)
+              )
+            : 0,
+        trialsRecorded: actualTrials,
         worksheetScore: stu.quizScore,
       });
     });
-  }, [visibleStudents]);
+  }, [records, visibleStudents]);
 
   const handleExportClassGradesCSV = () => {
     labSound.playClick();
@@ -257,19 +281,42 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         stu.activeDomain,
         stu.activeModuleTitle || stu.currentActivity
       );
-      const rSq = stu.rSquared ?? 0.94;
-      const simulatedDriftFactor = 1 - Math.max(0.008, (1 - rSq) * 0.35);
+      const stuRecords = records.filter(
+        (r) =>
+          (r.studentName && r.studentName.toLowerCase() === stu.name.toLowerCase()) ||
+          (r.groupId && r.groupId === stu.groupId)
+      );
+      const numericY = stuRecords
+        .map((r) => r.numericY1)
+        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      const observedVal =
+        numericY.length > 0
+          ? Number((numericY.reduce((acc, v) => acc + v, 0) / numericY.length).toFixed(4))
+          : 0;
+      const rSq = stu.rSquared ?? 0;
       const baseEval = evaluateTheoreticalSolverRubricGrade({
         studentId: stu.id,
         studentName: stu.name,
         groupId: stu.groupId,
         domain: stu.activeDomain,
         moduleTitle: stu.activeModuleTitle || stu.currentActivity,
-        observedValue: Number((targetSpec.targetValue * simulatedDriftFactor).toFixed(4)),
+        observedValue: observedVal,
         theoreticalSolverValue: targetSpec.targetValue,
         rSquared: rSq,
-        relativeUncertaintyPct: Number(Math.max(1.1, (1 - rSq) * 28).toFixed(2)),
-        trialsRecorded: stu.trialsRecorded,
+        relativeUncertaintyPct:
+          numericY.length > 1
+            ? Number(
+                (
+                  (Math.sqrt(
+                    numericY.reduce((acc, v) => acc + Math.pow(v - observedVal, 2), 0) /
+                      (numericY.length - 1)
+                  ) /
+                    Math.max(0.0001, Math.abs(observedVal))) *
+                  100
+                ).toFixed(2)
+              )
+            : 0,
+        trialsRecorded: Math.max(stu.trialsRecorded, stuRecords.length),
         worksheetScore: stu.quizScore,
       });
       const ov = gradeOverrides[stu.id];
@@ -299,9 +346,9 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Compact Single-Row Scannable KPI Metric Bar */}
-      <div className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--comfort-border)]">
+      <div className="bg-[var(--comfort-surface)] border border-[var(--comfort-border)] rounded-xl grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
         <div
-          className="px-4 py-3 flex items-center justify-between gap-2"
+          className="px-4 py-3 flex items-center justify-between gap-2 border-b border-r lg:border-b-0 border-[var(--comfort-border)]"
           title={`Terbagi dalam ${uniqueGroupCount} kelompok praktikum kolaboratif`}
         >
           <div>
@@ -319,7 +366,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         </div>
 
         <div
-          className="px-4 py-3 flex items-center justify-between gap-2"
+          className="px-4 py-3 flex items-center justify-between gap-2 border-b lg:border-b-0 lg:border-r border-[var(--comfort-border)]"
           title={`Domain aktif: ${activeDomainsLabel} · Target capaian 80%`}
         >
           <div>
@@ -335,7 +382,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         </div>
 
         <div
-          className="px-4 py-3 flex items-center justify-between gap-2"
+          className="px-4 py-3 flex items-center justify-between gap-2 border-r border-[var(--comfort-border)]"
           title="Total data percobaan siswa yang siap dievaluasi dan diekspor ke CSV"
         >
           <div>

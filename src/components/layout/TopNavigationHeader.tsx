@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Atom, Award, CheckCircle2, HelpCircle, Search, X, Zap } from 'lucide-react';
+import { AlertTriangle, Atom, Award, CheckCircle2, HelpCircle, Search, X, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { ExperimentModule } from '../../registry/experimentRegistry';
@@ -110,6 +110,8 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
     toggleLiteDeviceMode,
     liteModeNotification,
     setLiteModeNotification,
+    systemNotice,
+    setSystemNotice,
     projectorMode,
     toggleProjectorMode,
     teacherViewMode,
@@ -128,6 +130,8 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
       toggleLiteDeviceMode: s.toggleLiteDeviceMode,
       liteModeNotification: s.liteModeNotification,
       setLiteModeNotification: s.setLiteModeNotification,
+      systemNotice: s.systemNotice,
+      setSystemNotice: s.setSystemNotice,
       projectorMode: s.projectorMode,
       toggleProjectorMode: s.toggleProjectorMode,
       teacherViewMode: s.teacherViewMode,
@@ -158,7 +162,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
   const [isGradebookOpen, setIsGradebookOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
-  const [shareToastVisible, setShareToastVisible] = useState(false);
+  const [shareToastState, setShareToastState] = useState<{ ok: boolean; text: string } | null>(null);
   const [isConnectivityTooltipOpen, setIsConnectivityTooltipOpen] = useState(false);
 
   const prefsContainerRef = useRef<HTMLDivElement>(null);
@@ -309,19 +313,39 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
       workflowStep,
       activeRoomId
     );
+    let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
+        copied = true;
       }
     } catch {
-      // fallback if clipboard permission denied in iframe
+      copied = false;
     }
-    setShareToastVisible(true);
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = shareUrl;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(temp);
+      } catch {
+        copied = false;
+      }
+    }
+    setShareToastState(
+      copied
+        ? { ok: true, text: 'Tautan praktikum berhasil disalin!' }
+        : { ok: false, text: `Gagal menyalin otomatis. Salin manual: ${shareUrl}` }
+    );
     if (shareToastTimerRef.current) clearTimeout(shareToastTimerRef.current);
     shareToastTimerRef.current = setTimeout(() => {
       shareToastTimerRef.current = null;
-      setShareToastVisible(false);
-    }, 2800);
+      setShareToastState(null);
+    }, copied ? 2800 : 6000);
   };
 
 
@@ -347,10 +371,10 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
     <>
       {!isFullBleedActiveLab && (
         <header
-          className="sticky top-0 shrink-0 h-14 comfort-header-surface flex flex-nowrap items-center justify-between gap-x-2.5 lg:gap-3 px-3 sm:px-5 border-b border-[var(--comfort-border)] text-[var(--comfort-text)] z-40 select-none transition-colors duration-200"
+          className="sticky top-0 shrink-0 h-14 comfort-header-surface flex flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2.5 lg:gap-3 px-2.5 sm:px-5 border-b border-[var(--comfort-border)] text-[var(--comfort-text)] z-40 select-none transition-colors duration-200 overflow-x-clip"
         >
           {/* Zone 1: Brand Wordmark + Concise Module Breadcrumb */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -358,7 +382,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
                 setIsLobbyMode(true);
               }}
               aria-label="Kembali ke RuangLABmu Lobby"
-              className="flex items-center gap-2 min-h-[36px] shrink-0 cursor-pointer hover:opacity-85 transition-opacity rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] whitespace-nowrap"
+              className="flex items-center gap-1.5 sm:gap-2 min-h-[36px] shrink-0 cursor-pointer hover:opacity-85 transition-opacity rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] whitespace-nowrap"
             >
               <span className="w-7 h-7 rounded-lg bg-[var(--comfort-accent-solid)] flex items-center justify-center shrink-0 shadow-sm ring-1 ring-inset ring-white/25">
                 <Atom className="w-4 h-4 text-white" aria-hidden="true" />
@@ -369,7 +393,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
             </button>
 
             {!isLobbyMode && userRole === 'siswa' && (
-              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pl-2 border-l border-[var(--comfort-border)] text-xs">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pl-1.5 sm:pl-2 border-l border-[var(--comfort-border)] text-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -410,7 +434,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
           )}
 
           {/* Zone 3: Quick Command Palette (Ctrl+K) · Cara Pakai · Connectivity · Meja Bersama · Profile & Settings */}
-          <div className="flex items-center gap-1.5 shrink-0 relative">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
             <button
               type="button"
               data-testid="top-nav-command-palette-btn"
@@ -420,10 +444,10 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
               }}
               aria-label="Cari Cepat & Pintasan (Ctrl+K)"
               title="Cari modul atau jalankan aksi cepat (Pintasan: Ctrl+K)"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] border border-transparent hover:border-[var(--comfort-border)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+              className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[32px] px-1.5 sm:px-2.5 rounded-lg text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] border border-transparent hover:border-[var(--comfort-border)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
             >
               <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline">Cari Cepat</span>
+              <span className="hidden xl:inline">{t('nav.search')}</span>
               <kbd className="hidden lg:inline-block px-1 py-0.5 rounded bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)] font-mono text-2xs leading-none opacity-80">
                 Ctrl+K
               </kbd>
@@ -438,10 +462,10 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
               }}
               aria-label="Buka Panduan Cara Pakai RuangLABmu"
               title="Lihat panduan singkat cara menggunakan laboratorium"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--comfort-text-muted)] hover:text-[var(--comfort-accent)] hover:bg-[var(--comfort-surface-subtle)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
             >
               <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Cara Pakai</span>
+              <span>{t('lobby.helpGuide')}</span>
             </button>
 
             <ConnectivityPopover
@@ -526,14 +550,33 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
         </div>
       )}
 
-      {shareToastVisible && (
+      {shareToastState && (
         <div
           role="status"
           data-testid="share-link-toast"
-          className="fixed top-16 right-4 z-50 px-3.5 py-2 rounded-lg bg-[var(--comfort-accent-solid)] text-white text-xs font-semibold shadow-lg flex items-center gap-2"
+          className={`fixed top-16 right-4 z-50 max-w-[calc(100vw-32px)] px-3.5 py-2 rounded-lg text-white text-xs font-semibold shadow-lg flex items-center gap-2 ${
+            shareToastState.ok ? 'bg-[var(--comfort-accent-solid)]' : 'bg-amber-700'
+          }`}
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>Tautan praktikum berhasil disalin!</span>
+          {shareToastState.ok ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+          )}
+          <span className="break-all">{shareToastState.text}</span>
+        </div>
+      )}
+
+      {systemNotice && (
+        <div
+          role="alert"
+          data-testid="system-notice-toast"
+          onClick={() => setSystemNotice(null)}
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs font-semibold shadow-lg flex items-center gap-2 cursor-pointer"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{systemNotice}</span>
+          <span className="text-2xs underline opacity-90 shrink-0">Tutup</span>
         </div>
       )}
 

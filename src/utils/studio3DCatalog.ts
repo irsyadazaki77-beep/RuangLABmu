@@ -108,9 +108,9 @@ const CHEMISTRY_CAMERAS: ModeCameraMap = {
     focus: { pos: [2.0, 2.5, 5.4], target: [0.0, 1.45, 0.0] },
   },
   titration: {
-    isometric: { pos: [5.6, 6.2, 14.4], target: [0.15, 2.55, 0.0] },
-    front: { pos: [0.15, 3.3, 14.8], target: [0.15, 2.55, 0.0] },
-    top: { pos: [0.0, 15.2, 0.5], target: [0.0, 1.8, 0.0] },
+    isometric: { pos: [6.0, 6.4, 16.6], target: [0.15, 3.05, 0.0] },
+    front: { pos: [0.15, 3.6, 17.0], target: [0.15, 3.05, 0.0] },
+    top: { pos: [0.0, 15.8, 0.5], target: [0.0, 1.8, 0.0] },
     focus: { pos: [2.2, 2.5, 5.8], target: [0.0, 1.65, 0.0] },
   },
   electrochemistry: {
@@ -195,10 +195,10 @@ const BIOLOGY_CAMERAS: ModeCameraMap = {
     focus: { pos: [1.4, 0.85, 3.8], target: [0.15, 0.05, 0.0] },
   },
   'anatomy-lungs': {
-    isometric: { pos: [0.0, 1.55, 7.3], target: [0.0, 0.15, 0.0] },
-    front: { pos: [0.0, 0.85, 7.7], target: [0.0, 0.15, 0.0] },
-    top: { pos: [0.0, 7.8, 0.5], target: [0.0, 0.0, 0.0] },
-    focus: { pos: [1.35, 0.85, 4.0], target: [0.0, 0.15, 0.0] },
+    isometric: { pos: [0.15, 1.25, 8.8], target: [0.22, -0.05, 0.0] },
+    front: { pos: [0.15, 0.75, 9.2], target: [0.22, -0.05, 0.0] },
+    top: { pos: [0.0, 8.2, 0.5], target: [0.0, 0.0, 0.0] },
+    focus: { pos: [1.35, 0.85, 4.4], target: [0.0, 0.1, 0.0] },
   },
   'anatomy-neuron': {
     isometric: { pos: [0.5, 1.65, 7.8], target: [0.0, 0.1, 0.0] },
@@ -240,10 +240,10 @@ const ASTRONOMY_CAMERAS: ModeCameraMap = {
     focus: { pos: [0.0, 1.3, 8.8], target: [0, 0.85, 0] },
   },
   wien: {
-    isometric: { pos: [3.4, 4.0, 10.6], target: [0, 0.1, 0] },
-    front: { pos: [0.0, 1.3, 11.4], target: [0, 0.1, 0] },
-    top: { pos: [0.0, 14.2, 0.5], target: [0, 0, 0] },
-    focus: { pos: [2.2, 2.2, 7.2], target: [0, 0.1, 0] },
+    isometric: { pos: [0.0, 2.8, 17.8], target: [-0.25, -0.15, 0] },
+    front: { pos: [0.0, 0.8, 18.6], target: [-0.25, -0.15, 0] },
+    top: { pos: [0.0, 20.5, 0.5], target: [-0.25, 0, 0] },
+    focus: { pos: [0.0, 1.5, 12.2], target: [-0.25, -0.15, 0] },
   },
   hubble: {
     isometric: { pos: [2.2, 8.2, 14.0], target: [0, 0, 0] },

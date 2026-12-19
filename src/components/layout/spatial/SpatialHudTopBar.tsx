@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { MODAL_POPOVER_VARIANTS, SPRING_TACTILE } from '../../../styles/motionPresets';
 import { labSound } from '../../../utils/soundEngine';
+import { useUIStore } from '../../../stores/useUIStore';
+import type { ComfortThemeMode } from '../../ui/VisualComfortToolbar';
 
 export interface SpatialHudTopBarProps {
   domainLabel: string;
@@ -118,6 +120,8 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
   const [displayPopoverOpen, setDisplayPopoverOpen] = useState(false);
   const [helpPopoverOpen, setHelpPopoverOpen] = useState(false);
   const [customHelpReason, setCustomHelpReason] = useState('');
+  const comfortTheme = useUIStore((s) => s.comfortPrefs.theme);
+  const setComfortPrefs = useUIStore((s) => s.setComfortPrefs);
   const displayPopoverRef = useRef<HTMLDivElement>(null);
   const helpPopoverRef = useRef<HTMLDivElement>(null);
 
@@ -185,7 +189,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           type="button"
           onClick={onRequestExitToLobby}
           aria-label="Kembali ke Beranda Laboratorium"
-          className="font-medium text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-accent)] transition-colors cursor-pointer shrink-0 rounded whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
+          className="min-h-[32px] px-1.5 font-medium text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-accent)] transition-colors cursor-pointer shrink-0 rounded whitespace-nowrap inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)]"
         >
           Beranda
         </button>
@@ -357,6 +361,39 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
                 >
                   {Math.round(fps)} FPS · {qualityTier}
                 </span>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-2xs font-medium text-[var(--comfort-text-muted)]">
+                  Tema Kenyamanan Mata
+                </label>
+                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--comfort-surface-subtle)] border border-[var(--comfort-border)]">
+                  {(
+                    [
+                      { id: 'light', label: 'Terang' },
+                      { id: 'sepia', label: 'Sepia' },
+                      { id: 'dark', label: 'Gelap' },
+                    ] as Array<{ id: ComfortThemeMode; label: string }>
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`hud-theme-btn-${item.id}`}
+                      aria-pressed={comfortTheme === item.id}
+                      onClick={() => {
+                        labSound.playClick();
+                        setComfortPrefs({ theme: item.id });
+                      }}
+                      className={`min-h-[30px] rounded-md text-2xs font-semibold cursor-pointer transition-colors ${
+                        comfortTheme === item.id
+                          ? 'comfort-tab-active'
+                          : 'text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-1">

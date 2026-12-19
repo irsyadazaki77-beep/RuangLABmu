@@ -147,6 +147,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
   const prevRecordsCountRef = useRef<number>(recordsCount);
   const recordPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const snapshotPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dockContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const unsub = aiVoiceAssistant.subscribe((next) => setVoiceState(next));
@@ -311,19 +312,52 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [is3DStageActive, isShortcutsOpen]);
 
-  if (!is3DStageActive) {
-    return null;
-  }
-
   const safeTimelineMaxIdx = Math.max(0, timelineCount - 1);
   const safeTimelineVal = Math.max(0, Math.min(safeTimelineMaxIdx, timelineCursor));
   const isReadyForAnalysis = recordsCount >= 3;
   const isMobileSheetOpen = mobileTab === 'variables' || mobileTab === 'telemetry';
   const showScrubberRow = timelineCount > 1 && (isScrubberOpen || isTimeTraveling);
 
+  useEffect(() => {
+    if (!is3DStageActive) {
+      document.documentElement.style.removeProperty('--lab-dock-clearance');
+      return;
+    }
+    const el = dockContainerRef.current;
+    if (!el) return;
+
+    const updateClearance = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height <= 0 || rect.width <= 0) {
+        document.documentElement.style.setProperty(
+          '--lab-dock-clearance',
+          window.innerWidth >= 1024 ? '14px' : '64px'
+        );
+        return;
+      }
+      const clearance = Math.max(12, Math.ceil(window.innerHeight - rect.top + 8));
+      document.documentElement.style.setProperty('--lab-dock-clearance', `${clearance}px`);
+    };
+
+    updateClearance();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateClearance) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', updateClearance);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateClearance);
+      document.documentElement.style.removeProperty('--lab-dock-clearance');
+    };
+  }, [is3DStageActive, isDockCollapsed, isMobileSheetOpen, showScrubberRow, gestureHintDismissed, hasRecordedInSession, recordsCount, recordToastLabel, isMobileToolsOpen]);
+
+  if (!is3DStageActive) {
+    return null;
+  }
+
   if (isDockCollapsed) {
     return (
       <div
+        ref={dockContainerRef}
         data-testid="lab-control-dock-collapsed"
         className={`${
           isMobileSheetOpen ? 'hidden lg:flex' : 'flex'
@@ -361,6 +395,7 @@ export const LabControlDock: React.FC<LabControlDockProps> = ({
 
   return (
     <div
+      ref={dockContainerRef}
       role="toolbar"
       data-testid="lab-control-dock"
       aria-label="Dock Kontrol Cepat RuangLABmu"

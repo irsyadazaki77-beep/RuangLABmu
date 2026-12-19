@@ -382,8 +382,8 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
 
   const centerCorridorClass = [
     'left-2.5 right-2.5 sm:left-3 sm:right-3',
-    isLeftVisible ? 'lg:left-[320px] xl:left-[340px]' : 'lg:left-3',
-    isRightVisible ? 'lg:right-[328px] xl:right-[348px]' : 'lg:right-3',
+    isLeftVisible ? 'lg:left-[264px] xl:left-[316px] 2xl:left-[332px]' : 'lg:left-3',
+    isRightVisible ? 'lg:right-[264px] xl:right-[320px] 2xl:right-[336px]' : 'lg:right-3',
   ].join(' ');
 
   if (isMiniViewportMode) {

@@ -732,6 +732,7 @@ export const ChemistryLabView: React.FC<ChemistryLabViewProps> = ({
               Mode Modul Kimia:
             </label>
             <select
+              aria-label="Mode Modul Kimia"
               value={params.mode}
               onChange={(e) => {
                 const nextMode = e.target.value as ChemistryParams['mode'];

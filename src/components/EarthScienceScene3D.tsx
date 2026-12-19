@@ -84,6 +84,7 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
     isFullscreen,
     handleToggleFullscreen,
     activePreset,
+    setActivePreset,
     handleSelectCameraPreset,
     dragToast,
     setDragToast,
@@ -131,8 +132,9 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
 
   useEffect(() => {
     setInspectedPart(null);
+    setActivePreset('isometric');
     cameraCtrlRef.current?.setPreset('isometric');
-  }, [moduleId, cameraCtrlRef]);
+  }, [moduleId, cameraCtrlRef, setActivePreset]);
 
   useEffect(() => {
     syncConceptLabelsRef.current?.();
@@ -157,6 +159,7 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
         near: 0.1,
         far: 200,
         position: initialPose.pos,
+        lookAt: initialPose.target,
       },
       controls: {
         target: initialPose.target,
@@ -1759,6 +1762,8 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
       seabedShape.lineTo(-3.8, 0.34); // Deep abyssal ocean trench
       seabedShape.closePath();
 
+      const tsunamiCrustTex = createGeologicalStrataTextures('crust');
+      if (tsunamiCrustTex) extraDisposables.push(tsunamiCrustTex);
       const seabedGeo = new THREE.ExtrudeGeometry(seabedShape, {
         depth: flumeDepth - 0.06,
         bevelEnabled: false,
@@ -1766,7 +1771,15 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
       seabedGeo.translate(0, 0, -(flumeDepth - 0.06) * 0.5);
       const seabedMesh = new THREE.Mesh(
         seabedGeo,
-        new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.88 })
+        new THREE.MeshStandardMaterial({
+          color: tsunamiCrustTex ? 0xc8c3bc : 0x78716c,
+          map: tsunamiCrustTex?.map ?? null,
+          normalMap: tsunamiCrustTex?.normalMap ?? null,
+          normalScale: new THREE.Vector2(0.8, 0.8),
+          roughnessMap: tsunamiCrustTex?.roughnessMap ?? null,
+          roughness: 0.88,
+          metalness: 0.04,
+        })
       );
       seabedMesh.castShadow = true;
       seabedMesh.receiveShadow = true;
@@ -1781,52 +1794,99 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
       };
       rootGroup.add(seabedMesh);
 
-      // Green Coastal Vegetation Cap & Miniature Coastal Town + Lighthouse on right shore
+      // Coastal Sand Beach Apron + Muted Olive Coastal Bluff Plateau
+      const beachApron = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.06, flumeDepth - 0.1),
+        new THREE.MeshStandardMaterial({ color: 0xd6c39c, roughness: 0.94, metalness: 0.0 })
+      );
+      beachApron.position.set(2.38, 1.62, 0);
+      beachApron.rotation.z = 0.24;
+      beachApron.receiveShadow = true;
+      rootGroup.add(beachApron);
+
       const coastGrass = new THREE.Mesh(
-        new THREE.BoxGeometry(1.36, 0.08, flumeDepth - 0.08),
-        new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.86 })
+        new THREE.BoxGeometry(1.36, 0.09, flumeDepth - 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x5c7a3b, roughness: 0.9, metalness: 0.02 })
       );
       coastGrass.position.set(3.12, 1.93, 0);
       coastGrass.receiveShadow = true;
       rootGroup.add(coastGrass);
 
-      // Coastal Seawall, Evacuation Shelter, Houses, Trees & Striped Rotating Lighthouse
+      // Coastal Concrete Seawall with Cap Coping, Architectural Coastal Buildings & Multi-Tier Pines
       const seawall = new THREE.Mesh(
         new THREE.BoxGeometry(0.18, 0.38, flumeDepth - 0.12),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 })
+        new THREE.MeshStandardMaterial({ color: 0x8b95a5, roughness: 0.82, metalness: 0.08 })
       );
       seawall.position.set(2.48, 1.76, 0);
-      rootGroup.add(seawall);
+      const seawallCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.045, flumeDepth - 0.1),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.68, metalness: 0.12 })
+      );
+      seawallCap.position.set(2.48, 1.97, 0);
+      rootGroup.add(seawall, seawallCap);
 
-      const houseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
-      const shelterMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45 });
+      const plasterWallMat = new THREE.MeshStandardMaterial({ color: 0xedeae2, roughness: 0.78 });
+      const plinthMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+      const terracottaRoofMat = new THREE.MeshStandardMaterial({ color: 0xa8553b, roughness: 0.72 });
+      const slateRoofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65, metalness: 0.18 });
+      const shelterWallMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.58 });
+      const windowBandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.22, metalness: 0.55 });
       [
-        [2.95, -0.62, 0.24],
-        [3.38, 0.38, 0.26],
-        [3.35, -0.18, 0.44],
-      ].forEach(([hx, hz, hh], idx) => {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, hh, 0.28), idx === 2 ? shelterMat : houseMat);
-        body.position.set(hx, 1.97 + hh * 0.5, hz);
+        [2.98, -0.62, 0.24, false],
+        [3.42, 0.4, 0.26, false],
+        [3.38, -0.16, 0.42, true],
+      ].forEach(([hx, hz, hh, isShelter]) => {
+        const x = hx as number;
+        const z = hz as number;
+        const h = hh as number;
+        const shelter = isShelter as boolean;
+        const bGroup = new THREE.Group();
+        bGroup.position.set(x, 1.975, z);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 0.31), plinthMat);
+        plinth.position.y = 0.02;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, h, 0.28), shelter ? shelterWallMat : plasterWallMat);
+        body.position.y = 0.04 + h * 0.5;
         body.castShadow = true;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.16, 4), roofMat);
-        roof.position.set(hx, 1.97 + hh + 0.08, hz);
+        body.receiveShadow = true;
+        const winBand = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.055, 0.18), windowBandMat);
+        winBand.position.y = 0.04 + h * 0.58;
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(0.26, 0.14, 4),
+          shelter ? slateRoofMat : terracottaRoofMat
+        );
+        roof.position.y = 0.04 + h + 0.07;
         roof.rotation.y = Math.PI / 4;
-        rootGroup.add(body, roof);
+        roof.castShadow = true;
+        bGroup.add(plinth, body, winBand, roof);
+        rootGroup.add(bGroup);
       });
 
-      const coastalTreeMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.82 });
-      const coastalTrunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+      const coastalPineMats = [
+        new THREE.MeshStandardMaterial({ color: 0x2d5a3c, roughness: 0.88 }),
+        new THREE.MeshStandardMaterial({ color: 0x366b46, roughness: 0.86 }),
+        new THREE.MeshStandardMaterial({ color: 0x244c33, roughness: 0.9 }),
+      ];
+      const coastalTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 });
       [
-        [2.82, -0.95],
-        [3.12, 0.92],
-        [3.52, -0.82],
-      ].forEach(([tx, tz]) => {
-        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.2, 8), coastalTrunkMat);
-        tr.position.set(tx, 2.06, tz);
-        const cr = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 8), coastalTreeMat);
-        cr.position.set(tx, 2.26, tz);
-        rootGroup.add(tr, cr);
+        [2.82, -0.95, 0.95],
+        [3.12, 0.92, 1.08],
+        [3.52, -0.82, 0.88],
+        [3.58, 0.82, 0.78],
+      ].forEach(([tx, tz, sc], idx) => {
+        const tGroup = new THREE.Group();
+        tGroup.position.set(tx, 1.975, tz);
+        tGroup.scale.setScalar(sc);
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.18, 8), coastalTrunkMat);
+        tr.position.y = 0.09;
+        const mat = coastalPineMats[idx % coastalPineMats.length];
+        const tier1 = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.16, 9), mat);
+        tier1.position.y = 0.22;
+        const tier2 = new THREE.Mesh(new THREE.ConeGeometry(0.112, 0.15, 9), mat);
+        tier2.position.y = 0.31;
+        const tier3 = new THREE.Mesh(new THREE.ConeGeometry(0.074, 0.12, 9), mat);
+        tier3.position.y = 0.39;
+        tGroup.add(tr, tier1, tier2, tier3);
+        rootGroup.add(tGroup);
       });
 
       // Multi-part Red & White Striped Coastal Lighthouse + Lantern Room + Rotating Searchlight Beam
@@ -1896,15 +1956,18 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
       tsunamiWaveMesh.name = 'Muka Gelombang Tsunami (Efek Shoaling Hukum Green)';
       rootGroup.add(tsunamiWaveMesh);
 
-      // Dynamic Shoaling Whitecap Foam Crests along shallow wave fronts
+      // Dynamic Shoaling Whitecap Foam Streaks along shallow wave fronts (sleek flattened translucent foam)
       const foamCount = 54;
       tsunamiFoamInst = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(0.075, 8, 8),
+        new THREE.SphereGeometry(0.064, 8, 6),
         new THREE.MeshStandardMaterial({
-          color: 0xf8fafc,
+          color: 0xf0f9ff,
           emissive: 0xe0f2fe,
-          emissiveIntensity: 0.45,
-          roughness: 0.4,
+          emissiveIntensity: 0.32,
+          roughness: 0.55,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
         }),
         foamCount
       );
@@ -2368,23 +2431,31 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
 
     const projectionVec = new THREE.Vector3();
     const labelSlotIds = ['c1', 'c2'] as const;
+    const reusableLabelEntries: ConceptLabelProjectionEntry[] = [
+      { dom: undefined, worldPos: new THREE.Vector3(), text: '', active: false },
+      { dom: undefined, worldPos: new THREE.Vector3(), text: '', active: false },
+    ];
     const syncConceptLabels = () => {
       const w = container.clientWidth || 760;
       const h = container.clientHeight || 380;
       const visible = showConceptLabelsRef.current;
-      const entries: ConceptLabelProjectionEntry[] = anchorDefs.slice(0, 2).map((def, idx) => {
-        def.obj.getWorldPosition(projectionVec);
-        const worldPos = projectionVec.clone();
-        worldPos.y += def.offsetY;
-        const slotId = labelSlotIds[idx] ?? 'c1';
-        return {
-          dom: conceptDomRef.current[slotId],
-          worldPos,
-          text: def.text,
-          active: visible,
-        };
-      });
-      updateProjectedConceptLabels(entries, camera, w, h, visible, projectionVec);
+      const count = Math.min(2, anchorDefs.length);
+      for (let i = 0; i < 2; i++) {
+        const entry = reusableLabelEntries[i];
+        const slotId = labelSlotIds[i];
+        entry.dom = conceptDomRef.current[slotId];
+        if (i < count) {
+          const def = anchorDefs[i];
+          def.obj.getWorldPosition(entry.worldPos);
+          entry.worldPos.y += def.offsetY;
+          entry.text = def.text;
+          entry.active = visible;
+        } else {
+          entry.text = '';
+          entry.active = false;
+        }
+      }
+      updateProjectedConceptLabels(reusableLabelEntries, camera, w, h, visible, projectionVec);
     };
     syncConceptLabelsRef.current = syncConceptLabels;
 
@@ -2911,9 +2982,9 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
               const warpedPhase = u * 7.2 + Math.pow(u, 2.5) * 4.6 - simClock * speedVisual;
               const sinP = Math.sin(warpedPhase);
               const ySurf = 1.58 + sinP * ampScale * shoalBoost + Math.pow(Math.max(0, sinP), 3) * ampScale * shoalBoost * 0.55;
-              const crestVis = sinP > 0.35 ? (sinP - 0.35) * 1.55 * Math.min(1.3, 0.6 + u * 0.7) : 0.001;
-              tempMatrix.makeTranslation(xWorld, ySurf, zWorld);
-              tempScaleVec.set(crestVis * 1.3, crestVis * 0.65, crestVis * 1.1);
+              const crestVis = sinP > 0.38 ? (sinP - 0.38) * 1.48 * Math.min(1.25, 0.6 + u * 0.65) : 0.001;
+              tempMatrix.makeTranslation(xWorld, ySurf + 0.01, zWorld);
+              tempScaleVec.set(crestVis * 1.15, crestVis * 0.22, crestVis * 1.85);
               tempMatrix.scale(tempScaleVec);
               tsunamiFoamInst.setMatrixAt(i, tempMatrix);
             }
@@ -2958,6 +3029,7 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
       },
     });
 
+    controls.update();
     syncConceptLabels();
 
     return () => {
@@ -2992,7 +3064,7 @@ const EarthScienceScene3DInner: React.FC<EarthScienceScene3DProps> = ({
       />
 
       {dragToast && (
-        <div className="pointer-events-none absolute bottom-[96px] lg:bottom-[100px] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-emerald-500/45 px-4 py-1.5 shadow-2xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
+        <div className="pointer-events-none absolute bottom-[calc(var(--lab-dock-clearance,118px)+44px)] lg:bottom-[calc(var(--lab-dock-clearance,92px)+44px)] left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-xl studio-hud-surface border border-emerald-500/45 px-4 py-1.5 shadow-2xl z-30 text-xs font-mono text-[var(--comfort-hud-text)]">
           <span>
             Menyetel 3D: {dragToast.label} ={' '}
             <b className="text-emerald-700 dark:text-emerald-300">{dragToast.value}</b>

@@ -7,8 +7,6 @@ import {
   createGraduatedScaleTexture,
   createInstancedParticlePool,
   createInstrumentPanelTexture,
-  createVectorArrowGroup,
-  orientAndScaleVectorArrow,
   type InstancedParticlePool,
   updateInstrumentPanelTexture,
   wavelengthNmToHex,
@@ -342,30 +340,31 @@ export function buildPhotosynthesisRig(ctx: BiologyRigSharedContext): BiologyRig
   });
   apparatusGroup.add(plantGroup);
 
-  // Grounded circular specimen pedestal for zoomed cellular chloroplast & organelle inspection
+  // Grounded circular specimen dish for zoomed cellular chloroplast & organelle inspection
   const specimenStandGroup = new THREE.Group();
-  specimenStandGroup.position.set(2.45, 0, 0);
+  specimenStandGroup.position.set(2.45, 0, 0.35);
+  specimenStandGroup.scale.setScalar(0.86);
   const pedestalBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.68, 0.76, 0.14, 32),
-    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.3 })
+    new THREE.CylinderGeometry(0.68, 0.78, 0.12, 32),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.34 })
   );
-  pedestalBase.position.y = 0.07;
+  pedestalBase.position.y = 0.06;
   pedestalBase.castShadow = true;
   pedestalBase.receiveShadow = true;
   const pedestalStem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.14, 0.56, 18),
+    new THREE.CylinderGeometry(0.11, 0.15, 0.32, 18),
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.24 })
   );
-  pedestalStem.position.y = 0.42;
+  pedestalStem.position.y = 0.26;
   pedestalStem.castShadow = true;
   const specimenDishRim = new THREE.Mesh(
     new THREE.TorusGeometry(0.66, 0.032, 12, 36),
     brassSpacerMat
   );
   specimenDishRim.rotation.x = Math.PI / 2;
-  specimenDishRim.position.y = 0.72;
+  specimenDishRim.position.y = 0.46;
   const specimenGlassDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.64, 0.64, 0.08, 32),
+    new THREE.CylinderGeometry(0.64, 0.64, 0.07, 32),
     new THREE.MeshStandardMaterial({
       color: 0xe0f2fe,
       transparent: true,
@@ -374,9 +373,9 @@ export function buildPhotosynthesisRig(ctx: BiologyRigSharedContext): BiologyRig
       metalness: 0.15,
     })
   );
-  specimenGlassDisc.position.y = 0.72;
-  const organellesGroup = createCellularOrganellesGroup(0.42);
-  organellesGroup.position.set(0, 0.84, 0);
+  specimenGlassDisc.position.y = 0.46;
+  const organellesGroup = createCellularOrganellesGroup(0.4);
+  organellesGroup.position.set(0, 0.56, 0);
   specimenStandGroup.add(pedestalBase, pedestalStem, specimenDishRim, specimenGlassDisc, organellesGroup);
   specimenStandGroup.name = 'Pembesaran Sel & Kloroplas Hydrilla';
   apparatusGroup.add(specimenStandGroup);
@@ -444,28 +443,34 @@ export function buildPhotosynthesisRig(ctx: BiologyRigSharedContext): BiologyRig
   lampGroup.add(lamp, filterLens);
   apparatusGroup.add(lampGroup);
 
-  // Soft Volumetric Fresnel-Feathered Light Beam Cone aimed toward Hydrilla
+  // Soft Volumetric Fresnel-Feathered Light Beam Cone aimed toward Hydrilla (replaces rigid PowerPoint arrow)
   const beamMat = createVolumetricBeamMaterial(0xef4444);
   disposableItems.push(beamMat);
-  const beamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 1.28, 3.35, 32, 1, true), beamMat);
-  beamCone.position.set(-1.72, 1.72, 0);
+  const beamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 1.38, 3.65, 32, 1, true), beamMat);
+  beamCone.position.set(-1.62, 1.66, 0);
   beamCone.rotation.z = Math.PI / 2 - 0.52;
   beamCone.renderOrder = 4;
   apparatusGroup.add(beamCone);
+
+  const innerBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xef4444,
+    transparent: true,
+    opacity: 0.18,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  disposableItems.push(innerBeamMat);
+  const innerBeamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.72, 3.45, 24, 1, true), innerBeamMat);
+  innerBeamCone.position.set(-1.68, 1.7, 0);
+  innerBeamCone.rotation.z = Math.PI / 2 - 0.52;
+  innerBeamCone.renderOrder = 4;
+  apparatusGroup.add(innerBeamCone);
 
   const lightSpot = new THREE.SpotLight(0xef4444, 4.0, 10, Math.PI / 4, 0.5);
   lightSpot.position.set(-3.2, 2.5, 0);
   lightSpot.target = plantGroup;
   scene.add(lightSpot);
-
-  const photonArrow = createVectorArrowGroup(0xfacc15);
-  orientAndScaleVectorArrow(
-    photonArrow,
-    new THREE.Vector3(-2.6, 2.25, 0),
-    new THREE.Vector3(1, -0.45, 0).normalize(),
-    1.45
-  );
-  apparatusGroup.add(photonArrow);
 
   const BUBBLE_COUNT = 44;
   const particleGeo = new THREE.SphereGeometry(0.048, 12, 12);
@@ -512,8 +517,10 @@ export function buildPhotosynthesisRig(ctx: BiologyRigSharedContext): BiologyRig
       filterMat.color.setHex(hex);
       filterMat.emissive.setHex(hex);
       beamMat.uniforms.uColor.value.setHex(hex);
-      beamMat.uniforms.uOpacity.value = Math.min(0.42, 0.06 + (lux / 3000) * 0.34);
+      beamMat.uniforms.uOpacity.value = Math.min(0.56, 0.14 + (lux / 3000) * 0.42);
       beamMat.uniforms.uTime.value = t;
+      innerBeamMat.color.setHex(hex);
+      innerBeamMat.opacity = Math.min(0.28, 0.06 + (lux / 3000) * 0.22);
       causticMat.color.setHex(hex);
       causticMat.opacity = Math.min(0.24, 0.04 + (lux / 3000) * 0.18) * (0.9 + 0.1 * Math.sin(t * 2.6));
       lightSpot.color.setHex(hex);
@@ -562,11 +569,10 @@ export function buildPhotosynthesisRig(ctx: BiologyRigSharedContext): BiologyRig
         instancedPool.commit(activeCount);
       }
 
-      photonArrow.visible = showConceptLabels;
       if (!showConceptLabels) return emptyAnchors;
 
       worldPosA.set(-3.2, 3.05, 0).applyMatrix4(apparatusGroup.matrixWorld);
-      worldPosB.set(0, 2.95, 0).applyMatrix4(apparatusGroup.matrixWorld);
+      worldPosB.set(0, 3.35, 0).applyMatrix4(apparatusGroup.matrixWorld);
       anchors.c1!.text = `O₂: ${photoState.o2VolumeProducedMl.toFixed(2)} mL/m (${photoState.bubbleRatePerMin.toFixed(0)} gel/m)`;
       anchors.c3!.text = `λ = ${Math.round(wavelength)} nm · Ef. Klorofil ${photoState.chlorophyllEfficiencyPct.toFixed(0)}%`;
       return anchors;

@@ -133,7 +133,7 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
       data-testid="guided-lab-steps-overlay"
       className="pointer-events-none w-full flex justify-center"
     >
-      <div className="pointer-events-auto w-full max-w-[620px] rounded-xl studio-hud-surface overflow-hidden">
+      <div className="pointer-events-auto w-full max-w-[700px] rounded-xl studio-hud-surface overflow-hidden">
         <div className="flex items-center">
           <button
             type="button"
@@ -157,10 +157,10 @@ export const GuidedLabStepsOverlay: React.FC<GuidedLabStepsOverlayProps> = ({
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="hidden sm:inline font-mono text-2xs text-[var(--comfort-hud-muted)] tabular-nums">
-                Data {recordsCount}/3
+                {recordsCount}/3
               </span>
               <span
-                className={`hidden md:inline text-2xs font-semibold whitespace-nowrap ${
+                className={`hidden 2xl:inline text-2xs font-semibold whitespace-nowrap ${
                   suggestedAction === 'go-to-analysis'
                     ? 'text-[var(--comfort-success)]'
                     : 'text-[var(--comfort-accent)]'

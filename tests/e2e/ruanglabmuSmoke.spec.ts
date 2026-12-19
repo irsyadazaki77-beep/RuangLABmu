@@ -45,8 +45,8 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     await expect(page.getByTestId('quick-start-hero-bar')).toBeVisible();
     await expect(page.getByTestId('diet-chapter-card-1')).toBeVisible();
 
-    // Uji modal detail Bab Kurikulum saat klik "Buka Bab"
-    await page.getByTestId('diet-chapter-card-1').getByRole('button', { name: /Buka Bab/i }).click();
+    // Uji modal detail Bab Kurikulum saat klik kartu Bab
+    await page.getByTestId('diet-chapter-card-1').click();
     const chapterModal = page.getByTestId('chapter-detail-modal');
     await expect(chapterModal).toBeVisible();
     await expect(chapterModal.getByText(/Capaian Pembelajaran Inti/i)).toBeVisible();
@@ -101,14 +101,14 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
 
     // 1. Masuk ke 1 modul Fisika
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Fisika', exact: true }).click();
+    await page.getByTestId('domain-explorer-card-fisika').click();
     await page
-      .getByRole('button', { name: /Mulai →|Mulai Praktikum/i })
+      .getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i })
       .first()
       .click();
 
-    // Lanjut dari Tahap 1 (Pre-Lab) ke Tahap 2 (Simulasi 3D Full-Bleed Spatial HUD)
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    // Lanjut dari Tahap 1 (Persiapan) ke Tahap 2 (Percobaan 3D Full-Bleed Spatial HUD)
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
 
     const cockpit3D = page.getByTestId('main-3d-cockpit');
     await expect(cockpit3D).toBeVisible();
@@ -127,13 +127,13 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     // 2. Kembali ke Katalog & masuk ke 1 modul Kimia
     await exitLabToLobby(page);
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Kimia', exact: true }).click();
+    await page.getByTestId('domain-explorer-card-kimia').click();
     await page
-      .getByRole('button', { name: /Mulai →|Mulai Praktikum/i })
+      .getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i })
       .first()
       .click();
 
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
     await expect(cockpit3D).toBeVisible();
     await expect(page.getByTestId('lab-webgl-error-fallback')).toHaveCount(0);
     await expect(cockpit3D.locator('canvas').first()).toBeVisible();
@@ -193,7 +193,7 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     // Klik modul pertama di tampilan mobile
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
     await page
-      .getByRole('button', { name: /Mulai →|Mulai Praktikum/i })
+      .getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i })
       .first()
       .click();
 
@@ -298,9 +298,9 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
 
     // 1. Fisika: masuk simulasi -> uji Alat Ukur 3D (Mistar & Busur) + Snap-to-Port + drag canvas
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Fisika', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    await page.getByTestId('domain-explorer-card-fisika').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
 
     const cockpit3D = page.getByTestId('main-3d-cockpit');
     await expect(cockpit3D).toBeVisible();
@@ -330,9 +330,9 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     // 3. Pindah ke Kimia dalam Lite 3T Mode -> uji Probe Digital 3D & Snap-to-Port
     await exitLabToLobby(page);
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Kimia', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    await page.getByTestId('domain-explorer-card-kimia').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
 
     await expect(page.getByTestId('lab-webgl-error-fallback')).toHaveCount(0);
     await page.getByTestId('toggle-3d-probe-btn').click();
@@ -342,9 +342,9 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     // 4. Pindah ke Biologi -> uji Mistar 3D & kanvas tanpa error WebGL
     await exitLabToLobby(page);
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Biologi', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    await page.getByTestId('domain-explorer-card-biologi').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
 
     await expect(page.getByTestId('lab-webgl-error-fallback')).toHaveCount(0);
     await expect(cockpit3D.locator('canvas').first()).toBeVisible();
@@ -368,9 +368,9 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
 
     // 1. Masuk ke domain Astronomi -> buka simulasi 3D
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Astronomi', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    await page.getByTestId('domain-explorer-card-astronomi').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
 
     const cockpit3D = page.getByTestId('main-3d-cockpit');
     await expect(cockpit3D).toBeVisible();
@@ -424,10 +424,10 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
 
     // 2. Masuk ke modul Fisika -> buka modal K3/Pra-Lab & uji penutupan via keyboard Escape
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Fisika', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
+    await page.getByTestId('domain-explorer-card-fisika').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
 
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).click();
     await expect(page.getByTestId('main-3d-cockpit')).toBeVisible();
 
     // 3. Verifikasi HUD 3T Sync pill & Reset View Camera button dengan aria-label yang eksplisit
@@ -476,7 +476,7 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     const activeTheme = await page.locator('html').getAttribute('data-comfort-theme');
     expect(activeTheme).toBe('sepia');
 
-    await page.getByTestId('diet-chapter-card-1').getByRole('button').first().click();
+    await page.getByTestId('diet-chapter-card-1').click();
     await expect(page.getByTestId('chapter-detail-modal')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('chapter-detail-modal')).toHaveCount(0);
@@ -489,15 +489,15 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
 
     // 2. Buka modul Fisika Stage 1 -> pastikan tidak ada kebocoran LaTeX mentah / notasi underscore teknis
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Fisika', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
+    await page.getByTestId('domain-explorer-card-fisika').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
 
     const preLabText = await page.locator('main').innerText();
     expect(preLabText).not.toMatch(/\\frac|\\sqrt|\\sum|\\in\b|10\^[0-9-]/);
     expect(preLabText).not.toMatch(/\b[A-Za-z]+_[A-Za-z0-9]+\b/);
 
     // 3. Stage 2 -> pastikan LiveFormulaCard menampilkan output terhitung real-time
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).first().click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).first().click();
     await expect(page.getByTestId('main-3d-cockpit')).toBeVisible();
     await expect(page.getByTestId('live-formula-derived-outputs')).toBeVisible();
 
@@ -579,9 +579,9 @@ test.describe('RuangLABmu E2E Smoke Suite', () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Semua Modul', exact: true }).click();
-    await page.getByRole('button', { name: 'Fisika', exact: true }).click();
-    await page.getByRole('button', { name: /Mulai →|Mulai Praktikum/i }).first().click();
-    await page.getByRole('button', { name: /Pindah ke Tahap.*Simulasi/i }).first().click();
+    await page.getByTestId('domain-explorer-card-fisika').click();
+    await page.getByRole('button', { name: /Buka praktikum|Mulai Praktikum/i }).first().click();
+    await page.getByRole('button', { name: /Pindah ke Tahap (Percobaan|Simulasi)/i }).first().click();
     await expect(page.getByTestId('main-3d-cockpit')).toBeVisible();
     await page.waitForTimeout(600);
 

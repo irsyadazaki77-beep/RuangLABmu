@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -682,6 +682,7 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label={`Nilai Parameter ${selectedPaletteMeta.label || selectedNode.kind} (${selectedPaletteMeta.unit || ''})`.trim()}
                       min={selectedPaletteMeta.min}
                       max={selectedPaletteMeta.max}
                       step={selectedPaletteMeta.step}

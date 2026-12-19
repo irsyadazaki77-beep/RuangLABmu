@@ -95,6 +95,7 @@ export interface UIState {
   postProcessing: PostProcessingSettings;
   prefer2DFallback: boolean;
   liteModeNotification: string | null;
+  systemNotice: string | null;
   showConceptLabels: boolean;
   lobbySearchQuery: string;
   lobbyViewMode: LobbyViewMode;
@@ -138,6 +139,7 @@ export interface UIState {
   resetPostProcessing: () => void;
   setPrefer2DFallback: (enabled: boolean) => void;
   setLiteModeNotification: (msg: string | null) => void;
+  setSystemNotice: (msg: string | null) => void;
   setProjectorMode: (enabled: boolean) => void;
   toggleProjectorMode: () => void;
   setShowConceptLabels: (show: boolean) => void;
@@ -226,6 +228,7 @@ export const useUIStore = create<UIState>((set) => ({
   postProcessing: loadInitialPostProcessing(),
   prefer2DFallback: false,
   liteModeNotification: null,
+  systemNotice: null,
   showConceptLabels: true,
   lobbySearchQuery: '',
   lobbyViewMode: 'chapters',
@@ -390,6 +393,7 @@ export const useUIStore = create<UIState>((set) => ({
   setPrefer2DFallback: (prefer2DFallback: boolean) => set({ prefer2DFallback }),
 
   setLiteModeNotification: (liteModeNotification: string | null) => set({ liteModeNotification }),
+  setSystemNotice: (systemNotice: string | null) => set({ systemNotice }),
   setShowConceptLabels: (showConceptLabels: boolean) => set({ showConceptLabels }),
   toggleConceptLabels: () => set((state) => ({ showConceptLabels: !state.showConceptLabels })),
   setLobbySearchQuery: (lobbySearchQuery: string) => set({ lobbySearchQuery }),

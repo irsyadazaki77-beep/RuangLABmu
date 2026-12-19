@@ -99,7 +99,7 @@ export function createSolarPhotosphereShaderMaterial(options?: {
       uLimbColor: { value: new THREE.Color(options?.limbHex ?? palette.limbHex) },
       uBaseColor: { value: new THREE.Color(options?.baseHex ?? palette.baseHex) },
       uHotColor: { value: new THREE.Color(options?.hotHex ?? palette.hotHex) },
-      uGranuleScale: { value: 6.5 },
+      uGranuleScale: { value: 12.5 },
     },
     vertexShader: `
       varying vec3 vObjPos;
@@ -125,28 +125,69 @@ export function createSolarPhotosphereShaderMaterial(options?: {
       varying vec3 vNormalView;
       varying vec3 vViewDir;
 
-      float triNoise(vec3 p) {
-        return sin(p.x) * cos(p.y) + sin(p.y * 1.31) * cos(p.z * 1.17) + sin(p.z * 0.93) * cos(p.x * 1.23);
+      float hash31(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.yzx + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
+
+      float valueNoise3D(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(
+            mix(hash31(i + vec3(0.0, 0.0, 0.0)), hash31(i + vec3(1.0, 0.0, 0.0)), f.x),
+            mix(hash31(i + vec3(0.0, 1.0, 0.0)), hash31(i + vec3(1.0, 1.0, 0.0)), f.x),
+            f.y
+          ),
+          mix(
+            mix(hash31(i + vec3(0.0, 0.0, 1.0)), hash31(i + vec3(1.0, 0.0, 1.0)), f.x),
+            mix(hash31(i + vec3(0.0, 1.0, 1.0)), hash31(i + vec3(1.0, 1.0, 1.0)), f.x),
+            f.y
+          ),
+          f.z
+        );
+      }
+
+      float fbmGranules(vec3 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 5; i++) {
+          float n = valueNoise3D(p);
+          // Ridge transform yields sharp bright convection cells separated by crisp dark intergranular lanes
+          v += a * (1.0 - abs(n * 2.0 - 1.0));
+          p = p * 2.08 + vec3(13.7, -9.2, 5.4);
+          a *= 0.5;
+        }
+        return v;
       }
 
       void main() {
         vec3 p = vObjPos * uGranuleScale;
-        float t = uTime * 0.55;
-        float n1 = triNoise(p + vec3(t, -t * 0.7, t * 0.4));
-        float n2 = triNoise(p * 2.35 - vec3(t * 1.2, t * 0.85, -t * 0.6)) * 0.5;
-        float n3 = triNoise(p * 4.8 + vec3(-t * 0.9, t * 1.4, t * 1.1)) * 0.25;
-        float cells = clamp((n1 + n2 + n3) * 0.22 + 0.52, 0.0, 1.0);
+        float t = uTime * 0.18;
+        vec3 warp = vec3(
+          valueNoise3D(p * 0.45 + vec3(t, -t * 0.6, 0.0)),
+          valueNoise3D(p * 0.45 + vec3(-t * 0.5, t * 0.8, 2.3)),
+          valueNoise3D(p * 0.45 + vec3(0.7, t * 0.4, -t * 0.7))
+        ) * 1.15;
+
+        float granules = clamp(fbmGranules(p * 0.65 + warp + vec3(t * 0.4, 0.0, -t * 0.3)), 0.0, 1.0);
+        float fineCells = valueNoise3D(p * 3.1 - warp * 0.6 + vec3(-t, t * 0.5, 0.0));
+        float macroActive = valueNoise3D(vObjPos * 3.4 + vec3(0.0, t * 0.15, 0.0));
+        float sunspot = smoothstep(0.18, 0.06, macroActive) * 0.45;
+        float cells = clamp(granules * 0.78 + fineCells * 0.22 - sunspot, 0.0, 1.0);
 
         float mu = clamp(dot(normalize(vNormalView), normalize(vViewDir)), 0.0, 1.0);
-        // Eddington-style solar limb darkening
-        float limbFactor = pow(mu, 0.52);
-        // Subtle bright magnetic faculae peaking near limb (mu ~ 0.35)
-        float faculae = smoothstep(0.55, 0.92, cells) * exp(-pow((mu - 0.34) / 0.22, 2.0)) * 0.28;
+        // Physical Eddington limb darkening
+        float limbFactor = pow(mu, 0.58);
+        // Bright magnetic faculae near the solar limb
+        float faculae = smoothstep(0.62, 0.92, cells) * exp(-pow((mu - 0.32) / 0.2, 2.0)) * 0.32;
 
-        vec3 plasma = mix(uLimbColor, uBaseColor, limbFactor);
-        plasma = mix(plasma, uHotColor, smoothstep(0.38, 0.88, cells) * (0.42 + 0.58 * limbFactor) + faculae);
-        // Slight HDR boost at disk center so subtle studio bloom catches the solar disk naturally
-        gl_FragColor = vec4(plasma * (0.96 + 0.22 * limbFactor), 1.0);
+        vec3 plasma = mix(uLimbColor, uBaseColor, smoothstep(0.0, 0.88, limbFactor));
+        plasma = mix(plasma * 0.74, plasma * 1.06, smoothstep(0.25, 0.68, cells));
+        plasma = mix(plasma, uHotColor, smoothstep(0.56, 0.92, cells) * (0.45 + 0.55 * limbFactor) + faculae);
+        gl_FragColor = vec4(plasma * (0.94 + 0.2 * limbFactor), 1.0);
       }
     `,
   });

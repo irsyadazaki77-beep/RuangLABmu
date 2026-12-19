@@ -76,23 +76,19 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
         delay: getStaggerDelay(animationIndex, 0.025, 0.16),
         ease: EASE_STUDIO,
       }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Buka praktikum ${exp.title}`}
-      onClick={() => {
-        labSound.playClick();
-        onSelect(exp);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
+      data-testid={`module-catalog-card-${exp.id}`}
+      className="lab-card-interactive relative text-[var(--comfort-text)] rounded-2xl overflow-hidden flex flex-col justify-between group"
+    >
+      <button
+        type="button"
+        aria-label={`Buka praktikum ${exp.title}`}
+        onClick={() => {
           labSound.playClick();
           onSelect(exp);
-        }
-      }}
-      className="lab-card-interactive relative text-[var(--comfort-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer"
-    >
-      <div>
+        }}
+        className="absolute inset-0 z-10 w-full h-full cursor-pointer rounded-2xl bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--comfort-accent)]"
+      />
+      <div className="pointer-events-none">
         <div className="relative h-[120px] w-full overflow-hidden border-b border-[var(--comfort-border)]/70 bg-[var(--comfort-surface-subtle)]/55 lab-schematic-grid flex items-center justify-center px-4">
           <div
             aria-hidden="true"
@@ -122,7 +118,7 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
                 labSound.playClick();
                 onToggleBookmark(exp.id);
               }}
-              className={`absolute top-2.5 right-2.5 z-10 w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+              className={`pointer-events-auto absolute top-2.5 right-2.5 z-20 w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
                 isBookmarked
                   ? 'bg-[var(--comfort-warning-soft)] text-[var(--comfort-warning)]'
                   : 'text-[var(--comfort-text-muted)]/75 hover:text-[var(--comfort-warning)] hover:bg-[var(--comfort-surface)]/85'
@@ -164,9 +160,9 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
             )}
           </div>
 
-          <h2 className="text-[0.9375rem] font-bold leading-snug tracking-tight group-hover:text-[var(--comfort-accent)] transition-colors text-balance">
+          <h3 className="text-[0.9375rem] font-bold leading-snug tracking-tight group-hover:text-[var(--comfort-accent)] transition-colors text-balance">
             {exp.title}
-          </h2>
+          </h3>
 
           <p className="text-xs text-[var(--comfort-text-muted)] line-clamp-2 leading-relaxed comfort-prose">
             {conciseDesc}
@@ -174,7 +170,7 @@ export const ModuleCatalogCard: React.FC<ModuleCatalogCardProps> = ({
         </div>
       </div>
 
-      <div className="px-4 sm:px-5 py-3 border-t border-[var(--comfort-border)]/60 bg-[var(--comfort-surface-subtle)]/25 flex items-center justify-between gap-3">
+      <div className="pointer-events-none px-4 sm:px-5 py-3 border-t border-[var(--comfort-border)]/60 bg-[var(--comfort-surface-subtle)]/25 flex items-center justify-between gap-3">
         {primaryEquation ? (
           <div
             className="min-w-0 flex-1 text-2xs font-mono text-[var(--comfort-text-muted)] overflow-hidden text-ellipsis whitespace-nowrap select-text"

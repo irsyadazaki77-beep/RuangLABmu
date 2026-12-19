@@ -32,13 +32,36 @@ export const PostLabMasteryQuiz: React.FC<PostLabMasteryQuizProps> = ({
   domain,
   onQuizCompleted,
 }) => {
+  const storageKey = `ruanglab:postlab_quiz:${moduleId || domain || 'default'}`;
+
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
 
   useEffect(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(storageKey) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw) as { answers?: Record<string, string>; submitted?: boolean };
+        setSelectedAnswers(parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {});
+        setIsSubmitted(Boolean(parsed.submitted));
+        return;
+      }
+    } catch {
+      // ignore storage errors
+    }
     setSelectedAnswers({});
     setIsSubmitted(false);
-  }, [moduleId]);
+  }, [storageKey]);
+
+  const persistQuizState = (answers: Record<string, string>, submitted: boolean) => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(storageKey, JSON.stringify({ answers, submitted }));
+      }
+    } catch {
+      // ignore quota errors
+    }
+  };
 
   const activeModule = useMemo(
     () => (moduleId ? getExperimentById(moduleId) : undefined),
@@ -53,12 +76,17 @@ export const PostLabMasteryQuiz: React.FC<PostLabMasteryQuizProps> = ({
   const handleSelectOption = (qId: string, optKey: string) => {
     if (isSubmitted) return;
     labSound.playClick();
-    setSelectedAnswers((prev) => ({ ...prev, [qId]: optKey }));
+    setSelectedAnswers((prev) => {
+      const next = { ...prev, [qId]: optKey };
+      persistQuizState(next, false);
+      return next;
+    });
   };
 
   const handleEvaluateQuiz = () => {
     labSound.playRecordSuccess();
     setIsSubmitted(true);
+    persistQuizState(selectedAnswers, true);
 
     let correctCount = 0;
     questions.forEach((q) => {
@@ -75,6 +103,7 @@ export const PostLabMasteryQuiz: React.FC<PostLabMasteryQuizProps> = ({
     labSound.playClick();
     setSelectedAnswers({});
     setIsSubmitted(false);
+    persistQuizState({}, false);
   };
 
   const answeredCount = questions.filter((q) => Boolean(selectedAnswers[q.id])).length;

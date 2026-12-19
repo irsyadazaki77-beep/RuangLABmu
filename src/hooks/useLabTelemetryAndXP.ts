@@ -16,6 +16,8 @@ import { useCollabStore } from '../stores/useCollabStore';
 import { recordTelemetryInteraction } from '../utils/telemetryRecorder';
 import { evaluateDataPrecisionXP } from '../services/gamificationEngine';
 import { aiVoiceAssistant } from '../services/aiVoiceAssistant';
+import { computeRecordsRegressionSummary } from '../utils/labTelemetryHelpers';
+import { filterRecordsForModule } from '../utils/spatialHudHelpers';
 import type { StudentLiveTelemetry } from '../utils/collabProtocol';
 import type { LabDomain, UserRole } from '../stores/useLabStore';
 import type {
@@ -125,17 +127,21 @@ export function useLabTelemetryAndXP({
               starMass: astronomyParams.centralStarMassSolar,
             };
 
+      const modRecords = filterRecordsForModule(records, activeScienceDomain, currentExperimentModule.id);
+      const regSummary = modRecords.length >= 2 ? computeRecordsRegressionSummary(modRecords) : null;
+      const realRSquared = regSummary && Number.isFinite(regSummary.rSquared) ? regSummary.rSquared : 0;
+
       syncStudentTelemetry({
         domain: activeDomain,
         topic: currentExperimentModule.title,
         moduleId: currentExperimentModule.id,
         moduleTitle: currentExperimentModule.title,
-        trialsCount: records.length,
-        recordsCount: records.length,
+        trialsCount: modRecords.length,
+        recordsCount: modRecords.length,
         currentParameters: currentParams,
-        rSquared: records.length >= 2 ? 0.985 : 0,
-        currentActivity: records.length >= 3 ? 'Selesai' : 'Aktif',
-        status: records.length >= 3 ? 'Selesai' : 'Aktif',
+        rSquared: realRSquared,
+        currentActivity: modRecords.length >= 3 ? 'Selesai' : 'Aktif',
+        status: modRecords.length >= 3 ? 'Selesai' : 'Aktif',
       });
     }, 160);
 
@@ -234,8 +240,29 @@ export function useLabTelemetryAndXP({
       noteText: string,
       numericCoords?: { x: number; y1: number; y2: number }
     ) => {
-      addRecord({
-        id: `EXP-${Date.now().toString().slice(-4)}`,
+      const existingModRecords = filterRecordsForModule(records, domain, currentExperimentModule.id);
+      const isDuplicate = existingModRecords.some(
+        (r) => r.parametersSummary === paramsSummary && r.numericX === numericCoords?.x
+      );
+
+      if (isDuplicate) {
+        pushNotification({
+          id: `notif-dup-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          timestamp: new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          }),
+          severity: 'elevated',
+          domain,
+          title: 'Data Duplikat Terdeteksi',
+          message: `Kombinasi parameter (${paramsSummary}) sudah tercatat sebelumnya. Ubah salah satu slider agar variasi data lebih akurat untuk grafik regresi.`,
+        });
+        return;
+      }
+
+      const newRecord: ExperimentRecord = {
+        id: `EXP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`.toUpperCase(),
         timestamp: new Date().toLocaleTimeString('id-ID', {
           hour: '2-digit',
           minute: '2-digit',
@@ -252,7 +279,8 @@ export function useLabTelemetryAndXP({
         numericY1: numericCoords?.y1,
         numericY2: numericCoords?.y2,
         notes: noteText,
-      });
+      };
+      addRecord(newRecord);
       labSound.playRecordSuccess();
 
       recordTelemetryInteraction(
@@ -267,9 +295,15 @@ export function useLabTelemetryAndXP({
         }
       );
 
-      evaluateDataPrecisionXP(0.992, domain, currentExperimentModule.id);
+      const updatedModRecords = [...existingModRecords, newRecord];
+      if (updatedModRecords.length >= 3) {
+        const reg = computeRecordsRegressionSummary(updatedModRecords);
+        if (reg && Number.isFinite(reg.rSquared) && reg.rSquared >= 0.95) {
+          evaluateDataPrecisionXP(reg.rSquared, domain, currentExperimentModule.id);
+        }
+      }
     },
-    [addRecord, currentExperimentModule.id, currentProfile.group, currentProfile.name, records.length, workflowStep]
+    [addRecord, currentExperimentModule.id, currentProfile.group, currentProfile.name, pushNotification, records, workflowStep]
   );
 
   const handleCapture3DSnapshot = useCallback(

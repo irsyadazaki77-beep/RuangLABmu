@@ -184,8 +184,10 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
 
   const BIO_GAUGE_RANGES: Record<string, [number, number]> = {
     bubbleRate: [0, 80],
+    bubbleRatePerMin: [0, 80],
     oxygenRate: [0, 80],
     relativeEfficiency: [0, 100],
+    chlorophyllEfficiencyPct: [0, 100],
     reactionRate: [0, 120],
     denaturationPct: [0, 100],
     turgorPressure: [0, 15],
@@ -212,7 +214,9 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
     const range = BIO_GAUGE_RANGES[out.key];
     const min = range ? range[0] : 0;
     const max = range
-      ? Math.max(range[1], val * 1.1)
+      ? val > range[1]
+        ? Math.ceil(val * 1.1)
+        : range[1]
       : Math.max(10, Math.pow(10, Math.ceil(Math.log10(Math.max(1, Math.abs(val) + 1)))));
     return {
       id: out.key,
@@ -479,6 +483,7 @@ export const BiologyLabView: React.FC<BiologyLabViewProps> = ({
               Pilih Eksperimen Biologi:
             </label>
             <select
+              aria-label="Pilih Eksperimen Biologi"
               value={currentModule.id}
               onChange={(e) => {
                 const nextId = e.target.value;

@@ -191,10 +191,10 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
   return (
     <div
       data-testid="lab-preset-sweep-bar"
-      className="rounded-lg bg-[var(--comfort-surface-subtle)]/75 p-2.5 space-y-2"
+      className="rounded-lg bg-[var(--comfort-surface-subtle)]/75 p-2 space-y-2"
     >
       {/* Compact Row 1: Skenario Toggle + Pin Baseline + Auto-Sweep */}
-      <div className="flex items-center justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-1">
         <button
           type="button"
           onClick={() => {
@@ -202,10 +202,12 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
             setPresetsExpanded((prev) => !prev);
           }}
           aria-expanded={presetsExpanded}
-          className="flex items-center gap-1.5 text-2xs font-semibold text-[var(--comfort-text)] hover:text-[var(--comfort-accent)] cursor-pointer py-0.5 min-w-0 truncate"
+          className="flex items-center gap-1 text-2xs font-semibold text-[var(--comfort-text)] hover:text-[var(--comfort-accent)] cursor-pointer py-0.5 min-w-0 truncate"
         >
           <Sliders className="w-3 h-3 text-[var(--comfort-accent)] shrink-0" aria-hidden="true" />
-          <span className="truncate">Skenario ({presets.length})</span>
+          <span className="truncate">
+            Skenario<span className="hidden xl:inline"> ({presets.length})</span>
+          </span>
           {presetsExpanded ? (
             <ChevronUp className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />
           ) : (
@@ -232,12 +234,12 @@ export function LabPresetAndSweepBar<TParams = Record<string, unknown>>({
             {pinnedBaseline ? (
               <>
                 <PinOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Lepas</span>
+                <span className="hidden xl:inline">Lepas</span>
               </>
             ) : (
               <>
                 <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Pin</span>
+                <span className="hidden xl:inline">Pin</span>
               </>
             )}
           </button>

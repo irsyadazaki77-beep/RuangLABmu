@@ -936,6 +936,7 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
               <Search className="w-3.5 h-3.5 text-[var(--comfort-text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Cari siswa atau modul"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari siswa / modul..."
@@ -954,6 +955,7 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
               <option value="Kimia">Kimia</option>
               <option value="Biologi">Biologi</option>
               <option value="Astronomi">Astronomi</option>
+              <option value="Kebumian">Kebumian</option>
             </select>
 
             <select
