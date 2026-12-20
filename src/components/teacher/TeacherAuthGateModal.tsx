@@ -24,7 +24,7 @@ export const TeacherAuthGateModal: React.FC<TeacherAuthGateModalProps> = ({
   onClose,
   onAuthenticated,
   reason,
-  defaultTeacherName = 'Dr. Hendra Kusuma',
+  defaultTeacherName = '',
   schoolId = DEFAULT_SCHOOL_ID,
 }) => {
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -102,13 +102,13 @@ export const TeacherAuthGateModal: React.FC<TeacherAuthGateModalProps> = ({
       const bodyPayload = isBootstrap
         ? {
             schoolId,
-            teacherName: teacherName.trim() || defaultTeacherName,
+            teacherName: teacherName.trim() || defaultTeacherName || 'Pengajar',
             passcode: trimmedPasscode,
           }
         : {
             role: 'teacher',
             schoolId,
-            displayName: teacherName.trim() || defaultTeacherName,
+            displayName: teacherName.trim() || defaultTeacherName || 'Pengajar',
             passcode: trimmedPasscode,
           };
 
@@ -143,6 +143,9 @@ export const TeacherAuthGateModal: React.FC<TeacherAuthGateModalProps> = ({
 
   return createPortal(
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Autentikasi Pengajar RuangLABmu"
@@ -207,7 +210,7 @@ export const TeacherAuthGateModal: React.FC<TeacherAuthGateModalProps> = ({
                   value={teacherName}
                   onChange={(e) => setTeacherName(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-surface)] text-xs text-[var(--comfort-text)] focus:outline-none focus:border-sky-500"
-                  placeholder="Dr. Hendra Kusuma"
+                  placeholder="Nama Pengajar"
                 />
               </div>
 
@@ -252,6 +255,12 @@ export const TeacherAuthGateModal: React.FC<TeacherAuthGateModalProps> = ({
                     placeholder="Ulangi PIN pengajar..."
                   />
                 </div>
+              )}
+
+              {!isBootstrap && (
+                <p className="text-2xs text-[var(--comfort-text-muted)] leading-relaxed">
+                  Lupa PIN Pengajar? Hubungi admin sekolah untuk mereset melalui konfigurasi environment server.
+                </p>
               )}
 
               {errorMsg && (

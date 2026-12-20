@@ -126,7 +126,7 @@ async function printStartupDiagnostics(activePort: number) {
       '  RUANGLABMU PORTABLE 3T — SERVER LABORATORIUM LOKAL AKTIF',
       '====================================================================',
       `  Laptop Guru (Lokal)   : ${localUrl}`,
-      `  HP/Tablet Siswa (LAN) : ${lanInfo.lanUrl}`,
+      `  HP/Tablet Siswa (LAN) : ${lanInfo.lanUrl || '(Belum terdeteksi)'}`,
     ];
     if (lanInfo.allLanIps.length > 1) {
       lines.push(
@@ -136,15 +136,17 @@ async function printStartupDiagnostics(activePort: number) {
       );
     }
     lines.push(`  ${lanInfo.tip3T}`);
-    try {
-      const qrAscii = await QRCode.toString(lanInfo.lanUrl, {
-        type: 'terminal',
-        small: true,
-      });
-      lines.push('\n  [Pindai QR Code di bawah ini menggunakan Kamera HP Siswa]:\n');
-      lines.push(qrAscii);
-    } catch {
-      // Fallback if terminal QR generation fails
+    if (lanInfo.lanUrl) {
+      try {
+        const qrAscii = await QRCode.toString(lanInfo.lanUrl, {
+          type: 'terminal',
+          small: true,
+        });
+        lines.push('\n  [Pindai QR Code di bawah ini menggunakan Kamera HP Siswa]:\n');
+        lines.push(qrAscii);
+      } catch {
+        // Fallback if terminal QR generation fails
+      }
     }
     lines.push('====================================================================\n');
     process.stdout.write(`${lines.join('\n')}\n`);

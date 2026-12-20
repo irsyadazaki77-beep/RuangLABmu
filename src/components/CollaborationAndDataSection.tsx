@@ -41,7 +41,6 @@ import { getStageGuidance } from '../utils/guidedFlowHelper';
 import { EducationTier, getExperimentById } from '../registry/experimentRegistry';
 import { filterRecordsForModule } from '../utils/spatialHudHelpers';
 import {
-  buildModulePresetDataset,
   resolveModuleAxisMeta,
 } from '../utils/dynamicWorksheetEngine';
 import { AcademicReportPreviewModal } from './ui/AcademicReportPreviewModal';
@@ -125,9 +124,22 @@ export const CollaborationAndDataSection: React.FC<
   activeTier = 'SMA',
   worksheetEvaluation = null,
 }) => {
+  const resolvedActiveModule = useMemo(
+    () => (moduleId ? getExperimentById(moduleId) : undefined),
+    [moduleId]
+  );
+  const resolvedDefaultDomain = useMemo<ScienceDomain>(() => {
+    const raw = (resolvedActiveModule?.domain || '').toLowerCase();
+    if (raw === 'kimia' || raw === 'chemistry') return 'Kimia';
+    if (raw === 'biologi' || raw === 'biology') return 'Biologi';
+    if (raw === 'astronomi' || raw === 'astronomy') return 'Astronomi';
+    if (raw === 'kebumian' || raw === 'earth') return 'Kebumian';
+    return 'Fisika';
+  }, [resolvedActiveModule]);
+
   const [domainFilter, setDomainFilter] = useState<'Semua' | ScienceDomain>('Semua');
   const [newTaskTitle, setNewTaskTitle] = useState<string>('');
-  const [newTaskDomain, setNewTaskDomain] = useState<ScienceDomain>('Fisika');
+  const [newTaskDomain, setNewTaskDomain] = useState<ScienceDomain>(resolvedDefaultDomain);
   const [newNoteText, setNewNoteText] = useState<string>('');
   const [taskError, setTaskError] = useState<string>('');
   const [showCompareView, setShowCompareView] = useState<boolean>(false);
@@ -142,6 +154,11 @@ export const CollaborationAndDataSection: React.FC<
     pageCount: number;
     sizeKb: number;
   } | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNewTaskDomain(resolvedDefaultDomain);
+  }, [resolvedDefaultDomain]);
 
   useEffect(() => {
     if (hypothesisNote?.reflectionText !== undefined) {
@@ -172,7 +189,7 @@ export const CollaborationAndDataSection: React.FC<
     link.href = url;
     link.setAttribute(
       'download',
-      `simulab-data-eksperimen-${domainFilter.toLowerCase()}.csv`
+      `ruanglabmu-data-eksperimen-${domainFilter.toLowerCase()}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -182,14 +199,14 @@ export const CollaborationAndDataSection: React.FC<
   };
 
   const buildReportData = (): AcademicReportData => {
-    const activeRecs = filteredRecords.length > 0 ? filteredRecords : records;
+    const activeRecs = filteredRecords;
     const firstRec = activeRecs[0];
     const resolvedModule = moduleId ? getExperimentById(moduleId) : undefined;
     const expTitle = resolvedModule?.title || (firstRec ? firstRec.experimentTitle : 'Praktikum Laboratorium Terpadu');
     const domainStr = resolvedModule?.domain || (firstRec ? firstRec.domain : 'Sains Terintegrasi');
     const axisMeta = resolveModuleAxisMeta(resolvedModule);
 
-    // Scope OLS regression strictly to the active module's records (or curated module preset when < 2 distinct X points)
+    // Strictly use actual student observation records for the active module (never fabricate preset points).
     const scopedModuleRecs =
       resolvedModule && moduleId
         ? filterRecordsForModule(activeRecs, resolvedModule.domain, moduleId)
@@ -202,16 +219,12 @@ export const CollaborationAndDataSection: React.FC<
         y1: r.numericY1 ?? 0,
         y2: r.numericY2,
       }));
-    const hasDistinctScopedX = new Set(scopedPoints.map((p) => p.x)).size >= 2;
-    const modulePreset = resolvedModule ? buildModulePresetDataset(resolvedModule, 5) : null;
-    const analysisPoints = hasDistinctScopedX
-      ? scopedPoints
-      : modulePreset
-      ? modulePreset.points.map((p) => ({ label: p.label, x: p.x, y1: p.y1, y2: p.y2 }))
-      : scopedPoints;
+    const analysisPoints = scopedPoints;
 
     const pts = analysisPoints.map((p) => ({ x: p.x, y: p.y1 }));
-    const reg = pts.length >= 2 ? calculateLinearRegression(pts) : undefined;
+    const reg = pts.length >= 2 && new Set(pts.map((p) => p.x)).size >= 2
+      ? calculateLinearRegression(pts)
+      : undefined;
     const simLicense = moduleId
       ? getLabSafetyLicenseForModule(moduleId)
       : null;
@@ -228,15 +241,15 @@ export const CollaborationAndDataSection: React.FC<
         : undefined;
 
     const trialDiffSummary =
-      activeRecs.length >= 2
+      scopedModuleRecs.length >= 2
         ? {
-            runALabel: `${activeRecs[0].id} (${activeRecs[0].timestamp})`,
-            runBLabel: `${activeRecs[1].id} (${activeRecs[1].timestamp})`,
+            runALabel: `${scopedModuleRecs[0].id} (${scopedModuleRecs[0].timestamp})`,
+            runBLabel: `${scopedModuleRecs[1].id} (${scopedModuleRecs[1].timestamp})`,
             keyDifferences: [
-              `Run A: ${activeRecs[0].parametersSummary} → ${Object.entries(activeRecs[0].keyMetrics)
+              `Run A: ${scopedModuleRecs[0].parametersSummary} → ${Object.entries(scopedModuleRecs[0].keyMetrics)
                 .map(([k, v]) => `${k}: ${v}`)
                 .join(', ')}`,
-              `Run B: ${activeRecs[1].parametersSummary} → ${Object.entries(activeRecs[1].keyMetrics)
+              `Run B: ${scopedModuleRecs[1].parametersSummary} → ${Object.entries(scopedModuleRecs[1].keyMetrics)
                 .map(([k, v]) => `${k}: ${v}`)
                 .join(', ')}`,
             ],
@@ -352,6 +365,7 @@ export const CollaborationAndDataSection: React.FC<
     if (isGeneratingPdf) return;
     labSound.playClick(760);
     setIsGeneratingPdf(true);
+    setPdfError(null);
     try {
       const payload = buildReportData();
       const result = await exportOfficialLabReportPDF(payload, {
@@ -364,6 +378,12 @@ export const CollaborationAndDataSection: React.FC<
         pageCount: result.pageCount,
         sizeKb: result.sizeKb,
       });
+    } catch (err) {
+      setPdfError(
+        err instanceof Error
+          ? `Gagal membuat PDF: ${err.message}`
+          : 'Gagal menyusun laporan PDF. Silakan coba lagi.'
+      );
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -496,7 +516,7 @@ export const CollaborationAndDataSection: React.FC<
           className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs font-mono tabular-nums text-[var(--comfort-text-muted)]"
         >
           <span className={activeModuleRecordsCount >= 3 ? 'text-[var(--comfort-success)] font-semibold' : 'text-[var(--comfort-warning)] font-semibold'}>
-            Data Modul Ini: {activeModuleRecordsCount}/3 {activeModuleRecordsCount >= 3 ? '✓' : '(Preset Kurasi Siap)'}
+            Data Modul Ini: {activeModuleRecordsCount}/3 {activeModuleRecordsCount >= 3 ? '✓' : '(Belum Lengkap)'}
           </span>
           <span aria-hidden="true">·</span>
           <span className={studentConclusion.trim() ? 'text-[var(--comfort-success)] font-semibold' : ''}>
@@ -670,6 +690,14 @@ export const CollaborationAndDataSection: React.FC<
             placeholder="Tulis kesimpulan praktikum Anda di sini, atau klik 'Bantu Susun Draf Kesimpulan' untuk merangkum hasil pengamatan secara ilmiah..."
             className="w-full rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-surface-subtle)] px-3 py-2 text-xs text-[var(--comfort-text)] placeholder:text-[var(--comfort-text-muted)] leading-relaxed focus:outline-none focus:border-[var(--comfort-accent)]"
           />
+          {pdfError && (
+            <div
+              role="alert"
+              className="rounded-lg px-3 py-2 bg-[var(--comfort-danger-soft)] border border-[var(--comfort-danger-border)] text-xs text-[var(--comfort-danger)]"
+            >
+              {pdfError}
+            </div>
+          )}
           <AnimatePresence>
             {pdfFeedback && (
               <motion.div
@@ -715,7 +743,15 @@ export const CollaborationAndDataSection: React.FC<
             </div>
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-              {tasks.map((task) => (
+              {tasks
+                .filter(
+                  (t) =>
+                    !activeGroupId ||
+                    t.groupId === activeGroupId ||
+                    activeGroupId.startsWith(t.groupId) ||
+                    t.groupId.startsWith(activeGroupId)
+                )
+                .map((task) => (
                 <motion.button
                   key={task.id}
                   type="button"
@@ -863,7 +899,7 @@ export const CollaborationAndDataSection: React.FC<
               <div className="lg:col-span-5">
                 {hypothesisNote && onChangeHypothesisNote && (
                   <HypothesisScratchpadCard
-                    moduleTitle={records[0]?.experimentTitle || 'Modul Praktikum'}
+                    moduleTitle={resolvedActiveModule?.title || records[0]?.experimentTitle || 'Modul Praktikum'}
                     note={hypothesisNote}
                     onChangeNote={onChangeHypothesisNote}
                     records={records}

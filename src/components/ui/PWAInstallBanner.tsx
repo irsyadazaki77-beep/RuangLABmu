@@ -13,7 +13,14 @@ interface BeforeInstallPromptEvent extends Event {
 
 export const PWAInstallBanner: React.FC = () => {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isDismissed, setIsDismissed] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('ruanglab:pwa-banner-dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -75,10 +82,10 @@ export const PWAInstallBanner: React.FC = () => {
     <aside
       aria-label="Pemberitahuan Pasang Aplikasi RuangLABmu"
       data-testid="pwa-install-banner"
-      className="fixed bottom-4 right-4 z-50 max-w-sm p-3.5 rounded-2xl bg-[var(--comfort-surface)] border border-[var(--comfort-border)] shadow-xl flex flex-col gap-2.5 transition-all"
+      className="fixed bottom-20 lg:bottom-4 left-3 sm:left-4 z-40 max-w-sm p-3.5 rounded-2xl bg-[var(--comfort-surface)] border border-[var(--comfort-border)] shadow-xl flex flex-col gap-2.5 transition-all"
     >
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+        <div className="w-10 h-10 rounded-xl bg-[var(--comfort-accent-solid)] flex items-center justify-center text-white shrink-0 shadow-xs">
           <Smartphone className="w-5 h-5" />
         </div>
 
@@ -97,7 +104,7 @@ export const PWAInstallBanner: React.FC = () => {
             onClick={() => {
               void handleInstallClick();
             }}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--comfort-accent-solid)] hover:opacity-90 text-white text-xs font-semibold flex items-center gap-1 shadow-xs transition-opacity cursor-pointer"
           >
             {isIOS && !installPrompt ? (
               <>
@@ -116,6 +123,11 @@ export const PWAInstallBanner: React.FC = () => {
             onClick={() => {
               labSound.playClick();
               setIsDismissed(true);
+              try {
+                window.localStorage.setItem('ruanglab:pwa-banner-dismissed', '1');
+              } catch {
+                // ignore storage error
+              }
             }}
             aria-label="Tutup notifikasi pasang aplikasi"
             className="p-1.5 rounded-md text-[var(--comfort-text-muted)] hover:text-[var(--comfort-text)] hover:bg-[var(--comfort-surface-subtle)] cursor-pointer transition-colors"

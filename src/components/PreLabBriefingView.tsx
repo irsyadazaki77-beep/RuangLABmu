@@ -26,7 +26,6 @@ import {
 import { ExperimentRecord } from '../utils/scienceEngine';
 import {
   recordK3Compliance,
-  loadGamificationProfile,
 } from '../services/gamificationEngine';
 import {
   LabSafetyLicense,
@@ -75,11 +74,11 @@ export const PreLabBriefingView: React.FC<PreLabBriefingViewProps> = ({
   const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false);
   const [isSpeakingK3, setIsSpeakingK3] = useState<boolean>(false);
   const [openedQuizHints, setOpenedQuizHints] = useState<Record<string, boolean>>({});
-  const [k3Complied, setK3Complied] = useState<boolean>(() =>
-    loadGamificationProfile().unlockedBadges.includes('K3 Guardian')
-  );
   const [activeLicense, setActiveLicense] = useState<LabSafetyLicense | null>(() =>
     getLabSafetyLicenseForModule(experiment.id)
+  );
+  const [k3Complied, setK3Complied] = useState<boolean>(() =>
+    Boolean(getLabSafetyLicenseForModule(experiment.id)?.k3Complied)
   );
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
   const k3CardRef = useRef<HTMLDivElement | null>(null);
@@ -97,7 +96,9 @@ export const PreLabBriefingView: React.FC<PreLabBriefingViewProps> = ({
   };
 
   useEffect(() => {
-    setActiveLicense(getLabSafetyLicenseForModule(experiment.id));
+    const nextLicense = getLabSafetyLicenseForModule(experiment.id);
+    setActiveLicense(nextLicense);
+    setK3Complied(Boolean(nextLicense?.k3Complied));
     setSelectedAnswers({});
     setQuizSubmitted(false);
     setOpenedQuizHints({});
@@ -235,7 +236,6 @@ export const PreLabBriefingView: React.FC<PreLabBriefingViewProps> = ({
               type="button"
               onClick={() => {
                 labSound.playClick();
-                recordK3Compliance(experiment.id);
                 onProceedToSimulation();
               }}
               className="px-4 py-2 rounded-lg comfort-btn-primary font-semibold text-xs transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap min-h-[38px]"
@@ -470,7 +470,6 @@ export const PreLabBriefingView: React.FC<PreLabBriefingViewProps> = ({
               onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
               onProceedToSimulation={() => {
                 labSound.playClick();
-                recordK3Compliance(experiment.id);
                 onProceedToSimulation();
               }}
             />
@@ -503,7 +502,6 @@ export const PreLabBriefingView: React.FC<PreLabBriefingViewProps> = ({
             data-testid="prelab-bottom-start-btn"
             onClick={() => {
               labSound.playClick();
-              recordK3Compliance(experiment.id);
               onProceedToSimulation();
             }}
             className="px-5 py-2.5 min-h-[40px] rounded-lg comfort-btn-primary font-semibold text-xs sm:text-sm transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"

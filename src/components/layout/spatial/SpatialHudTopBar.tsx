@@ -91,8 +91,8 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
   outboxLabel,
   liteDeviceMode,
   onToggleLiteDeviceMode,
-  fps,
-  qualityTier,
+  fps: _fps,
+  qualityTier: _qualityTier,
   qualityMode,
   onChangeQualityMode,
   prefer2DFallback,
@@ -200,7 +200,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
         <span className="hidden 2xl:inline text-[var(--comfort-hud-muted)] opacity-35 shrink-0" aria-hidden="true">·</span>
         <span
           title={moduleTitle}
-          className="font-semibold text-[var(--comfort-hud-text)] truncate min-w-0 max-w-[130px] sm:max-w-[210px] xl:max-w-[300px]"
+          className="font-semibold text-[var(--comfort-hud-text)] truncate min-w-0 max-w-[92px] sm:max-w-[200px] xl:max-w-[300px]"
         >
           {moduleTitle}
         </span>
@@ -214,13 +214,14 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
             type="button"
             onClick={onCopyRoomPin}
             title="Salin PIN Room Kolaborasi"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] font-mono text-2xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-lg bg-[var(--comfort-success-soft)] text-[var(--comfort-success)] font-mono text-2xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>PIN: {activeRoomId}</span>
+            <span className="hidden sm:inline">PIN: </span>
+            <span className="max-w-[68px] sm:max-w-none truncate">{activeRoomId}</span>
             {copiedPin ? (
-              <Check className="w-3 h-3" />
+              <Check className="w-3 h-3 shrink-0" />
             ) : (
-              <Copy className="w-3 h-3 opacity-80" />
+              <Copy className="w-3 h-3 opacity-80 shrink-0" />
             )}
           </button>
         )}
@@ -354,13 +355,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
                 className="absolute right-0 mt-2 w-64 rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-elevated)] text-[var(--comfort-text)] shadow-xl p-3.5 space-y-3 z-40"
               >
               <div className="flex items-center justify-between text-xs font-semibold border-b border-[var(--comfort-border)] pb-2">
-                <span>Tampilan &amp; Performa</span>
-                <span
-                  data-testid="hud-fps-quality-badge"
-                  className="font-mono text-2xs text-[var(--comfort-text-muted)] tabular-nums"
-                >
-                  {Math.round(fps)} FPS · {qualityTier}
-                </span>
+                <span>Tampilan &amp; Kenyamanan</span>
               </div>
 
               <div className="space-y-1">
@@ -536,6 +531,7 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
           <button
             type="button"
             data-testid="spatial-hud-next-stage-btn"
+            aria-label="Lanjut ke Tahap 3 Hasil dan LKS"
             onClick={() => {
               labSound.playClick(640);
               onProceedToAnalysis();
@@ -545,13 +541,13 @@ export const SpatialHudTopBar: React.FC<SpatialHudTopBarProps> = ({
                 ? 'Data sudah cukup! Lanjut ke Tahap 3: Hasil & LKS'
                 : `Ke Tahap 3: Hasil & LKS (disarankan catat minimal 3 data, saat ini ${recordsCount}/3)`
             }
-            className={`hidden md:inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
+            className={`inline-flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--comfort-accent)] ${
               recordsCount >= 3
                 ? 'bg-[var(--comfort-success)] text-white hover:opacity-95'
                 : 'text-[var(--comfort-hud-muted)] hover:text-[var(--comfort-hud-text)] hover:bg-[var(--comfort-surface-subtle)]'
             }`}
           >
-            <span>Hasil &amp; LKS</span>
+            <span className="hidden sm:inline">Hasil &amp; LKS</span>
             <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </button>
         )}

@@ -25,7 +25,7 @@ import {
 import { labSound } from '../../../utils/soundEngine';
 import { GamificationProfile } from '../../../services/gamificationEngine';
 import { ExperimentModule } from '../../../registry/experimentRegistry';
-import { UserRole } from '../../../stores/useLabStore';
+import { UserRole, useLabStore } from '../../../stores/useLabStore';
 import { ActiveModal, DrawerTab } from '../../../stores/useUIStore';
 import { EyeComfortSettingsSection } from './EyeComfortSettingsSection';
 
@@ -89,6 +89,9 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
   const { t } = useTranslation();
   const authSession = useAuthStore((s) => s.session);
   const authToken = useAuthStore((s) => s.token);
+  const academicLevel = useLabStore((s) => s.academicLevel);
+  const activeTierLabel: 'SMP' | 'SMA' | 'Mahasiswa' =
+    academicLevel === 'smp' ? 'SMP' : academicLevel === 'mahasiswa' ? 'Mahasiswa' : 'SMA';
   const isVerifiedSession = Boolean(
     authToken && authSession && authSession.exp > Math.floor(Date.now() / 1000)
   );
@@ -149,7 +152,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-semibold truncate flex items-center gap-1.5">
-                    <span className="truncate">{authSession?.displayName || activeProfile?.name || 'Alya Pratama'}</span>
+                    <span className="truncate">{authSession?.displayName || activeProfile?.name || 'Siswa'}</span>
                     {isVerifiedSession && (
                       <span
                         title="Sesi Terautentikasi Server"
@@ -222,24 +225,18 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                   data-testid="lobby-teacher-gradebook-toggle-btn"
                   onClick={() => {
                     labSound.playClick();
-                    if (userRole === 'pengajar') {
-                      setUserRole('siswa');
-                      return;
-                    }
                     handleRequireTeacherMode(() => {
-                      setUserRole('pengajar');
+                      if (userRole !== 'pengajar') {
+                        setUserRole('pengajar');
+                      }
                       onOpenGradebook();
                       onClose();
                     });
                   }}
-                  className={`px-2.5 py-1.5 rounded-lg border font-semibold text-2xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
-                    userRole === 'pengajar'
-                      ? 'comfort-tab-active border-transparent'
-                      : 'comfort-btn-secondary'
-                  }`}
+                  className="px-2.5 py-1.5 rounded-lg border font-semibold text-2xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors comfort-btn-secondary"
                 >
-                  <GraduationCap className={`w-3.5 h-3.5 ${userRole === 'pengajar' ? '' : 'text-[var(--comfort-accent)]'}`} />
-                  <span>{userRole === 'pengajar' ? t('settings.exitTeacherMode') : t('settings.teacherMode')}</span>
+                  <GraduationCap className="w-3.5 h-3.5 text-[var(--comfort-accent)]" />
+                  <span>{t('nav.gradebook')}</span>
                 </button>
               </div>
             </div>
@@ -386,7 +383,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                   labSound.playClick();
                   onClose();
                   void import('../../../utils/academicReportExporter').then((m) =>
-                    m.printBlankStudentWorksheet(experimentModule, 'SMA')
+                    m.printBlankStudentWorksheet(experimentModule, activeTierLabel)
                   );
                 }}
                 className="w-full px-2.5 py-1.5 flex items-center gap-2 rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-[var(--comfort-text)] text-xs font-medium cursor-pointer transition-colors"
@@ -413,7 +410,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
                 onClick={() => {
                   labSound.playClick();
                   onClose();
-                  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+                  openModal('command-palette');
                 }}
                 className="w-full px-2.5 py-1.5 flex items-center justify-between rounded-lg hover:bg-[var(--comfort-surface-subtle)] text-xs cursor-pointer transition-colors"
               >

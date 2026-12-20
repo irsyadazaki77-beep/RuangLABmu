@@ -111,7 +111,14 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
   const PAGE_SIZE = 25;
   const [pageOffset, setPageOffset] = useState<number>(0);
   const [serverTotal, setServerTotal] = useState<number>(0);
+  const [serverCounts, setServerCounts] = useState<{
+    total: number;
+    graded: number;
+    ungraded: number;
+  } | null>(null);
   const [hasMorePages, setHasMorePages] = useState<boolean>(false);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const authPromptOpen = useAuthStore((s) => s.authPromptOpen);
   const authPromptReason = useAuthStore((s) => s.authPromptReason);
@@ -173,65 +180,98 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
 
     let newCount = 0;
     let updatedCount = 0;
+    const syncFailures: Array<{ fileName: string; reason: string }> = [];
 
     if (validItems.length > 0) {
-      setSubmissions((prev) => {
-        const subMap = new Map<string, LabSubmission>();
-        for (const s of prev) {
-          subMap.set(s.id, s);
-        }
-
-        for (const item of validItems) {
-          const sub = item.sub;
-          if (subMap.has(sub.id)) {
-            updatedCount += 1;
-            const existing = subMap.get(sub.id)!;
-            subMap.set(sub.id, {
-              ...sub,
-              teacherGrade: sub.teacherGrade || existing.teacherGrade,
-            });
-          } else {
-            newCount += 1;
-            subMap.set(sub.id, sub);
-          }
-
-          apiFetch('/api/submissions', {
+      const syncedItems: LabSubmission[] = [];
+      for (const item of validItems) {
+        try {
+          const res = await apiFetch('/api/submissions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(sub),
-          }).catch(() => {});
+            body: JSON.stringify(item.sub),
+            promptTeacherAuthOn401: true,
+            authReason: 'Masuk sebagai pengajar untuk menyimpan berkas .rlab ke Buku Nilai.',
+          });
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({} as { message?: string; error?: string }));
+            syncFailures.push({
+              fileName: item.file.name,
+              reason:
+                res.status === 401 || res.status === 403
+                  ? 'Perlu sesi pengajar terverifikasi untuk menyimpan ke server.'
+                  : errBody?.message || errBody?.error || `Server menolak penyimpanan (HTTP ${res.status}).`,
+            });
+          } else {
+            const body = await res.json().catch(() => ({} as { submission?: LabSubmission }));
+            syncedItems.push(body?.submission ? { ...body.submission, autoRubric: resolveSubmissionRubric(body.submission) } : item.sub);
+          }
+        } catch {
+          syncFailures.push({
+            fileName: item.file.name,
+            reason: 'Gagal menghubungi server untuk menyimpan berkas.',
+          });
         }
+      }
 
-        const merged = Array.from(subMap.values());
-        if (!selectedSubmission && validItems.length > 0) {
-          setSelectedSubmission(validItems[0].sub);
-          const rubricScore = validItems[0].sub.autoRubric?.score ?? validItems[0].sub.quizScore;
-          setGradingScore(Math.min(100, Math.max(70, rubricScore)));
-        }
-        return merged;
-      });
+      if (syncedItems.length > 0) {
+        setSubmissions((prev) => {
+          const subMap = new Map<string, LabSubmission>();
+          for (const s of prev) subMap.set(s.id, s);
 
-      labSound.playSuccessChime();
-      setToastMessage(
-        `Impor tuntas: ${newCount} baru, ${updatedCount} diperbarui${
-          failures.length > 0 ? `, ${failures.length} gagal` : ''
-        }`
-      );
-      setTimeout(() => setToastMessage(null), 4000);
+          for (const sub of syncedItems) {
+            if (subMap.has(sub.id)) {
+              updatedCount += 1;
+              const existing = subMap.get(sub.id)!;
+              subMap.set(sub.id, {
+                ...sub,
+                teacherGrade: sub.teacherGrade || existing.teacherGrade,
+              });
+            } else {
+              newCount += 1;
+              subMap.set(sub.id, sub);
+            }
+          }
+
+          if (!selectedSubmission) {
+            const first = syncedItems[0];
+            setSelectedSubmission(first);
+            const rubricScore = first.autoRubric?.score ?? first.quizScore ?? 0;
+            setGradingScore(Math.min(100, Math.max(0, rubricScore)));
+          }
+          return Array.from(subMap.values());
+        });
+
+        labSound.playSuccessChime();
+        setToastMessage(
+          `Impor tersimpan: ${syncedItems.length} berhasil${
+            failures.length + syncFailures.length > 0
+              ? `, ${failures.length + syncFailures.length} gagal`
+              : ''
+          }`
+        );
+        setTimeout(() => setToastMessage(null), 4500);
+        void fetchSubmissions();
+      } else {
+        labSound.playClick(320);
+        setToastMessage('Berkas .rlab gagal disimpan ke server. Periksa sesi login pengajar Anda.');
+        setTimeout(() => setToastMessage(null), 4500);
+      }
     } else {
       labSound.playClick(320);
       setToastMessage('Tidak ada berkas .rlab valid yang berhasil diimpor.');
       setTimeout(() => setToastMessage(null), 3500);
     }
 
+    const allFailures = [...failures, ...syncFailures];
     setImportSummary({
       totalFiles: fileArray.length,
       newCount,
       updatedCount,
-      failedCount: failures.length,
-      failures,
+      failedCount: allFailures.length,
+      failures: allFailures,
     });
-    setShowFailuresDetail(failures.length > 0 && validItems.length === 0);
+    setShowFailuresDetail(allFailures.length > 0);
   };
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -243,6 +283,7 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
 
   const fetchSubmissions = async (overrideOffset?: number) => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const effectiveOffset = overrideOffset !== undefined ? overrideOffset : pageOffset;
       const params = new URLSearchParams({
@@ -253,13 +294,16 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
       if (moduleFilter !== 'Semua') params.set('moduleId', moduleFilter);
       if (statusFilter === 'Sudah Dinilai') params.set('status', 'graded');
       if (statusFilter === 'Belum Dinilai') params.set('status', 'ungraded');
-      if (searchQuery.trim()) params.set('search', searchQuery.trim());
+      if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
       if (sortField === 'score') params.set('sortBy', 'score');
       else if (sortField === 'studentName') params.set('sortBy', 'student_name');
       else params.set('sortBy', 'submitted_at');
       params.set('sortDir', sortDirection);
 
-      const res = await apiFetch(`/api/submissions?${params.toString()}`);
+      const res = await apiFetch(`/api/submissions?${params.toString()}`, {
+        promptTeacherAuthOn401: true,
+        authReason: 'Verifikasi PIN pengajar untuk membuka Buku Nilai kelas.',
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.submissions)) {
@@ -273,6 +317,15 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
               ? data.pagination.total
               : enriched.length;
           setServerTotal(totalCount);
+          if (data.counts && typeof data.counts.total === 'number') {
+            setServerCounts({
+              total: data.counts.total,
+              graded: Number(data.counts.graded) || 0,
+              ungraded: Number(data.counts.ungraded) || 0,
+            });
+          } else {
+            setServerCounts(null);
+          }
           setHasMorePages(Boolean(data.pagination?.hasMore));
           if (enriched.length > 0 && !selectedSubmission) {
             const first = enriched[0];
@@ -280,26 +333,41 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
             const defaultScore =
               first.teacherGrade?.score ??
               first.autoRubric?.score ??
-              Math.min(100, Math.max(70, first.quizScore));
+              Math.min(100, Math.max(0, first.quizScore ?? 0));
             setGradingScore(defaultScore);
             setGradingFeedback(
               first.teacherGrade?.feedback || first.autoRubric?.summaryFeedback || ''
             );
           }
         }
+      } else if (res.status === 401 || res.status === 403) {
+        setLoadError('Sesi pengajar belum terverifikasi. Masukkan PIN pengajar untuk memuat laporan siswa.');
+      } else {
+        setLoadError(`Gagal memuat daftar laporan dari server (HTTP ${res.status}).`);
       }
-    } catch (e) {
-      console.warn('Failed to load submissions:', e);
+    } catch {
+      setLoadError('Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.');
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setPageOffset(0);
+  }, [domainFilter, moduleFilter, statusFilter, debouncedSearch]);
+
+  useEffect(() => {
     if (isOpen) {
       void fetchSubmissions();
     }
-  }, [isOpen, pageOffset, domainFilter, moduleFilter, statusFilter, sortField, sortDirection]);
+  }, [isOpen, pageOffset, domainFilter, moduleFilter, statusFilter, debouncedSearch, sortField, sortDirection]);
 
   useEffect(() => {
     if (!isOpen || replaySubmission) return;
@@ -317,7 +385,9 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
     const rubric = resolveSubmissionRubric(sub);
     setSelectedSubmission({ ...sub, autoRubric: rubric });
     setGradingScore(
-      sub.teacherGrade?.score ?? rubric.score ?? Math.min(100, Math.max(70, sub.quizScore))
+      sub.teacherGrade?.score ??
+        rubric.score ??
+        Math.min(100, Math.max(0, sub.quizScore ?? 0))
     );
     setGradingFeedback(sub.teacherGrade?.feedback || rubric.summaryFeedback || '');
     setMobileDetailOpen(true);
@@ -451,7 +521,7 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
   };
 
   const availableModules = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(EXPERIMENT_CATALOG.map((m) => m.id));
     submissions.forEach((s) => {
       if (s.moduleId) set.add(s.moduleId);
     });
@@ -501,8 +571,8 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
       return (timeA - timeB) * dir;
     });
 
-  const gradedCount = submissions.filter((s) => s.teacherGrade).length;
-  const pendingCount = submissions.length - gradedCount;
+  const gradedCount = serverCounts ? serverCounts.graded : submissions.filter((s) => s.teacherGrade).length;
+  const pendingCount = serverCounts ? serverCounts.ungraded : submissions.length - gradedCount;
   const selectedRubric = selectedSubmission ? resolveSubmissionRubric(selectedSubmission) : null;
   const classAnalytics = computeClassGradebookAnalytics(filteredSubmissions, kkmThreshold);
   const filteredPendingIds = filteredSubmissions.filter((s) => !s.teacherGrade).map((s) => s.id);
@@ -515,6 +585,11 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Buku Nilai dan Penilaian Guru"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !replaySubmission) {
+          onClose();
+        }
+      }}
       className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm"
     >
       <div
@@ -564,7 +639,7 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
                 )}
               </div>
               <p className="text-xs text-[var(--comfort-text-muted)]">
-                LMS Pipeline: Evaluasi Rubrik Otomatis RK4, regresi OLS, replay kronologi, dan ekspor CSV UTF-8 BOM
+                Evaluasi rubrik otomatis, tinjau kronologi eksperimen siswa, impor tugas luring (.rlab), dan ekspor nilai ke CSV.
               </p>
             </div>
           </div>
@@ -727,6 +802,22 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
                 Batal
               </button>
             </div>
+          </div>
+        )}
+
+        {loadError && (
+          <div
+            role="alert"
+            className="px-4 sm:px-6 py-2.5 bg-rose-500/12 border-b border-rose-500/30 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2"
+          >
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => void fetchSubmissions()}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-2xs font-bold cursor-pointer shrink-0"
+            >
+              Coba Lagi
+            </button>
           </div>
         )}
 
@@ -1122,7 +1213,7 @@ export const TeacherGradebookHub: React.FC<TeacherGradebookHubProps> = ({
         isOpen={authPromptOpen}
         onClose={closeAuthPrompt}
         reason={authPromptReason}
-        defaultTeacherName={authSession?.displayName || 'Dr. Hendra Kusuma'}
+        defaultTeacherName={authSession?.displayName || 'Pengajar'}
         onAuthenticated={() => {
           setToastMessage('Sesi pengajar terverifikasi. Silakan lanjutkan tindakan Anda.');
           setTimeout(() => setToastMessage(null), 3500);

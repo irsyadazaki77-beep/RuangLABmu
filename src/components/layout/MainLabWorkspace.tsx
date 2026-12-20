@@ -313,7 +313,7 @@ export const MainLabWorkspace: React.FC = () => {
                 studentName: currentProfile.name,
                 groupId: currentProfile.group,
                 domain,
-                moduleId: currentExperimentModule.id,
+                moduleId: `open-sandbox-${domain.toLowerCase()}`,
                 experimentTitle: title,
                 parametersSummary: paramsSummary,
                 keyMetrics,
@@ -467,7 +467,8 @@ export const MainLabWorkspace: React.FC = () => {
             (userRole === 'pengajar' && teacherViewMode === 'lab3d')) &&
           (() => {
             const isTeacherLabDemo = userRole === 'pengajar' && teacherViewMode === 'lab3d';
-            const effectiveStep = isTeacherLabDemo ? 2 : workflowStep;
+            const effectiveStep = workflowStep === 1 || workflowStep === 2 || workflowStep === 3 || workflowStep === 4 ? workflowStep : 2;
+            void isTeacherLabDemo;
             return (
               <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden h-full w-full relative">
                 {userRole === 'siswa' &&
@@ -648,7 +649,7 @@ export const MainLabWorkspace: React.FC = () => {
           chemistryParams={chemistryParams}
           astronomyParams={astronomyParams}
           biologyContext={biologyContext}
-          records={records}
+          records={activeModuleRecords}
           notifications={notifications}
           isOpen={drawerOpen}
           activeTab={activeDrawerTab === 'ai' ? 'dr-labmu' : 'notifications'}
@@ -672,7 +673,7 @@ export const MainLabWorkspace: React.FC = () => {
           <AICustomMissionBuilderModal
             isOpen={activeModal === 'ai-mission-builder'}
             onClose={closeModal}
-            teacherName={teacherName || currentProfile.name || 'Dr. Hendra Kusuma'}
+            teacherName={teacherName || currentProfile.name || 'Pengajar'}
             onSelectModule={handleSelectCatalogModule}
           />
         )}

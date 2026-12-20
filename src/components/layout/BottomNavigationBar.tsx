@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Telescope, Sliders, BarChart2, Bot } from 'lucide-react';
+import { Activity, Telescope, Sliders, BarChart2, FileText, Bot } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useUIStore, MobileTab } from '../../stores/useUIStore';
 import { useLabStore } from '../../stores/useLabStore';
@@ -25,7 +25,7 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
   const setWorkflowStep = useLabStore((s) => s.setWorkflowStep);
 
   const navItems: Array<{
-    id: MobileTab;
+    id: MobileTab | 'report';
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
@@ -33,28 +33,33 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
   }> = [
     {
       id: 'canvas',
-      label: 'Alat 3D',
+      label: '3D',
       icon: Telescope,
     },
     {
       id: 'variables',
-      label: 'Atur Alat',
+      label: 'Atur',
       icon: Sliders,
     },
     {
       id: 'telemetry',
-      label: 'Hasil Ukur',
+      label: 'Ukur',
       icon: Activity,
     },
     {
       id: 'worksheet',
-      label: 'Hasil & LKS',
+      label: 'LKS',
       icon: BarChart2,
       badge: recordsCount > 0 ? recordsCount : undefined,
     },
     {
+      id: 'report',
+      label: 'Laporan',
+      icon: FileText,
+    },
+    {
       id: 'ai',
-      label: 'Tanya AI',
+      label: 'AI',
       icon: Bot,
       alert: hasLowR2Alert,
     },
@@ -77,6 +82,11 @@ export const BottomNavigationBar: React.FC<BottomNavigationBarProps> = ({
               if (item.id === 'worksheet') {
                 setMobileTab('canvas');
                 setWorkflowStep(3);
+                return;
+              }
+              if (item.id === 'report') {
+                setMobileTab('canvas');
+                setWorkflowStep(4);
                 return;
               }
               if ((item.id === 'variables' || item.id === 'telemetry') && mobileTab === item.id) {

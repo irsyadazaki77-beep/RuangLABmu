@@ -123,6 +123,12 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
   onProceedToRegression,
 }) => {
   const [recordedCount, setRecordedCount] = useState(0);
+  const [sandboxNotice, setSandboxNotice] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [confirmDeleteWireId, setConfirmDeleteWireId] = useState<string | null>(null);
+  const [confirmDeleteNodeId, setConfirmDeleteNodeId] = useState<string | null>(null);
+  const makeUniqueId = (prefix: string) =>
+    `${prefix}-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID().slice(0, 8) : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`}`;
   const {
     sandboxNodes,
     sandboxWires,
@@ -185,7 +191,7 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
 
   const handleAddFromPalette = (item: PaletteItem) => {
     labSound.playClick(640);
-    const id = `${item.kind}-${Date.now().toString(36)}`;
+    const id = makeUniqueId(item.kind);
     const count = sandboxNodes.length;
     const x = 100 + ((count * 44) % 340);
     const y = 80 + ((count * 38) % 220);
@@ -200,6 +206,7 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
       enabled: true,
     });
     setSelectedNodeId(id);
+    setSandboxNotice(null);
   };
 
   const handlePortClick = (
@@ -208,26 +215,32 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
     port: 'a' | 'b'
   ) => {
     e.stopPropagation();
+    setConfirmDeleteWireId(null);
     if (!pendingPort) {
       labSound.playClick(560);
       setPendingPort({ nodeId: node.id, port, domain: node.domain });
+      setSandboxNotice(null);
       return;
     }
 
     if (pendingPort.nodeId === node.id && pendingPort.port === port) {
       setPendingPort(null);
+      setSandboxNotice(null);
       return;
     }
 
     if (pendingPort.domain !== node.domain) {
       labSound.playClick(280);
+      setSandboxNotice(
+        `Tidak dapat menyambungkan terminal ${pendingPort.domain} ke ${node.domain}. Gunakan aparatus dengan domain yang sama.`
+      );
       setPendingPort(null);
       return;
     }
 
     labSound.playClick(780);
     connectSandboxPorts({
-      id: `wire-${Date.now().toString(36)}`,
+      id: makeUniqueId('wire'),
       fromNodeId: pendingPort.nodeId,
       fromPort: pendingPort.port,
       toNodeId: node.id,
@@ -235,12 +248,20 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
       domain: node.domain,
     });
     setPendingPort(null);
+    setSandboxNotice(null);
   };
 
   const handlePointerDownNode = (e: React.PointerEvent, node: SandboxNode) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if capture unavailable
+    }
     setSelectedNodeId(node.id);
+    setConfirmDeleteWireId(null);
+    setConfirmDeleteNodeId(null);
     setDraggingNode({
       nodeId: node.id,
       offsetX: e.clientX - rect.left - node.x,
@@ -256,7 +277,14 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
     moveSandboxNode(draggingNode.nodeId, Math.round(nx), Math.round(ny));
   };
 
-  const handlePointerUpCanvas = () => {
+  const handlePointerUpCanvas = (e?: React.PointerEvent) => {
+    if (e) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if not captured
+      }
+    }
     if (draggingNode) setDraggingNode(null);
   };
 
@@ -313,19 +341,42 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
               {preset.label}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => {
-              labSound.playClick(420);
-              resetSandbox();
-              setSelectedNodeId(null);
-              setPendingPort(null);
-            }}
-            className="px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Kosongkan</span>
-          </button>
+          {confirmClearOpen ? (
+            <div className="flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-500/40 bg-rose-500/10 text-2xs">
+              <span className="font-semibold text-rose-600 dark:text-rose-300">Kosongkan meja?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  labSound.playClick(420);
+                  resetSandbox();
+                  setSelectedNodeId(null);
+                  setPendingPort(null);
+                  setConfirmClearOpen(false);
+                  setConfirmDeleteWireId(null);
+                  setSandboxNotice(null);
+                }}
+                className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+              >
+                Ya
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="px-2 py-0.5 rounded border border-[var(--comfort-border)] hover:bg-[var(--comfort-surface-muted)] cursor-pointer"
+              >
+                Batal
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClearOpen(true)}
+              className="px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Kosongkan</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -365,8 +416,12 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
           onPointerMove={handlePointerMoveCanvas}
           onPointerUp={handlePointerUpCanvas}
           onPointerLeave={handlePointerUpCanvas}
-          onClick={() => setPendingPort(null)}
-          className="lg:col-span-6 xl:col-span-7 relative overflow-hidden bg-slate-950 select-none min-h-[380px]"
+          onPointerCancel={handlePointerUpCanvas}
+          onClick={() => {
+            setPendingPort(null);
+            setConfirmDeleteWireId(null);
+          }}
+          className="lg:col-span-6 xl:col-span-7 relative overflow-hidden bg-slate-950 select-none touch-none min-h-[380px]"
           style={{
             backgroundImage:
               'radial-gradient(circle, rgba(148,163,184,0.18) 1px, transparent 1px)',
@@ -377,6 +432,55 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
           {pendingPort && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-sky-600 text-white text-xs font-semibold shadow-lg">
               Klik terminal port aparatus {pendingPort.domain} tujuan untuk menyambung...
+            </div>
+          )}
+
+          {/* Mismatch / Feedback Notice */}
+          {sandboxNotice && !pendingPort && (
+            <div
+              role="alert"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold shadow-lg flex items-center gap-2 max-w-[92%]"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{sandboxNotice}</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSandboxNotice(null);
+                }}
+                className="px-1.5 py-0.5 rounded bg-slate-950/15 hover:bg-slate-950/25 text-2xs font-bold cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
+
+          {/* Inline Wire Deletion Confirm */}
+          {confirmDeleteWireId && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-xl bg-slate-900 border border-rose-500/60 text-slate-100 text-xs shadow-lg flex items-center gap-2"
+            >
+              <span>Putus sambungan kabel/pipa ini?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  labSound.playClick(380);
+                  removeSandboxWire(confirmDeleteWireId);
+                  setConfirmDeleteWireId(null);
+                }}
+                className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+              >
+                Putus
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteWireId(null)}
+                className="px-2 py-0.5 rounded border border-slate-600 hover:bg-slate-800 cursor-pointer"
+              >
+                Batal
+              </button>
             </div>
           )}
 
@@ -417,8 +521,8 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
                   className="pointer-events-auto cursor-pointer"
                   onClick={(e) => {
                     e.stopPropagation();
-                    labSound.playClick(380);
-                    removeSandboxWire(wire.id);
+                    labSound.playClick(420);
+                    setConfirmDeleteWireId(wire.id);
                   }}
                 >
                   <title>Klik kabel untuk memutus sambungan</title>
@@ -454,7 +558,7 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
                   width: NODE_W,
                   height: NODE_H,
                 }}
-                className={`absolute z-20 rounded-xl border px-3 py-2 flex flex-col justify-between bg-slate-900/95 text-slate-100 shadow-lg cursor-grab active:cursor-grabbing transition-shadow ${
+                className={`absolute z-20 rounded-xl border px-3 py-2 flex flex-col justify-between bg-slate-900/95 text-slate-100 shadow-lg cursor-grab active:cursor-grabbing touch-none transition-shadow ${
                   isSelected
                     ? 'border-sky-400 ring-2 ring-sky-400/40'
                     : 'border-slate-700 hover:border-slate-500'
@@ -568,32 +672,36 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
                     const firstBat = sandboxNodes.find((n) => n.kind === 'battery');
                     const firstRes = sandboxNodes.find((n) => n.kind === 'resistor' || n.kind === 'lamp');
                     const firstFluid = sandboxNodes.find((n) => n.kind === 'burette');
+                    const firstBeaker = sandboxNodes.find((n) => n.kind === 'beaker');
                     const firstOpt = sandboxNodes.find((n) => n.kind === 'laser');
-                    const xCoord =
-                      recDomain === 'Kimia'
-                        ? firstFluid?.value ?? simResult.fluidTransferredMlPerSec
-                        : hasOptic && !simResult.isClosedCircuit
-                        ? firstOpt?.value ?? simResult.opticalOutputMw
-                        : selectedNode?.domain === 'electric' && selectedNode.value > 0
-                        ? selectedNode.value
-                        : firstBat?.value ?? simResult.totalVoltageV;
-                    const y1Coord =
-                      recDomain === 'Kimia'
-                        ? simResult.estimatedPh
-                        : hasOptic && !simResult.isClosedCircuit
-                        ? simResult.opticalOutputMw
-                        : simResult.totalCurrentAmp;
-                    const y2Coord =
-                      recDomain === 'Kimia'
-                        ? simResult.fluidTransferredMlPerSec
-                        : hasOptic && !simResult.isClosedCircuit
-                        ? firstOpt?.value ?? 50
-                        : simResult.totalPowerWatts;
+                    const firstLens = sandboxNodes.find((n) => n.kind === 'lens');
+                    const isFluidMode = hasFluid && !simResult.isClosedCircuit;
+                    const isOpticMode = hasOptic && !simResult.isClosedCircuit;
+                    const xCoord = isFluidMode
+                      ? firstFluid?.value ?? simResult.fluidTransferredMlPerSec
+                      : isOpticMode
+                      ? firstOpt?.value ?? simResult.opticalOutputMw
+                      : firstBat?.value ?? simResult.totalVoltageV;
+                    const y1Coord = isFluidMode
+                      ? simResult.estimatedPh
+                      : isOpticMode
+                      ? simResult.opticalOutputMw
+                      : simResult.totalCurrentAmp;
+                    const y2Coord = isFluidMode
+                      ? simResult.fluidTransferredMlPerSec
+                      : isOpticMode
+                      ? firstOpt?.value ?? 50
+                      : simResult.totalPowerWatts;
+                    const paramsSummary = isFluidMode
+                      ? `Q=${firstFluid?.value ?? simResult.fluidTransferredMlPerSec} mL/s, M=${firstBeaker?.value ?? 2} M, pH≈${simResult.estimatedPh}`
+                      : isOpticMode
+                      ? `P_laser=${firstOpt?.value ?? 50} mW, f=${firstLens?.value ?? 15} cm, Out=${simResult.opticalOutputMw} mW`
+                      : `V=${simResult.totalVoltageV}V, Req=${simResult.equivalentResistanceOhm.toFixed(2)}Ω, R1=${firstRes?.value ?? 0}Ω`;
 
                     onRecordSandboxTrial(
                       recDomain,
                       title,
-                      `V=${simResult.totalVoltageV}V, Req=${simResult.equivalentResistanceOhm.toFixed(2)}Ω, R1=${firstRes?.value ?? 0}Ω`,
+                      paramsSummary,
                       {
                         'Tegangan (V)': simResult.totalVoltageV,
                         'Arus (A)': simResult.totalCurrentAmp,
@@ -635,18 +743,38 @@ export const OpenSandboxWorkbench: React.FC<OpenSandboxWorkbenchProps> = ({
             <div className="rounded-xl border border-[var(--comfort-border)] bg-[var(--comfort-bg)] p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-bold truncate">{selectedNode.label}</div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    labSound.playClick(340);
-                    removeSandboxNode(selectedNode.id);
-                    setSelectedNodeId(null);
-                  }}
-                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                  title="Hapus Komponen"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {confirmDeleteNodeId === selectedNode.id ? (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        labSound.playClick(340);
+                        removeSandboxNode(selectedNode.id);
+                        setSelectedNodeId(null);
+                        setConfirmDeleteNodeId(null);
+                      }}
+                      className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-2xs font-bold cursor-pointer"
+                    >
+                      Hapus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteNodeId(null)}
+                      className="px-1.5 py-0.5 rounded border border-[var(--comfort-border)] text-2xs cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteNodeId(selectedNode.id)}
+                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    title="Hapus Komponen"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               {(selectedNode.kind === 'switch' ||

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   UserCheck,
@@ -32,7 +32,7 @@ interface AuthStatusResponse {
 export const UserAuthModal: React.FC<UserAuthModalProps> = ({
   isOpen,
   onClose,
-  defaultDisplayName = 'Alya Pratama',
+  defaultDisplayName = '',
 }) => {
   const token = useAuthStore((s) => s.token);
   const session = useAuthStore((s) => s.session);
@@ -54,6 +54,16 @@ export const UserAuthModal: React.FC<UserAuthModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -160,7 +170,9 @@ export const UserAuthModal: React.FC<UserAuthModalProps> = ({
       setAuth(data.token, data.session);
       setUserRole(roleTab === 'teacher' ? 'pengajar' : 'siswa');
       setSuccessMsg(`Sesi ${roleTab === 'teacher' ? 'Pengajar' : 'Siswa'} aktif atas nama ${data.session.displayName}.`);
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
         onClose();
       }, 650);
     } catch {
@@ -188,6 +200,9 @@ export const UserAuthModal: React.FC<UserAuthModalProps> = ({
 
   return createPortal(
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
@@ -378,6 +393,12 @@ export const UserAuthModal: React.FC<UserAuthModalProps> = ({
                       className="w-full px-3 py-2 rounded-lg border border-[var(--comfort-border)] bg-[var(--comfort-bg)] text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[var(--comfort-accent)]"
                     />
                   </label>
+                )}
+
+                {!isBootstrapTeacher && !statusLoading && (
+                  <p className="text-2xs text-[var(--comfort-text-muted)] leading-relaxed">
+                    Lupa PIN Pengajar? Hubungi admin sekolah untuk mereset melalui konfigurasi environment server.
+                  </p>
                 )}
               </div>
             )}

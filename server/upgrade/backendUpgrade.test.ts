@@ -953,12 +953,7 @@ describe('Backend Upgrade: Consolidated SQLite, Auth/RBAC, Pagination, Backup, W
           autoRubric?: { score: number };
         };
       };
-      assert.notEqual(spoofBody.submission.teacherGrade?.score, 100);
-      assert.equal(spoofBody.submission.teacherGrade?.score, spoofBody.submission.autoRubric?.score);
-      assert.notEqual(
-        spoofBody.submission.teacherGrade?.feedback,
-        'Nilai palsu dari request siswa'
-      );
+      assert.equal(spoofBody.submission.teacherGrade, undefined);
 
       // 2. Teacher A publishes mission to room LAB-SCHOOL-A; Teacher B (school-b) must get 403 SCHOOL_TENANT_MISMATCH
       const missionPayload = {

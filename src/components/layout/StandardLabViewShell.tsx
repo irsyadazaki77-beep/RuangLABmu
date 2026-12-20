@@ -177,9 +177,10 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
     (userRole === 'pengajar' && teacherViewMode === 'lab3d');
   const zenMode = isFullBleedStage ? storeZenMode : (propZenMode ?? storeZenMode);
 
-  const { activeRoomId, wsConnected } = useCollabStore(
+  const { activeRoomId, roomPin, wsConnected } = useCollabStore(
     useShallow((s) => ({
       activeRoomId: s.activeRoomId,
+      roomPin: s.roomPin,
       wsConnected: s.wsConnected,
     }))
   );
@@ -340,18 +341,41 @@ export const StandardLabViewShell: React.FC<StandardLabViewShellProps> = ({
   const activeExperiment = getExperimentById(activeModuleId);
   const domainLabel = domain || DOMAIN_TO_ID[activeDomain] || 'Sains';
   const moduleTitle = activeExperiment?.title || activeModuleId;
-  const formulaEquation = activeExperiment?.keyEquations?.[0] || 'F = m · a';
+  const formulaEquation = activeExperiment?.keyEquations?.[0] || '—';
 
   const handleCopyRoomPin = () => {
-    if (!activeRoomId || typeof navigator === 'undefined' || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(activeRoomId).then(() => {
+    const textToCopy = roomPin || activeRoomId;
+    if (!textToCopy) return;
+    const markCopied = () => {
       setCopiedPin(true);
       if (copiedPinTimerRef.current) clearTimeout(copiedPinTimerRef.current);
       copiedPinTimerRef.current = setTimeout(() => {
         copiedPinTimerRef.current = null;
         setCopiedPin(false);
       }, 1800);
-    });
+    };
+    const fallbackCopy = () => {
+      if (typeof document === 'undefined') return;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = textToCopy;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        if (document.execCommand('copy')) {
+          markCopied();
+        }
+        document.body.removeChild(temp);
+      } catch {
+        // ignore copy error
+      }
+    };
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(textToCopy).then(markCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   };
 
   const handleRequestExitToLobby = () => {

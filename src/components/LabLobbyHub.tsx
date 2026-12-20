@@ -49,7 +49,6 @@ import { useAuthStore } from '../stores/useAuthStore';
 import {
   loadLastOpenedModuleId,
   saveLastOpenedModuleId,
-  claimDailyLabChallengeXP,
   loadGamificationProfile,
   subscribeGamification,
   getLevelProgress,
@@ -213,21 +212,32 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
 
   useEffect(() => {
     setLastModuleId(loadLastOpenedModuleId());
+    if (typeof window !== 'undefined' && window.location.hostname.endsWith('.run.app')) {
+      return;
+    }
     fetch('/api/lan-info')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && (data.primaryLanIp || data.primaryIp || data.ip)) {
-          const primary = data.primaryLanIp || data.primaryIp || data.ip;
+        if (!data || data.isLocalHotspotReady === false) return;
+        const primary = String(data.primaryLanIp || data.primaryIp || data.ip || '');
+        if (
+          primary &&
+          !primary.startsWith('169.254.') &&
+          !primary.startsWith('0.') &&
+          primary !== '127.0.0.1'
+        ) {
           const port = data.port || 3000;
           const allIps =
             Array.isArray(data.allLanIps) && data.allLanIps.length > 0
-              ? data.allLanIps
+              ? data.allLanIps.filter(
+                  (ip: string) => ip && !ip.startsWith('169.254.') && !ip.startsWith('0.')
+                )
               : [primary];
           setLanInfo({
             ip: primary,
             port,
             localUrl: `http://${primary}:${port}`,
-            allLanIps: allIps,
+            allLanIps: allIps.length > 0 ? allIps : [primary],
           });
         }
       })
@@ -290,18 +300,9 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
     const chosenModule = pool[randomIdx] || EXPERIMENT_CATALOG[0];
 
     setPendingDailyModule(chosenModule);
-    const res = claimDailyLabChallengeXP(chosenModule.id, chosenModule.title);
-    setGamificationProfile(res.profile);
-    if (res.xpDelta > 0) {
-      labSound.playSuccessChime();
-      setDailyChallengeToast(
-        `Bonus +${res.xpDelta} XP diklaim! Tantangan hari ini: ${chosenModule.title}`
-      );
-    } else {
-      setDailyChallengeToast(
-        `Bonus harian sudah diklaim hari ini. Rekomendasi acak: ${chosenModule.title}`
-      );
-    }
+    setDailyChallengeToast(
+      `Tantangan hari ini: ${chosenModule.title}. Selesaikan praktikum untuk mendapatkan XP!`
+    );
   };
 
   const filteredChapters = useMemo(() => {
@@ -310,8 +311,21 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
       searchQuery: lobbySearchQuery,
       modules: EXPERIMENT_CATALOG,
     });
-    return byDomainAndQuery.filter((ch) => chapterMatchesJenjang(ch, jenjangFilter));
-  }, [lobbySelectedDomain, lobbySearchQuery, jenjangFilter]);
+    return byDomainAndQuery.filter((ch) => {
+      if (!chapterMatchesJenjang(ch, jenjangFilter)) return false;
+      if (statusFilter === 'all' && difficultyFilter === 'all') return true;
+      const chapterMods = ch.moduleIds
+        .map((id) => getExperimentById(id))
+        .filter((m): m is ExperimentModule => Boolean(m));
+      return chapterMods.some((mod) => {
+        if (difficultyFilter !== 'all' && mod.difficulty !== difficultyFilter) return false;
+        if (statusFilter === 'completed' && !completedModuleIds.includes(mod.id)) return false;
+        if (statusFilter === 'todo' && completedModuleIds.includes(mod.id)) return false;
+        if (statusFilter === 'bookmarked' && !bookmarkedIds.includes(mod.id)) return false;
+        return true;
+      });
+    });
+  }, [lobbySelectedDomain, lobbySearchQuery, jenjangFilter, statusFilter, difficultyFilter, completedModuleIds, bookmarkedIds]);
 
   const domainCurriculumProgress = useMemo(
     () => computeDomainCurriculumProgress(EXPERIMENT_CATALOG, completedModuleIds),
@@ -979,7 +993,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
                 labSound.playClick();
                 setAdvancedFiltersOpen((prev) => !prev);
               }}
-              aria-expanded={advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all'}
+              aria-expanded={advancedFiltersOpen}
               className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all'
                   ? 'comfort-accent-soft'
@@ -993,7 +1007,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               )}
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all'
+                  advancedFiltersOpen
                     ? 'rotate-180'
                     : ''
                 }`}
@@ -1005,7 +1019,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
 
         {/* Row 2: Domain Curriculum Progress & Status/Difficulty Micro-Filters (collapsed by default) */}
         <AnimatePresence initial={false}>
-          {(advancedFiltersOpen || statusFilter !== 'all' || difficultyFilter !== 'all') && (
+          {advancedFiltersOpen && (
             <motion.div
               key="lobby-advanced-filters-body"
               variants={ACCORDION_BODY_VARIANTS}
@@ -1141,7 +1155,10 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               >
             <div className="flex flex-wrap items-center gap-2 text-[var(--comfort-text-muted)]">
               <span className="font-mono font-semibold text-[var(--comfort-text)] tabular-nums">
-                Menampilkan {lobbyViewMode === 'chapters' ? `${filteredChapters.length} bab` : `${filteredModules.length} modul`}
+                Menampilkan{' '}
+                {lobbyViewMode === 'chapters' && !lobbySearchQuery.trim()
+                  ? `${filteredChapters.length} bab`
+                  : `${filteredModules.length} modul`}
               </span>
               {lobbySearchQuery.trim() && (
                 <span>
@@ -1156,6 +1173,26 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               {jenjangFilter !== 'all' && (
                 <span>
                   · Jenjang: <strong className="text-[var(--comfort-text)]">{jenjangFilter}</strong>
+                </span>
+              )}
+              {statusFilter !== 'all' && (
+                <span>
+                  · Status:{' '}
+                  <strong className="text-[var(--comfort-text)]">
+                    {statusFilter === 'todo'
+                      ? 'Belum'
+                      : statusFilter === 'completed'
+                      ? 'Selesai'
+                      : 'Favorit'}
+                  </strong>
+                </span>
+              )}
+              {difficultyFilter !== 'all' && (
+                <span>
+                  · Level:{' '}
+                  <strong className="text-[var(--comfort-text)]">
+                    {difficultyFilter === 1 ? 'Dasar' : difficultyFilter === 2 ? 'Menengah' : 'Lanjut'}
+                  </strong>
                 </span>
               )}
             </div>
@@ -1199,7 +1236,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
             </div>
           ) : (
             <>
-              {filteredChapters.length > 0 && (
+              {!lobbySearchQuery.trim() && filteredChapters.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredChapters.map((ch, idx) => (
                     <ChapterCatalogCard
@@ -1214,7 +1251,7 @@ export const LabLobbyHub: React.FC<LabLobbyHubProps> = ({
               )}
 
               {lobbySearchQuery.trim() && filteredModules.length > 0 && (
-                <div className="space-y-2.5 pt-2">
+                <div className="space-y-2.5">
                   <div className="text-xs font-semibold text-[var(--comfort-text-muted)]">
                     Hasil Modul untuk &ldquo;{lobbySearchQuery.trim()}&rdquo; ({filteredModules.length})
                   </div>

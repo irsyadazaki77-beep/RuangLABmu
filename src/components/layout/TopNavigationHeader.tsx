@@ -392,7 +392,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
               </span>
             </button>
 
-            {!isLobbyMode && userRole === 'siswa' && (
+            {!isLobbyMode && (
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pl-1.5 sm:pl-2 border-l border-[var(--comfort-border)] text-xs">
                 <button
                   type="button"
@@ -571,12 +571,17 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
         <div
           role="alert"
           data-testid="system-notice-toast"
-          onClick={() => setSystemNotice(null)}
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs font-semibold shadow-lg flex items-center gap-2 cursor-pointer"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs font-semibold shadow-lg flex items-center gap-2"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{systemNotice}</span>
-          <span className="text-2xs underline opacity-90 shrink-0">Tutup</span>
+          <button
+            type="button"
+            onClick={() => setSystemNotice(null)}
+            className="text-2xs underline opacity-95 hover:opacity-100 shrink-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Tutup
+          </button>
         </div>
       )}
 
@@ -598,7 +603,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
           <StudentPortfolioModal
             isOpen={activeModal === 'portfolio'}
             onClose={closeModal}
-            studentName={activeProfile?.name || 'Alya Pratama'}
+            studentName={activeProfile?.name || 'Siswa'}
             studentGroup={activeProfile?.group || 'Kelompok 1'}
             profile={gamificationProfile}
             records={records}
@@ -616,7 +621,7 @@ export const TopNavigationHeader: React.FC<TopNavigationHeaderProps> = ({
           <UserAuthModal
             isOpen={activeModal === 'auth'}
             onClose={closeModal}
-            defaultDisplayName={activeProfile?.name || 'Alya Pratama'}
+            defaultDisplayName={activeProfile?.name || ''}
           />
         </Suspense>
       )}

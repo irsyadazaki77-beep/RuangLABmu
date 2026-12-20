@@ -47,7 +47,7 @@ const DEFAULT_COMFORT_PREFS: VisualComfortPreferences = {
   dyslexiaMode: false,
   colorBlindSafe: false,
   blueLightFilter: 'off',
-  eyeRestTimerEnabled: true,
+  eyeRestTimerEnabled: false,
 };
 
 function loadStoredComfortPrefs(): VisualComfortPreferences {
@@ -283,10 +283,10 @@ export const useUIStore = create<UIState>((set) => ({
       const nextPrefs =
         typeof prefs === 'function' ? prefs(state.comfortPrefs) : { ...state.comfortPrefs, ...prefs };
       const timerEnabled =
-        nextPrefs.eyeRestTimerEnabled ?? nextPrefs.eyeRestReminderEnabled ?? true;
+        nextPrefs.eyeRestTimerEnabled ?? nextPrefs.eyeRestReminderEnabled ?? false;
       try {
         window.localStorage.setItem('simulab-comfort-prefs', JSON.stringify(nextPrefs));
-        window.localStorage.setItem('simulab-theme', nextPrefs.theme === 'dark' ? 'dark' : 'light');
+        window.localStorage.setItem('simulab-theme', nextPrefs.theme);
       } catch {
         // Ignore storage error
       }
@@ -453,7 +453,7 @@ export const useUIStore = create<UIState>((set) => ({
       const enabled =
         state.comfortPrefs.eyeRestTimerEnabled ??
         state.comfortPrefs.eyeRestReminderEnabled ??
-        true;
+        false;
       if (!enabled || state.eyeRestPaused) {
         return state;
       }

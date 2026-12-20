@@ -48,6 +48,9 @@ export const BiologyLabView = React.lazy(() =>
 export const AstronomyLabView = React.lazy(() =>
   import('./components/AstronomyLabView').then((m) => ({ default: m.AstronomyLabView }))
 );
+export const EarthScienceLabView = React.lazy(() =>
+  import('./components/EarthScienceLabView').then((m) => ({ default: m.EarthScienceLabView }))
+);
 export const TeacherDashboardView = React.lazy(() =>
   import('./components/TeacherDashboardView').then((m) => ({ default: m.TeacherDashboardView }))
 );
@@ -156,9 +159,14 @@ export default function App() {
     ws,
   } = session;
 
+  const activeModuleRecords = useMemo(
+    () => filterRecordsForModule(records, activeScienceDomain, currentExperimentModule.id),
+    [records, activeScienceDomain, currentExperimentModule.id]
+  );
+
   const recordsRegression = useMemo(
-    () => computeRecordsRegressionSummary(records),
-    [records]
+    () => computeRecordsRegressionSummary(activeModuleRecords),
+    [activeModuleRecords]
   );
 
   const [examBanner, setExamBanner] = useState<ExamSubmissionBannerState>(() => {
@@ -235,7 +243,7 @@ export default function App() {
     setSubmissionLocked(true);
     setLksGraded(true);
 
-    const obsPayload = records.map((r, i) => ({
+    const obsPayload = activeModuleRecords.map((r, i) => ({
       No: i + 1,
       Waktu: r.timestamp,
       X: r.numericX ?? 0,
@@ -312,7 +320,7 @@ export default function App() {
     currentProfile.name,
     latestLksScore,
     pushNotification,
-    records,
+    activeModuleRecords,
     recordsRegression.equation,
     recordsRegression.rSquared,
     recordsRegression.slope,
@@ -324,13 +332,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user" transition={SPRING_TACTILE}>
       <LabSessionProvider session={session}>
-        <div className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--comfort-bg)] text-[var(--comfort-text)] transition-colors duration-200">
+        <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-[var(--comfort-bg)] text-[var(--comfort-text)] transition-colors duration-200">
           {/* 1. Unified 3-Zone Studio Header */}
           <TopNavigationHeader
             experimentModule={currentExperimentModule}
-            recordsCount={
-              filterRecordsForModule(records, activeScienceDomain, currentExperimentModule.id).length
-            }
+            recordsCount={activeModuleRecords.length}
             lksGraded={lksGraded}
             notificationsCount={notifications.length}
             hasLowR2Alert={recordsRegression.isLowR2Alert}

@@ -111,19 +111,18 @@ export function createAuthRouter({
         return;
       }
 
-      // Once any teacher has claimed this server instance, block unauthenticated
-      // creation of rogue school tenants unless requested by an already-authenticated admin/teacher.
+      // Once any teacher has claimed this server instance, block creation
+      // of additional school tenants unless requested by an authenticated admin.
       const hasAnyServerTeacher = await state.asyncRepository.hasAnyTeacherCredential();
-      const callerIsVerifiedTeacherOrAdmin = Boolean(
-        req.authSession &&
-          (req.authSession.role === 'admin' || req.authSession.role === 'teacher')
+      const callerIsVerifiedAdmin = Boolean(
+        req.authSession && req.authSession.role === 'admin'
       );
-      if (hasAnyServerTeacher && !callerIsVerifiedTeacherOrAdmin) {
+      if (hasAnyServerTeacher && !callerIsVerifiedAdmin) {
         res.status(409).json({
           error: 'CONFLICT',
           code: 'SERVER_ALREADY_BOOTSTRAPPED',
           message:
-            'Server sekolah ini sudah memiliki pengajar utama terdaftar. Hubungi pengajar utama untuk mendaftarkan sekolah tambahan.',
+            'Server sekolah ini sudah memiliki pengajar utama terdaftar. Hubungi administrator untuk mendaftarkan sekolah tambahan.',
         });
         return;
       }

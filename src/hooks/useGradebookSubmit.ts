@@ -60,11 +60,7 @@ export function useGradebookSubmit() {
         ...submission,
         autoRubric: localRubric,
         rubricJson: serializeRubricJson(localRubric),
-        teacherGrade: submission.teacherGrade ?? {
-          score: localRubric.score,
-          feedback: localRubric.summaryFeedback,
-          gradedAt: new Date().toISOString(),
-        },
+        teacherGrade: submission.teacherGrade,
       };
       setLastEvaluatedRubric(localRubric);
 

@@ -70,11 +70,20 @@ export function useWorkspaceMissions({
   const [lanInfo, setLanInfo] = useState<WorkspaceLanInfo | null>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hostname.endsWith('.run.app')) {
+      return;
+    }
     fetch('/api/lan-info')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && (data.primaryLanIp || data.primaryIp || data.ip)) {
-          const ip = data.primaryLanIp || data.primaryIp || data.ip;
+        if (!data || data.isLocalHotspotReady === false) return;
+        const ip = String(data.primaryLanIp || data.primaryIp || data.ip || '');
+        if (
+          ip &&
+          !ip.startsWith('169.254.') &&
+          !ip.startsWith('0.') &&
+          ip !== '127.0.0.1'
+        ) {
           setLanInfo({
             ip,
             port: data.port,

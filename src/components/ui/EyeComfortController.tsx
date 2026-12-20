@@ -37,8 +37,12 @@ export const EyeComfortController: React.FC = () => {
     }))
   );
 
+  const isExamModeActive =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'exam';
   const eyeRestEnabled =
-    comfortPrefs.eyeRestTimerEnabled ?? comfortPrefs.eyeRestReminderEnabled ?? true;
+    !isExamModeActive &&
+    (comfortPrefs.eyeRestTimerEnabled ?? comfortPrefs.eyeRestReminderEnabled ?? false);
   const activeBlueLight = projectorMode ? 'off' : comfortPrefs.blueLightFilter || 'off';
 
   // Synchronize root HTML attributes & body classes cleanly regardless of active stage
@@ -91,7 +95,7 @@ export const EyeComfortController: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [eyeRestEnabled, eyeRestPaused, tickEyeRestTimer]);
 
-  const showToast = eyeRestPromptOpen || eyeRestBreakSecondsLeft !== null;
+  const showToast = !isExamModeActive && (eyeRestPromptOpen || eyeRestBreakSecondsLeft !== null);
   const isBreaking = eyeRestBreakSecondsLeft !== null;
   const ringRadius = 18;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -111,8 +115,8 @@ export const EyeComfortController: React.FC = () => {
           style={{
             backgroundColor:
               activeBlueLight === 'night'
-                ? 'rgba(255, 158, 58, 0.22)'
-                : 'rgba(255, 194, 102, 0.13)',
+                ? 'rgba(255, 168, 72, 0.13)'
+                : 'rgba(255, 198, 112, 0.08)',
             mixBlendMode: 'multiply',
           }}
         />

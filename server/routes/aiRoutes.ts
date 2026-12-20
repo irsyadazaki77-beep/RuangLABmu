@@ -808,9 +808,9 @@ Berikan bimbingan Sokratik cerdas:
         }
       }
 
-      const fallbackReply = `1. Observasi Visual:\nSaya telah memeriksa tangkapan layar 3D meja praktikum ${topic} Anda. Aparatus laboratorium terpasang stabil dengan instrumen pengukuran terkalibrasi.\n\n2. Diagnostik & Analisis Fisis:\nPenataan instrumen Anda sudah menunjukkan kesiapan eksperimen yang baik. Data pengamatan Anda tampak konsisten dengan prediksi hukum dasar sains.\n\n3. Pertanyaan Pemantik:\n💡 Bagaimana jika Anda sedikit menggeser parameter variabel bebas untuk mengamati perubahan seketika pada indikator visual di kanvas 3D?`;
+      const fallbackReply = `Diagnostik visual otomatis sedang tidak tersedia saat ini untuk modul ${topic} (layanan AI Vision belum terhubung atau mengalami gangguan). Saya tidak dapat memverifikasi susunan alat pada gambar secara otomatis.\n\nSaran sementara: Periksa kembali nilai variabel dan indikator langsung pada panel Hasil Pengukuran, lalu ajukan pertanyaan spesifik mengenai angka atau grafik yang Anda amati.`;
 
-      res.json({ reply: fallbackReply, source: 'local-vision-diagnostic' });
+      res.json({ reply: fallbackReply, source: 'local-vision-unavailable' });
     } catch (err) {
       logger.error('Error in /api/ai/vision-diagnose', {
         requestId: res.locals?.requestId,

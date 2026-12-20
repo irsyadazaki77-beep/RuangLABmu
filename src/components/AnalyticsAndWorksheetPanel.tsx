@@ -205,15 +205,6 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
     [records, effectiveDomain, moduleId]
   );
 
-  const customRecordPoints: DataPointMultiAxis[] = records
-    .filter((r) => r.numericX !== undefined && r.numericY1 !== undefined)
-    .map((r, i) => ({
-      label: r.id,
-      x: r.numericX ?? i + 1,
-      y1: r.numericY1 ?? 0,
-      y2: r.numericY2 ?? 0,
-    }));
-
   const moduleRecordPoints: DataPointMultiAxis[] = moduleRecords
     .filter((r) => r.numericX !== undefined && r.numericY1 !== undefined)
     .map((r, i) => ({
@@ -262,6 +253,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
     pageCount: number;
     sizeKb: number;
   } | null>(null);
+  const [pdfErrorMsg, setPdfErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (hypothesisNote?.reflectionText !== undefined) {
@@ -292,14 +284,6 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
           y1AxisLabel: axisMeta.y1AxisLabel,
           y2AxisLabel: axisMeta.y2AxisLabel,
           points: moduleRecordPoints,
-        }
-      : selectedDatasetKey === 'custom-records' && customRecordPoints.length >= 2
-      ? {
-          title: 'Dataset Rekaman Observasi Semua Sesi Siswa',
-          xAxisLabel: axisMeta.xAxisLabel,
-          y1AxisLabel: axisMeta.y1AxisLabel,
-          y2AxisLabel: axisMeta.y2AxisLabel,
-          points: customRecordPoints,
         }
       : selectedDatasetKey === 'active-module-preset' && activeModulePreset
       ? activeModulePreset
@@ -392,9 +376,9 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
         hour: '2-digit',
         minute: '2-digit',
       }),
-      domain: domain || records[0]?.domain || 'Fisika & Sains',
+      domain: domain || moduleRecords[0]?.domain || 'Fisika & Sains',
       module: resolvedModule,
-      records,
+      records: moduleRecords,
       analysisPoints: activeDataset.points.map((pt) => ({
         label: pt.label,
         x: pt.x,
@@ -474,7 +458,6 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
 
   const handlePrintPDFReport = (conclusionText?: string) => {
     labSound.playClick();
-    onExportChartNotification('PDF');
     const payload = buildStage3ReportPayload(conclusionText);
     setReportModalData(payload);
   };
@@ -483,6 +466,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
     if (isExportingPdf) return;
     labSound.playClick(760);
     setIsExportingPdf(true);
+    setPdfErrorMsg(null);
     try {
       const payload = buildStage3ReportPayload();
       const result = await exportOfficialLabReportPDF(payload, {
@@ -496,6 +480,12 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
         sizeKb: result.sizeKb,
       });
       onExportChartNotification('PDF');
+    } catch (err) {
+      setPdfErrorMsg(
+        err instanceof Error
+          ? `Gagal menyusun PDF: ${err.message}`
+          : 'Gagal menyusun laporan PDF. Silakan coba lagi atau gunakan pratinjau cetak.'
+      );
     } finally {
       setIsExportingPdf(false);
     }
@@ -669,9 +659,14 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                         second: '2-digit',
                       });
                       const domainLabel = (effectiveDomain || activeMod?.domain || 'Fisika') as ExperimentRecord['domain'];
+                      const batchTag = Date.now().toString(36).slice(-4).toUpperCase();
+                      const modPrefix = (moduleId || activeMod?.id || 'MOD')
+                        .slice(0, 6)
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '');
                       activeModulePreset.points.forEach((pt, idx) => {
                         onAddManualRecord({
-                          id: `SMP-${idx + 1}`,
+                          id: `${modPrefix}-SMP-${batchTag}-${idx + 1}`,
                           timestamp: nowStr,
                           domain: domainLabel,
                           moduleId: moduleId || activeMod?.id,
@@ -683,7 +678,7 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                             [axisMeta.y1AxisLabel]: String(pt.y1),
                             ...(pt.y2 !== undefined ? { [axisMeta.y2AxisLabel]: String(pt.y2) } : {}),
                           },
-                          notes: `Sampel kurasi modul (${pt.label})`,
+                          notes: `[DATA CONTOH KURASI — bukan pengukuran asli] (${pt.label})`,
                           numericX: pt.x,
                           numericY1: pt.y1,
                           numericY2: pt.y2,
@@ -804,11 +799,6 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                     Data Modul Aktif: {activeMod?.title || moduleId} ({moduleRecordPoints.length} titik)
                   </option>
                 )}
-                {customRecordPoints.length >= 2 && (
-                  <option value="custom-records">
-                    Semua Data Sesi Praktikum ({customRecordPoints.length} titik)
-                  </option>
-                )}
                 {activeModulePreset && (
                   <option value="active-module-preset">
                     Preset Modul Aktif: {activeMod?.title} (5 titik kurasi)
@@ -862,11 +852,11 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
           />
 
           <DataObservationTable
-            records={records}
+            records={moduleRecords}
             onAddRecord={onAddManualRecord}
             onUpdateRecord={onUpdateRecord}
             onDeleteRecord={onDeleteRecord || (() => {})}
-            onExportCSV={onExportCSV || (() => onExportChartNotification('PDF'))}
+            onExportCSV={onExportCSV || (() => {})}
             moduleTitle={activeMod?.title}
             moduleId={moduleId}
             domain={effectiveDomain}
@@ -1022,6 +1012,14 @@ export const AnalyticsAndWorksheetPanel: React.FC<AnalyticsAndWorksheetPanelProp
                   <span>{isExportingPdf ? 'Menyusun PDF...' : 'Unduh Laporan PDF (.PDF)'}</span>
                 </button>
               </div>
+              {pdfErrorMsg && (
+                <div
+                  role="alert"
+                  className="w-full mt-2 rounded-lg px-3 py-2 bg-[var(--comfort-danger-soft)] border border-[var(--comfort-danger-border)] text-xs text-[var(--comfort-danger)]"
+                >
+                  {pdfErrorMsg}
+                </div>
+              )}
             </div>
 
             {/* 4-Column Hairline OLS & Data Summary Strip */}

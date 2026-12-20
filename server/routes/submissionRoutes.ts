@@ -309,8 +309,14 @@ export async function createSubmissionRouter({
       }
     }
 
+    const isProduction = process.env.NODE_ENV === 'production';
+    const shouldSeedDemo = !isProduction && process.env.RUANGLAB_SEED_DEMO !== '0';
     const bootstrapRecords =
-      migratedRecords.length > 0 ? migratedRecords : initialSubmissionsSeed;
+      migratedRecords.length > 0
+        ? migratedRecords
+        : shouldSeedDemo
+        ? initialSubmissionsSeed
+        : [];
     for (const sub of bootstrapRecords) {
       await persistSingleSubmissionToDb(sub);
     }
@@ -404,13 +410,24 @@ export async function createSubmissionRouter({
         ? payload.studentId || session.sub
         : session.sub;
 
+      // Recompute quizScore server-side from quizAnswers when answers are supplied
+      // to prevent simple client-side score inflation.
+      const serverQuizScore =
+        !isVerifiedTeacherOrAdmin && payload.quizAnswers.length > 0
+          ? Math.round(
+              (payload.quizAnswers.filter((a) => a.isCorrect).length /
+                payload.quizAnswers.length) *
+                100
+            )
+          : payload.quizScore;
+
       const autoRubric = evaluateSubmissionRubric({
         moduleId: payload.moduleId,
         domain: payload.domain,
         hypothesisText: payload.hypothesisText,
         observationData: payload.observationData,
         regressionMetrics: payload.regressionMetrics,
-        quizScore: payload.quizScore,
+        quizScore: serverQuizScore,
         conclusionText: payload.conclusionText,
       });
       const rubricJson = serializeRubricJson(autoRubric);
@@ -428,19 +445,17 @@ export async function createSubmissionRouter({
         observationData: payload.observationData,
         regressionMetrics: payload.regressionMetrics,
         quizAnswers: payload.quizAnswers,
-        quizScore: payload.quizScore,
+        quizScore: serverQuizScore,
         conclusionText: payload.conclusionText,
         telemetryLog: payload.telemetryLog,
         autoRubric,
         rubricJson,
+        // Never auto-stamp teacherGrade on student submissions — leave undefined so
+        // submissions properly enter the teacher's "Belum Dinilai" review queue.
         teacherGrade:
           isVerifiedTeacherOrAdmin && payload.teacherGrade
             ? payload.teacherGrade
-            : {
-                score: autoRubric.score,
-                feedback: autoRubric.summaryFeedback,
-                gradedAt: new Date().toISOString(),
-              },
+            : undefined,
       };
 
       await persistSingleSubmissionToDb(newSubmission);
@@ -534,15 +549,48 @@ export async function createSubmissionRouter({
         offset: check.data.offset ?? 0,
       });
 
+      const [gradedCounts, ungradedCounts] = await Promise.all([
+        state.asyncRepository.querySubmissionsPaginated({
+          schoolId: effectiveSchoolId,
+          roomId: check.data.roomId,
+          studentId: effectiveStudentId,
+          domain: check.data.domain,
+          moduleId: check.data.moduleId,
+          status: 'graded',
+          search: check.data.search,
+          limit: 1,
+          offset: 0,
+        }),
+        state.asyncRepository.querySubmissionsPaginated({
+          schoolId: effectiveSchoolId,
+          roomId: check.data.roomId,
+          studentId: effectiveStudentId,
+          domain: check.data.domain,
+          moduleId: check.data.moduleId,
+          status: 'ungraded',
+          search: check.data.search,
+          limit: 1,
+          offset: 0,
+        }),
+      ]);
+
       const submissions: LabSubmissionRecord[] = [];
       for (const row of paginated.items) {
         const hydrated = hydrateSubmissionFromRow(row);
         if (hydrated) submissions.push(hydrated);
       }
 
+      const gradedTotal = gradedCounts.pagination.total;
+      const ungradedTotal = ungradedCounts.pagination.total;
+
       res.json({
         submissions,
         pagination: paginated.pagination,
+        counts: {
+          total: gradedTotal + ungradedTotal,
+          graded: gradedTotal,
+          ungraded: ungradedTotal,
+        },
       });
     } catch (err) {
       logger.error('Error querying submissions', {
@@ -682,7 +730,7 @@ export async function createSubmissionRouter({
         const queried = await state.asyncRepository.querySubmissionsPaginated({
           schoolId,
           status: onlyUngraded ? 'ungraded' : 'all',
-          limit: 200,
+          limit: 1000,
           offset: 0,
         });
 

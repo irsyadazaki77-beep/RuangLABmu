@@ -152,7 +152,39 @@ export function useDrLabMuChat({
   });
   const recognitionRef = useRef<any>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
-  const [historyByDomain, setHistoryByDomain] = useState<Record<string, ConversationTurn[]>>({});
+  const [historyByDomain, setHistoryByDomain] = useState<Record<string, ConversationTurn[]>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const saved = window.localStorage.getItem('ruanglab:drlabmu-history');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, ConversationTurn[]>;
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem('ruanglab:drlabmu-history', JSON.stringify(historyByDomain));
+    } catch {
+      // Ignore storage quota errors (e.g., snapshot data URLs)
+      try {
+        const stripped: Record<string, ConversationTurn[]> = {};
+        for (const [key, turns] of Object.entries(historyByDomain)) {
+          stripped[key] = turns.map(({ snapshotPreviewUrl: _snap, ...rest }) => rest);
+        }
+        window.localStorage.setItem('ruanglab:drlabmu-history', JSON.stringify(stripped));
+      } catch {
+        // Ignore
+      }
+    }
+  }, [historyByDomain]);
 
   const cancelStreaming = () => {
     if (streamAbortRef.current) {
@@ -271,6 +303,7 @@ export function useDrLabMuChat({
     );
 
     let structuredResult: DrLabMuStructuredResponse | null = null;
+    let authRequiredHit = false;
 
     // 1. Try dedicated structured Socratic endpoint if online
     const isClientOffline = typeof navigator !== 'undefined' && !navigator.onLine;
@@ -284,7 +317,14 @@ export function useDrLabMuChat({
           body: JSON.stringify({ telemetry: payload }),
           signal: askController.signal,
         });
-        if (res.status === 429) {
+        if (res.status === 401) {
+          authRequiredHit = true;
+          const localFallback = generateOfflineSocraticMentorResponse(payload);
+          structuredResult = {
+            ...localFallback,
+            observation: `Anda belum masuk ke akun sehingga AI cloud tidak aktif (menampilkan panduan Sokratik lokal). Silakan masuk melalui menu Akun untuk menggunakan Dr. LabMu AI penuh.\n\n${localFallback.observation}`,
+          };
+        } else if (res.status === 429) {
           const retrySec = parseRateLimitRetryAfter(
             res.headers.get('Retry-After') || res.headers.get('RateLimit-Reset'),
             15
@@ -318,13 +358,23 @@ export function useDrLabMuChat({
       }
 
       // 2. Try SSE streaming endpoint for progressive Dr. LabMu response if structured endpoint didn't respond
-      if (!structuredResult) {
+      if (!structuredResult && !authRequiredHit) {
         const streamController = new AbortController();
         streamAbortRef.current = streamController;
         const streamTimeoutId = window.setTimeout(() => streamController.abort(), 20_000);
         setIsStreaming(true);
         setStreamingText('');
         try {
+          const chronologicalHistory = domainHistory
+            .slice(0, 4)
+            .reverse()
+            .flatMap((turn) => [
+              { role: 'user' as const, text: turn.studentQuery },
+              {
+                role: 'model' as const,
+                text: `${turn.response.observation} ${turn.response.socraticQuestion}`,
+              },
+            ]);
           const res = await apiFetch('/api/ai/dr-labmu/stream', {
             method: 'POST',
             headers: {
@@ -333,10 +383,7 @@ export function useDrLabMuChat({
             },
             body: JSON.stringify({
               message: queryToUse,
-              history: domainHistory.slice(0, 4).map((turn) => ({
-                role: 'model',
-                text: turn.response.observation + ' ' + turn.response.socraticQuestion,
-              })),
+              history: chronologicalHistory,
               telemetry: payload,
             }),
             signal: streamController.signal,
@@ -480,7 +527,7 @@ export function useDrLabMuChat({
     labSound.playClick(720);
     setIsLoading(true);
 
-    // Capture active 3D WebGL canvas
+    // Capture active 3D WebGL canvas (no synthetic blank placeholder)
     const canvasImg = capture3DCanvasSnapshot(readableTopic);
 
     const queryText =
@@ -498,7 +545,40 @@ export function useDrLabMuChat({
       biologyContext
     );
 
+    if (!canvasImg) {
+      const noCanvasTurn: ConversationTurn = {
+        id: `turn-vision-${Date.now()}`,
+        timestamp: new Date().toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        studentQuery: '📷 [Diagnostik Visual 3D] ' + queryText,
+        educationLevelLabel: payload.educationLevel,
+        topic: readableTopic,
+        rSquared: payload.analytics.rSquared,
+        response: {
+          observation:
+            'Tangkapan layar kanvas 3D tidak tersedia. Pastikan Anda berada di Tahap 2 (Simulasi 3D) dan tidak menggunakan mode 2D sebelum meminta pemeriksaan visual.',
+          dataHighlight:
+            'Tidak ada gambar yang dikirim ke server agar analisis tidak memberi hasil keliru.',
+          socraticQuestion:
+            'Silakan buka tampilan ruang 3D lalu coba klik tombol pemeriksaan visual kembali.',
+          detectedTrigger: 'concept-analogy',
+          formattedText:
+            'Tangkapan layar kanvas 3D tidak tersedia. Buka Tahap 2 (Simulasi 3D) terlebih dahulu.',
+        },
+      };
+      setHistoryByDomain((prev) => ({
+        ...prev,
+        [domainKey]: [noCanvasTurn, ...(prev[domainKey] || []).slice(0, 6)],
+      }));
+      setIsLoading(false);
+      return;
+    }
+
     let replyText = '';
+    let authRequired = false;
+    let visionUnavailable = false;
     const visionController = new AbortController();
     const visionTimeoutId = window.setTimeout(() => visionController.abort(), 8000);
     try {
@@ -512,7 +592,11 @@ export function useDrLabMuChat({
         }),
         signal: visionController.signal,
       });
-      if (res.status === 429) {
+      if (res.status === 401) {
+        authRequired = true;
+        replyText =
+          'Anda belum masuk ke akun sehingga diagnostik visual AI tidak dapat dijalankan. Silakan masuk melalui menu Akun terlebih dahulu.';
+      } else if (res.status === 429) {
         const retrySec = parseRateLimitRetryAfter(
           res.headers.get('Retry-After') || res.headers.get('RateLimit-Reset'),
           15
@@ -523,12 +607,15 @@ export function useDrLabMuChat({
         replyText = friendlyMsg;
       } else if (res.ok) {
         const data = await res.json();
+        if (data?.source === 'local-vision-unavailable') {
+          visionUnavailable = true;
+        }
         if (data?.reply) {
           replyText = String(data.reply);
         }
       }
     } catch {
-      // fallback
+      visionUnavailable = true;
     } finally {
       window.clearTimeout(visionTimeoutId);
     }
@@ -536,15 +623,22 @@ export function useDrLabMuChat({
     const fallbackStructured = generateOfflineSocraticMentorResponse(payload);
     const structuredVision: DrLabMuStructuredResponse = replyText
       ? {
-          observation: `Diagnostik Visual 3D Selesai (${payload.domain} — ${readableTopic}). Dr. LabMu telah memeriksa tangkapan layar aparatus laboratorium Anda.`,
+          observation: authRequired
+            ? 'Autentikasi Diperlukan untuk Diagnostik Visual AI'
+            : visionUnavailable
+            ? `Diagnostik Visual Otomatis Tidak Tersedia (${payload.domain} — ${readableTopic})`
+            : `Diagnostik Visual 3D Selesai (${payload.domain} — ${readableTopic}).`,
           dataHighlight: replyText,
           socraticQuestion: fallbackStructured.socraticQuestion,
           detectedTrigger: 'concept-analogy',
           formattedText: replyText,
         }
-      : fallbackStructured;
+      : {
+          ...fallbackStructured,
+          observation: `Gagal terhubung ke layanan diagnostik visual AI untuk ${readableTopic}. Menampilkan panduan Sokratik lokal.\n\n${fallbackStructured.observation}`,
+        };
 
-    if (!replyText) {
+    if (!replyText || authRequired || visionUnavailable) {
       setIsOfflineMentorActive(true);
     }
 
@@ -584,9 +678,16 @@ export function useDrLabMuChat({
       (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
 
     if (!SpeechRecognitionAPI) {
-      setStudentQuery((prev) =>
-        prev || 'Dok, bagaimana pengaruh perubahan variabel bebas terhadap kemiringan grafik saya?'
+      setRateLimitMessage(
+        'Input suara tidak didukung di browser ini. Silakan ketik pertanyaan Anda secara manual.'
       );
+      window.setTimeout(() => {
+        setRateLimitMessage((prev) =>
+          prev === 'Input suara tidak didukung di browser ini. Silakan ketik pertanyaan Anda secara manual.'
+            ? null
+            : prev
+        );
+      }, 4000);
       return;
     }
 
@@ -649,6 +750,8 @@ export function useDrLabMuChat({
   };
 
   const lastHandledPromptIdRef = useRef<number | null>(null);
+  const handleAskRef = useRef(handleAskDrLabMu);
+  handleAskRef.current = handleAskDrLabMu;
 
   // External trigger (e.g. from telemetry anomaly or command palette)
   useEffect(() => {
@@ -658,7 +761,7 @@ export function useDrLabMuChat({
       externalPromptRequest.id !== lastHandledPromptIdRef.current
     ) {
       lastHandledPromptIdRef.current = externalPromptRequest.id;
-      handleAskDrLabMu(externalPromptRequest.prompt);
+      void handleAskRef.current(externalPromptRequest.prompt);
     }
   }, [externalPromptRequest]);
 

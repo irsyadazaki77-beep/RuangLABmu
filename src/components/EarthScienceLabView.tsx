@@ -503,10 +503,13 @@ export const EarthScienceLabView: React.FC<EarthScienceLabViewProps> = ({
               onCaptureSnapshot={(dataUrl) => {
                 setShutterFlash(true);
                 setTimeout(() => setShutterFlash(false), 240);
+                const realParamsSummary = activeMod.parameters
+                  .map((p) => `${p.label}: ${params[p.key] ?? p.defaultValue} ${p.unit}`.trim())
+                  .join(' · ');
                 onCapture3DSnapshot?.(
                   dataUrl,
                   activeMod.title,
-                  'Eksplorasi Geosains 3D',
+                  realParamsSummary || activeMod.subCategory,
                   `${activeMod.outputs[0]?.label} = ${(outputs[activeMod.outputs[0]?.key] ?? 0).toFixed(activeMod.outputs[0]?.precision ?? 2)}`
                 );
               }}

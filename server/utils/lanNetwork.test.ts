@@ -36,15 +36,18 @@ describe('Server Utils: LAN Network Detection & Port Fallback', () => {
     assert.equal(info.allLanIps.includes('192.168.180.1'), false);
   });
 
-  it('falls back to 127.0.0.1 when no non-virtual external IPv4 interface exists', () => {
+  it('falls back to 127.0.0.1 and marks hotspot not ready when no real LAN IPv4 interface exists (including APIPA 169.254.x.x)', () => {
     const mockInterfaces: Record<string, NetworkInterfaceLike[]> = {
       lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
       docker0: [{ address: '172.17.0.1', family: 'IPv4', internal: false }],
+      eth1: [{ address: '169.254.8.1', family: 'IPv4', internal: false }],
+      eth2: [{ address: '0.0.0.0', family: 'IPv4', internal: false }],
     };
 
     const info = detectLanIps(mockInterfaces, 3000);
     assert.equal(info.primaryIp, '127.0.0.1');
-    assert.equal(info.lanUrl, 'http://127.0.0.1:3000');
+    assert.equal(info.lanUrl, '');
+    assert.equal(info.isLocalHotspotReady, false);
   });
 
   it('automatically falls back to the next free port on EADDRINUSE', async () => {

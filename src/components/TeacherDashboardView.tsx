@@ -195,8 +195,9 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
       );
       const stuRecords = records.filter(
         (r) =>
-          (r.studentName && r.studentName.toLowerCase() === stu.name.toLowerCase()) ||
-          (r.groupId && r.groupId === stu.groupId)
+          Boolean(r.studentName) &&
+          r.studentName.toLowerCase() === stu.name.toLowerCase() &&
+          r.domain.toLowerCase() === stu.activeDomain.toLowerCase()
       );
       const numericY = stuRecords
         .map((r) => r.numericY1)
@@ -264,7 +265,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'simulab-rekap-nilai-rubrik-kelas.csv');
+    link.setAttribute('download', 'ruanglabmu-rekap-nilai-rubrik-kelas.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -283,8 +284,9 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
       );
       const stuRecords = records.filter(
         (r) =>
-          (r.studentName && r.studentName.toLowerCase() === stu.name.toLowerCase()) ||
-          (r.groupId && r.groupId === stu.groupId)
+          Boolean(r.studentName) &&
+          r.studentName.toLowerCase() === stu.name.toLowerCase() &&
+          r.domain.toLowerCase() === stu.activeDomain.toLowerCase()
       );
       const numericY = stuRecords
         .map((r) => r.numericY1)
@@ -517,7 +519,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
               </button>
               <span className="text-2xs font-mono text-[var(--comfort-success)] font-semibold ml-auto inline-flex items-center gap-1 tabular-nums">
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                Konvergen {students.filter((s) => (s.rSquared ?? 0.95) >= 0.8).length}/{students.length}
+                Konvergen {students.filter((s) => typeof s.rSquared === 'number' && s.rSquared >= 0.8).length}/{students.length}
               </span>
             </div>
 

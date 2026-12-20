@@ -48,10 +48,13 @@ export function detectLanIps(
     for (const iface of ifaceList) {
       const isIPv4 = iface.family === 'IPv4' || iface.family === 4;
       if (isIPv4 && !iface.internal) {
-        // Exclude virtual host-only 192.168.56.x or docker default 172.17.x.x
+        // Exclude virtual host-only 192.168.56.x, docker default 172.17.x.x,
+        // and link-local APIPA 169.254.x.x / unspecified 0.x.x.x metadata addresses
         if (
           iface.address.startsWith('192.168.56.') ||
-          iface.address.startsWith('172.17.')
+          iface.address.startsWith('172.17.') ||
+          iface.address.startsWith('169.254.') ||
+          iface.address.startsWith('0.')
         ) {
           continue;
         }
@@ -63,8 +66,9 @@ export function detectLanIps(
   const uniqueIps = Array.from(new Set(candidates));
   uniqueIps.sort((a, b) => getIpPriority(b) - getIpPriority(a));
 
-  const primaryLanIp = uniqueIps[0] || '127.0.0.1';
-  const allLanIps = uniqueIps.length > 0 ? uniqueIps : ['127.0.0.1'];
+  const hasRealLanIp = uniqueIps.length > 0;
+  const primaryLanIp = hasRealLanIp ? uniqueIps[0] : '127.0.0.1';
+  const allLanIps = hasRealLanIp ? uniqueIps : ['127.0.0.1'];
 
   return {
     primaryIp: primaryLanIp,
@@ -72,10 +76,11 @@ export function detectLanIps(
     localIps: allLanIps,
     allLanIps,
     port,
-    lanUrl: `http://${primaryLanIp}:${port}`,
-    isLocalHotspotReady: true,
-    tip3T:
-      'Tips Daerah 3T: Nyalakan Hotspot Wi-Fi di laptop Guru (tanpa perlu paket data internet), lalu minta siswa membuka alamat IP lokal ini untuk praktikum bersama tanpa kuota!',
+    lanUrl: hasRealLanIp ? `http://${primaryLanIp}:${port}` : '',
+    isLocalHotspotReady: hasRealLanIp,
+    tip3T: hasRealLanIp
+      ? 'Tips Daerah 3T: Nyalakan Hotspot Wi-Fi di laptop Guru (tanpa perlu paket data internet), lalu minta siswa membuka alamat IP lokal ini untuk praktikum bersama tanpa kuota!'
+      : 'Tidak ada antarmuka LAN/Hotspot lokal yang terdeteksi. Hubungkan laptop guru ke Wi-Fi/Hotspot sekolah untuk berbagi tautan lokal.',
   };
 }
 

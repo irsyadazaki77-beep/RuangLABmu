@@ -86,6 +86,9 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
   } = useLabSessionContext();
 
   const activeParamsSummary = React.useMemo(() => {
+    if (activeDomain === 'earth') {
+      return currentExperimentModule.title;
+    }
     const raw: Record<string, unknown> =
       activeDomain === 'physics'
         ? { ...physicsParams }
@@ -93,13 +96,15 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
         ? { ...chemistryParams }
         : activeDomain === 'astronomy'
         ? { ...astronomyParams }
-        : { ...(biologyContext?.params ?? {}) };
+        : activeDomain === 'biology'
+        ? { ...(biologyContext?.params ?? {}) }
+        : {};
     return Object.entries(raw)
       .filter(([, v]) => typeof v === 'number')
       .slice(0, 4)
       .map(([k, v]) => `${k}=${(v as number).toFixed(2)}`)
       .join(' · ');
-  }, [activeDomain, astronomyParams, biologyContext?.params, chemistryParams, physicsParams]);
+  }, [activeDomain, astronomyParams, biologyContext?.params, chemistryParams, currentExperimentModule.title, physicsParams]);
 
   return (
     <div
@@ -365,6 +370,7 @@ export const Stage34PipViewport: React.FC<Stage34PipViewportProps> = ({
             }
             hypothesisNote={currentModuleHypothesis?.hypothesisText}
             zenMode={effectiveStep === 2 ? zenMode : true}
+            snapshotCount={capturedSnapshots.length}
             onCapture3DSnapshot={(dataUrl, modTitle, pSum, pMetric) =>
               handleCapture3DSnapshot('Kebumian', dataUrl, modTitle, pSum, pMetric)
             }

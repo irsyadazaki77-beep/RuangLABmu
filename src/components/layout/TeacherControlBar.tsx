@@ -61,7 +61,7 @@ export const TeacherControlBar: React.FC<TeacherControlBarProps> = ({
   onToggleTeacherFreeze,
 }) => {
   return (
-    <div className="shrink-0 bg-[var(--comfort-surface)] border-b border-[var(--comfort-border)] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2.5 z-30 text-[var(--comfort-text)] overflow-x-auto no-scrollbar">
+    <div className="shrink-0 bg-[var(--comfort-surface)] border-b border-[var(--comfort-border)] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2.5 z-30 text-[var(--comfort-text)] overflow-x-auto">
       <div className="flex items-center gap-2.5 text-xs shrink-0">
         <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[var(--comfort-accent)] tabular-nums whitespace-nowrap">
           <Users className="w-3.5 h-3.5 shrink-0" />
@@ -94,7 +94,7 @@ export const TeacherControlBar: React.FC<TeacherControlBarProps> = ({
             <div className="hidden 2xl:flex items-center gap-2 text-xs text-[var(--comfort-text-muted)] font-mono tabular-nums whitespace-nowrap">
               <span>Aktif:</span>
               {liveStudentTelemetries.slice(0, 2).map((st, i) => (
-                <span key={st.studentName} className="text-[var(--comfort-accent)]">
+                <span key={`${st.studentName}-${st.moduleTitle}-${i}`} className="text-[var(--comfort-accent)]">
                   {i > 0 && <span className="text-[var(--comfort-text-muted)] mr-2">·</span>}
                   {st.studentName}: {st.moduleTitle} ({st.recordsCount})
                 </span>
@@ -140,7 +140,7 @@ export const TeacherControlBar: React.FC<TeacherControlBarProps> = ({
             const next = !teacherLaserActive;
             labSound.playClick(next ? 740 : 480);
             setTeacherLaserActive(next);
-            if (next) {
+            if (next && activeRoomId) {
               if (isLobbyMode) setIsLobbyMode(false);
               setTeacherViewMode('lab3d');
             }
@@ -163,7 +163,7 @@ export const TeacherControlBar: React.FC<TeacherControlBarProps> = ({
             const next = !teacherCameraSyncEnabled;
             labSound.playClick(next ? 700 : 460);
             setTeacherCameraSyncEnabled(next);
-            if (next) {
+            if (next && activeRoomId) {
               if (isLobbyMode) setIsLobbyMode(false);
               setTeacherViewMode('lab3d');
             }
@@ -210,7 +210,9 @@ export const TeacherControlBar: React.FC<TeacherControlBarProps> = ({
 
         <button
           type="button"
+          disabled={!activeRoomId}
           onClick={() => {
+            if (!activeRoomId) return;
             labSound.playClick(540);
             if (onToggleTeacherFreeze) {
               onToggleTeacherFreeze(!isFrozenByTeacher);
@@ -219,11 +221,13 @@ export const TeacherControlBar: React.FC<TeacherControlBarProps> = ({
             }
           }}
           title={
-            isFrozenByTeacher
+            !activeRoomId
+              ? 'Buat Room PIN terlebih dahulu untuk mengunci layar murid'
+              : isFrozenByTeacher
               ? 'Buka Kunci Layar Murid (Unfreeze Inputs)'
               : 'Kunci Sementara Layar Murid (Freeze Inputs)'
           }
-          className={`min-h-[34px] px-3 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+          className={`min-h-[34px] px-3 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
             isFrozenByTeacher
               ? 'bg-rose-700 hover:bg-rose-600 text-white border border-rose-600'
               : 'comfort-btn-secondary'
